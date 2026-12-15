@@ -1,0 +1,408 @@
+import Foundation
+
+public enum SkidColorState: String, Sendable, Equatable, Codable {
+    case normal
+    case apexGold
+    case wallRed
+}
+
+public struct SkidSegment: Sendable, Equatable {
+    public let leftStart: Vec2
+    public let leftEnd: Vec2
+    public let rightStart: Vec2
+    public let rightEnd: Vec2
+    public let color: SkidColorState
+    public let createdAt: Double
+}
+
+public struct SparkParticle: Sendable, Equatable {
+    public var position: Vec2
+    public var velocity: Vec2
+    public var remainingLife: Double
+    public var isGold: Bool
+}
+
+/// Downsampled trace point for rendering the Result & Home mini-track silhouette.
+public struct TraceSample: Sendable, Equatable, Codable {
+    public let x: Double
+    public let y: Double
+    public let isApex: Bool
+
+    public init(x: Double, y: Double, isApex: Bool) {
+        self.x = x
+        self.y = y
+        self.isApex = isApex
+    }
+}
+
+public struct RunSummary: Sendable, Equatable, Codable {
+    public let seed: DailySeed
+    public let score: Int
+    public let maxCombo: Int
+    public let maxSlipDegrees: Int
+    public let apexCount: Int
+    public let wallTapCount: Int
+    public let mode: ControlMode
+    public let trace: [TraceSample]
+
+    public init(
+        seed: DailySeed,
+        score: Int,
+        maxCombo: Int,
+        maxSlipDegrees: Int,
+        apexCount: Int,
+        wallTapCount: Int,
+        mode: ControlMode,
+        trace: [TraceSample]
+    ) {
+        self.seed = seed
+        self.score = score
+        self.maxCombo = maxCombo
+        self.maxSlipDegrees = maxSlipDegrees
+        self.apexCount = apexCount
+        self.wallTapCount = wallTapCount
+        self.mode = mode
+        self.trace = trace
+    }
+}
+
+/// Orchestrates a complete 30-second Daily Touge run: physics, scoring, combos,
+/// skid/spark ring buffers, look-ahead camera, and throttled haptics.
+public struct RunEngine: Sendable {
+    public static let runDuration: Double = 30.0
+    public static let maxSkidSegments: Int = 110
+    public static let maxSparks: Int = 24
+    public static let comboLadder: [Int] = [1, 2, 3, 5]
+
+    public let track: DailyTouge
+    public let mode: ControlMode
+    public let physicsConfig: DriftPhysicsConfig
+
+    public private(set) var car: CarState
+    public private(set) var elapsedTime: Double = 0
+    public private(set) var isFinished: Bool = false
+
+    public private(set) var score: Int = 0
+    public private(set) var combo: Int = 1
+    public private(set) var maxCombo: Int = 1
+    public private(set) var maxSlipDegrees: Double = 0
+    public private(set) var apexCount: Int = 0
+    public private(set) var wallTapCount: Int = 0
+
+    /// Countdown (> 0) for red HUD flash after a wall hit or spin-out.
+    public private(set) var wallAlertTimer: Double = 0
+    /// Countdown (> 0) for golden apex highlight feedback.
+    public private(set) var apexGlowTimer: Double = 0
+    public private(set) var lastQuery: TrackQuery
+    public private(set) var lastSteering: Double = 0
+    public private(set) var isInSweetSpot: Bool = false
+
+    public private(set) var skidSegments: [SkidSegment] = []
+    public private(set) var sparks: [SparkParticle] = []
+    public private(set) var traceSamples: [TraceSample] = []
+
+    private var hapticPlanner: HapticPlanner
+    private var comboStepIndex: Int = 0
+    private var scoreRemainder: Double = 0
+    private var wasDrifting: Bool = false
+    private var lastDriftSign: Double = 0
+    private var timeSinceDrift: Double = 99
+    private var kissedApexIDs: Set<Int> = []
+    private var lastWallTapTime: Double = -10
+    private var lastSlideHapticTime: Double = -10
+    private var lastTraceSampleTime: Double = -10
+    private var previousLeftWheel: Vec2?
+    private var previousRightWheel: Vec2?
+    private var sparkRng: SplitMix64
+
+    public var remainingTime: Double {
+        max(0, Self.runDuration - elapsedTime)
+    }
+
+    public init(
+        track: DailyTouge,
+        mode: ControlMode,
+        physicsConfig: DriftPhysicsConfig = .default,
+        hapticInterval: Double = 0.095
+    ) {
+        self.track = track
+        self.mode = mode
+        self.physicsConfig = physicsConfig
+        self.hapticPlanner = HapticPlanner(minInterval: hapticInterval)
+        self.sparkRng = SplitMix64(seed: UInt64(bitPattern: Int64(track.seed.rawValue)) ^ 0x535041524B)
+
+        let startPoint = track.points.first ?? TrackPoint(
+            position: .zero,
+            tangent: Vec2(x: 0, y: -1),
+            normal: Vec2(x: 1, y: 0),
+            distance: 0,
+            curvature: 0
+        )
+        let startHeading = startPoint.tangent.angle
+        self.car = CarState(
+            position: startPoint.position,
+            carHeading: startHeading,
+            velocityAngle: startHeading,
+            slipAngle: 0,
+            grip: 1.0,
+            speed: 86.0,
+            trackSegmentIndex: 0
+        )
+        self.lastQuery = track.query(point: startPoint.position, hintIndex: 0)
+    }
+
+    /// Steps the 30-second run forward by `dt` seconds and returns any emitted haptic cue.
+    @discardableResult
+    public mutating func step(input: SteeringFrame, dt: Double) -> HapticCue? {
+        guard !isFinished else { return nil }
+        let clampedDt = Math2D.clamp(dt, min: 1.0 / 240.0, max: 1.0 / 20.0)
+        elapsedTime = min(Self.runDuration, elapsedTime + clampedDt)
+        lastSteering = input.steering
+
+        wallAlertTimer = max(0, wallAlertTimer - clampedDt)
+        apexGlowTimer = max(0, apexGlowTimer - clampedDt)
+
+        let result = DriftPhysics.step(
+            state: &car,
+            input: input,
+            dt: clampedDt,
+            track: track,
+            config: physicsConfig
+        )
+        lastQuery = result.query
+        isInSweetSpot = result.isInSweetSpot
+
+        let slipDeg = car.absSlipDegrees
+        if slipDeg > maxSlipDegrees {
+            maxSlipDegrees = slipDeg
+        }
+
+        // 1. Wall hit / spin-out resets combo (forgiving: never ends the 30s run).
+        if result.didHitWall || result.didSpinOut {
+            resetCombo()
+            wallAlertTimer = 0.75
+            hapticPlanner.enqueue(.wallHit)
+            if let contact = result.wallContactPoint {
+                spawnSparks(at: contact, normal: result.query.normal, count: 6, isGold: false)
+            }
+        }
+
+        // 2. Drift initiation & Chained Drift transition detection.
+        let driftSign: Double = car.slipAngle >= 0 ? 1.0 : -1.0
+        if result.isDrifting {
+            if !wasDrifting {
+                hapticPlanner.enqueue(.driftStart)
+                // Chained drift: transitioned directly from left to right (or vice versa) within 0.65s.
+                if lastDriftSign != 0 && driftSign != lastDriftSign && timeSinceDrift <= 0.65 {
+                    advanceCombo()
+                    score += 180 * combo
+                }
+            } else if driftSign != lastDriftSign && lastDriftSign != 0 {
+                // Direct pendulum transition without straightening out.
+                advanceCombo()
+                score += 220 * combo
+                hapticPlanner.enqueue(.driftStart)
+            }
+            lastDriftSign = driftSign
+            timeSinceDrift = 0
+        } else {
+            timeSinceDrift += clampedDt
+        }
+        wasDrifting = result.isDrifting
+
+        // 3. Apex Kiss detection (clip inner dashed apex zone while drifting).
+        var kissedThisFrame = false
+        if let apex = result.query.activeApex, !kissedApexIDs.contains(apex.id) {
+            let innerTargetOffset = apex.turnDirection * (track.halfWidth - 9.0)
+            let distToInnerLine = abs(result.query.lateralOffset - innerTargetOffset)
+            if distToInnerLine <= 13.0 && slipDeg >= 12.0 {
+                kissedApexIDs.insert(apex.id)
+                apexCount += 1
+                advanceCombo()
+                score += 450 * combo
+                apexGlowTimer = 0.85
+                kissedThisFrame = true
+                hapticPlanner.enqueue(.apexKiss)
+                spawnSparks(at: apex.peakPoint, normal: result.query.normal, count: 5, isGold: true)
+            }
+        }
+
+        // 4. Wall Tap bonus (rear bumper brushes outer guardrail while sliding without crashing).
+        if result.isWallTapping && !result.didHitWall && (elapsedTime - lastWallTapTime) >= 0.45 {
+            lastWallTapTime = elapsedTime
+            wallTapCount += 1
+            score += 240 * combo
+            if let contact = result.wallContactPoint {
+                spawnSparks(at: contact, normal: result.query.normal, count: 4, isGold: true)
+            }
+        }
+
+        // 5. Continuous drift scoring + subtle slide texture haptic cadence.
+        if result.isDrifting && !result.didHitWall && !result.didSpinOut {
+            let sweetMultiplier = result.isInSweetSpot ? 1.55 : 1.0
+            let pointsPerSec = (140.0 + slipDeg * 4.2) * Double(combo) * sweetMultiplier
+            scoreRemainder += pointsPerSec * clampedDt
+            let whole = Int(scoreRemainder)
+            if whole > 0 {
+                score += whole
+                scoreRemainder -= Double(whole)
+            }
+
+            // Modulate slide texture cadence by slip angle (higher slip = crisper cadence).
+            let cadence = Math2D.lerp(0.18, 0.095, t: Math2D.clamp((slipDeg - 14.0) / 40.0, min: 0, max: 1))
+            if elapsedTime - lastSlideHapticTime >= cadence {
+                lastSlideHapticTime = elapsedTime
+                hapticPlanner.enqueue(.slideTexture)
+            }
+        }
+
+        // 6. Update skid marks, sparks, and downsampled trace.
+        updateSkidMarks(isDrifting: result.isDrifting, didHitWall: result.didHitWall)
+        updateSparks(dt: clampedDt)
+        if elapsedTime - lastTraceSampleTime >= 0.22 || kissedThisFrame {
+            lastTraceSampleTime = elapsedTime
+            traceSamples.append(TraceSample(
+                x: car.position.x,
+                y: car.position.y,
+                isApex: apexGlowTimer > 0 || kissedThisFrame
+            ))
+        }
+
+        if elapsedTime >= Self.runDuration {
+            isFinished = true
+        }
+
+        return hapticPlanner.flush(at: elapsedTime)
+    }
+
+    /// Computes camera focus point shifted ~25% ahead along the upcoming track tangent.
+    public func cameraCenter(viewportHeight: Double) -> Vec2 {
+        let lookAheadDistance = max(34.0, viewportHeight * 0.25)
+        let aheadSample = track.sample(atDistance: lastQuery.distanceAlongTrack + lookAheadDistance * 0.85)
+        let blendedTangent = Math2D.lerp(lastQuery.tangent, aheadSample.tangent, t: 0.5).normalized
+        return car.position + blendedTangent * lookAheadDistance
+    }
+
+    /// Builds the final run summary for ResultView & persistence.
+    public func makeSummary() -> RunSummary {
+        RunSummary(
+            seed: track.seed,
+            score: score,
+            maxCombo: maxCombo,
+            maxSlipDegrees: Int(maxSlipDegrees.rounded()),
+            apexCount: apexCount,
+            wallTapCount: wallTapCount,
+            mode: mode,
+            trace: normalizedTraceSamples()
+        )
+    }
+
+    // MARK: - Private Helpers
+
+    private mutating func advanceCombo() {
+        if comboStepIndex < Self.comboLadder.count - 1 {
+            comboStepIndex += 1
+        }
+        combo = Self.comboLadder[comboStepIndex]
+        if combo > maxCombo {
+            maxCombo = combo
+        }
+    }
+
+    private mutating func resetCombo() {
+        comboStepIndex = 0
+        combo = Self.comboLadder[0]
+    }
+
+    private mutating func updateSkidMarks(isDrifting: Bool, didHitWall: Bool) {
+        let forward = Vec2.fromAngle(car.carHeading)
+        let right = forward.rightNormal
+        let rearCenter = car.position - forward * 10.0
+        let leftWheel = rearCenter - right * 5.0
+        let rightWheel = rearCenter + right * 5.0
+
+        if isDrifting || didHitWall {
+            if let prevL = previousLeftWheel, let prevR = previousRightWheel {
+                let color: SkidColorState
+                if wallAlertTimer > 0 || didHitWall {
+                    color = .wallRed
+                } else if apexGlowTimer > 0 || isInSweetSpot {
+                    color = .apexGold
+                } else {
+                    color = .normal
+                }
+                skidSegments.append(SkidSegment(
+                    leftStart: prevL,
+                    leftEnd: leftWheel,
+                    rightStart: prevR,
+                    rightEnd: rightWheel,
+                    color: color,
+                    createdAt: elapsedTime
+                ))
+                if skidSegments.count > Self.maxSkidSegments {
+                    skidSegments.removeFirst(skidSegments.count - Self.maxSkidSegments)
+                }
+            }
+            previousLeftWheel = leftWheel
+            previousRightWheel = rightWheel
+        } else {
+            previousLeftWheel = nil
+            previousRightWheel = nil
+        }
+    }
+
+    private mutating func spawnSparks(at point: Vec2, normal: Vec2, count: Int, isGold: Bool) {
+        for _ in 0..<count {
+            let angle = normal.angle + sparkRng.nextRange(-1.2, 1.2)
+            let speed = sparkRng.nextRange(28, 76)
+            sparks.append(SparkParticle(
+                position: point,
+                velocity: Vec2.fromAngle(angle, length: speed),
+                remainingLife: sparkRng.nextRange(0.16, 0.34),
+                isGold: isGold
+            ))
+        }
+        if sparks.count > Self.maxSparks {
+            sparks.removeFirst(sparks.count - Self.maxSparks)
+        }
+    }
+
+    private mutating func updateSparks(dt: Double) {
+        var idx = 0
+        while idx < sparks.count {
+            sparks[idx].remainingLife -= dt
+            if sparks[idx].remainingLife <= 0 {
+                sparks.remove(at: idx)
+            } else {
+                sparks[idx].position = sparks[idx].position + sparks[idx].velocity * dt
+                sparks[idx].velocity = sparks[idx].velocity * 0.90
+                idx += 1
+            }
+        }
+    }
+
+    private func normalizedTraceSamples() -> [TraceSample] {
+        guard !traceSamples.isEmpty else { return [] }
+        // Rotate 90° to match DailyTouge.normalizedMiniPoints (left-to-right horizontal silhouette).
+        let rotated = traceSamples.map { TraceSample(x: -$0.y, y: $0.x, isApex: $0.isApex) }
+        var minX = Double.infinity
+        var maxX = -Double.infinity
+        var minY = Double.infinity
+        var maxY = -Double.infinity
+        for p in rotated {
+            minX = min(minX, p.x)
+            maxX = max(maxX, p.x)
+            minY = min(minY, p.y)
+            maxY = max(maxY, p.y)
+        }
+        let spanX = max(1e-3, maxX - minX)
+        let spanY = max(1e-3, maxY - minY)
+        return rotated.map { p in
+            TraceSample(
+                x: (p.x - minX) / spanX,
+                y: (p.y - minY) / spanY,
+                isApex: p.isApex
+            )
+        }
+    }
+}
