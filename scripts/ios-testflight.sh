@@ -85,7 +85,7 @@ grep -q "Apple Distribution" < <(security find-identity -v -p codesigning "$KEYC
 log "Fetching App Store provisioning profiles"
 for bid in "$BUNDLE_ID" "$WATCH_BUNDLE_ID"; do
   asc signing fetch --bundle-id "$bid" --profile-type IOS_APP_STORE --create-missing \
-    --output "$WORK/signing" >/dev/null
+    --output "$WORK/signing/$bid" >/dev/null
 done
 # Xcode 16+ reads UserData; older Xcode reads MobileDevice.
 PROFILE_DIRS=("$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
@@ -99,7 +99,7 @@ EXPORT_PROFILES=""
   echo "DEVELOPMENT_TEAM = $APPLE_TEAM_ID"
   echo "OTHER_CODE_SIGN_FLAGS = --keychain $KEYCHAIN"
 } >"$XCCONFIG"
-for f in "$WORK"/signing/*.mobileprovision; do
+for f in "$WORK"/signing/*/*.mobileprovision; do
   security cms -D -i "$f" >"$WORK/profile.plist"
   uuid=$(plutil -extract UUID raw "$WORK/profile.plist")
   appid=$(plutil -extract Entitlements.application-identifier raw "$WORK/profile.plist")
