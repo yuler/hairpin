@@ -13,6 +13,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 IOS_DIR=$ROOT/ios
 OUT=$IOS_DIR/.build/testflight
 BUNDLE_ID=dev.yuler.hairpin.ios
+WATCH_BUNDLE_ID=dev.yuler.hairpin.ios.watchkitapp
 CRED_VARS=(APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_BASE64
   APPLE_TEAM_ID IOS_DISTRIBUTION_CERT_P12_BASE64 IOS_DISTRIBUTION_CERT_PASSWORD)
 
@@ -80,10 +81,12 @@ rm -f "$p12"
 grep -q "Apple Distribution" < <(security find-identity -v -p codesigning "$KEYCHAIN") ||
   die "no 'Apple Distribution' identity in IOS_DISTRIBUTION_CERT_P12_BASE64"
 
-# ── Provisioning profile ──────────────────────────────────────────────────────
-log "Fetching App Store provisioning profile"
-asc signing fetch --bundle-id "$BUNDLE_ID" --profile-type IOS_APP_STORE --create-missing \
-  --output "$WORK/signing" >/dev/null
+# ── Provisioning profiles ─────────────────────────────────────────────────────
+log "Fetching App Store provisioning profiles"
+for bid in "$BUNDLE_ID" "$WATCH_BUNDLE_ID"; do
+  asc signing fetch --bundle-id "$bid" --profile-type IOS_APP_STORE --create-missing \
+    --output "$WORK/signing" >/dev/null
+done
 # Xcode 16+ reads UserData; older Xcode reads MobileDevice.
 PROFILE_DIRS=("$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
   "$HOME/Library/MobileDevice/Provisioning Profiles")
@@ -121,8 +124,8 @@ run_xcodebuild() {
 log "Archiving Hairpin watchOS $VERSION ($BUILD_NUMBER)"
 APPLE_TEAM_ID=$APPLE_TEAM_ID "$ROOT/scripts/ios-project.sh" >/dev/null
 ARCHIVE=$WORK/Hairpin.xcarchive
-run_xcodebuild -project "$IOS_DIR/Hairpin.xcodeproj" -scheme HairpinWatch -configuration Release \
-  -destination 'generic/platform=watchOS' -archivePath "$ARCHIVE" -xcconfig "$XCCONFIG" \
+run_xcodebuild -project "$IOS_DIR/Hairpin.xcodeproj" -scheme Hairpin -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -xcconfig "$XCCONFIG" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive
 
 # ── Export ────────────────────────────────────────────────────────────────────
