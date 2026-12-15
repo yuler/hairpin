@@ -2,8 +2,10 @@ import HairpinKit
 import SwiftUI
 
 struct HomeView: View {
-    let track: DailyTouge
-    let bestRecord: DailyBestRecord?
+    let slots: [TrackSlot]
+    let tracks: [String: DailyTouge]
+    let bestRecords: [String: TrackBestRecord]
+    @Binding var selectedSlotID: String
     let mode: ControlMode
     let onStart: () -> Void
     let onToggleMode: () -> Void
@@ -12,14 +14,47 @@ struct HomeView: View {
     @State private var didTriggerCrownStart: Bool = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            // Top bar: Daily Touge #MMDD + gold best score
-            HStack {
-                Text("daily_touge_title \(track.seed.shortTag)")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(HPColor.dim)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+        TabView(selection: $selectedSlotID) {
+            ForEach(slots) { slot in
+                stageCard(for: slot)
+                    .tag(slot.id)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .automatic))
+        .background(HPColor.background)
+        .focusable(true)
+        .digitalCrownRotation(
+            $crownSpin,
+            from: -100,
+            through: 100,
+            sensitivity: .medium,
+            isContinuous: true,
+            isHapticFeedbackEnabled: false
+        )
+        .onChange(of: crownSpin) { _, newValue in
+            guard !didTriggerCrownStart, abs(newValue) >= 0.45 else { return }
+            didTriggerCrownStart = true
+            WatchHaptics.play(.driftStart)
+            onStart()
+        }
+        .onChange(of: selectedSlotID) { _, _ in
+            crownSpin = 0
+            didTriggerCrownStart = false
+        }
+        .onAppear {
+            crownSpin = 0
+            didTriggerCrownStart = false
+        }
+    }
+
+    private func stageCard(for slot: TrackSlot) -> some View {
+        let track = tracks[slot.id] ?? slot.generateTrack()
+        let bestRecord = bestRecords[slot.id]
+
+        return VStack(spacing: 6) {
+            // Top bar: Track title + gold best score
+            HStack(spacing: 4) {
+                titleView(for: slot)
 
                 Spacer(minLength: 4)
 
@@ -46,7 +81,7 @@ struct HomeView: View {
                     .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .foregroundStyle(HPColor.cyanDarkInk)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 8)
                     .background(HPColor.cyan, in: Capsule())
             }
             .buttonStyle(.plain)
@@ -70,31 +105,40 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.top, 2)
+            .padding(.top, 1)
         }
         .padding(.horizontal, 12)
         .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HPColor.background)
-        .focusable(true)
-        .digitalCrownRotation(
-            $crownSpin,
-            from: -100,
-            through: 100,
-            sensitivity: .medium,
-            isContinuous: true,
-            isHapticFeedbackEnabled: false
-        )
-        .onChange(of: crownSpin) { _, newValue in
-            guard !didTriggerCrownStart, abs(newValue) >= 0.45 else { return }
-            didTriggerCrownStart = true
-            WatchHaptics.play(.driftStart)
-            onStart()
-        }
-        .onAppear {
-            crownSpin = 0
-            didTriggerCrownStart = false
+    }
+
+    @ViewBuilder
+    private func titleView(for slot: TrackSlot) -> some View {
+        switch slot {
+        case .daily(let seed):
+            Text("daily_touge_title \(seed.shortTag)")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(HPColor.dim)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+        case .curated(let stage):
+            HStack(spacing: 4) {
+                Text(stage.badgeTag)
+                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                    .foregroundStyle(HPColor.cyan)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(HPColor.cyan.opacity(0.16), in: Capsule())
+
+                Text(LocalizedStringKey(stage.titleKey))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(HPColor.dim)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
         }
     }
 }

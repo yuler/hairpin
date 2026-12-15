@@ -2,16 +2,18 @@ import HairpinKit
 import SwiftUI
 
 struct ResultView: View {
+    let slot: TrackSlot
     let track: DailyTouge
     let summary: RunSummary
     let isNewBest: Bool
     let currentMode: ControlMode
     let onRaceAgain: () -> Void
+    let onBackHome: () -> Void
     let onToggleMode: () -> Void
 
     var body: some View {
         VStack(spacing: 6) {
-            // Top bar: NEW BEST gold badge (when beaten) + #MMDD
+            // Top bar: NEW BEST gold badge (when beaten) + #MMDD / S1-S4
             HStack {
                 if isNewBest {
                     Text("new_best")
@@ -34,7 +36,7 @@ struct ResultView: View {
 
                 Spacer()
 
-                Text(track.seed.shortTag)
+                Text(slot.shortTag)
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(HPColor.dim)
             }
@@ -64,23 +66,37 @@ struct ResultView: View {
 
             Spacer(minLength: 2)
 
-            // Bottom button row: gold Race Again CTA + ghost mode toggle
+            // Bottom button row: gold Race Again CTA + back to tracks + ghost mode toggle
             HStack(spacing: 5) {
                 Button(action: onRaceAgain) {
                     Text("play_again")
                         .font(.system(size: 11, weight: .heavy, design: .rounded))
                         .foregroundStyle(HPColor.goldDarkInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                         .background(HPColor.gold, in: Capsule())
                 }
                 .buttonStyle(.plain)
 
+                Button(action: onBackHome) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(HPColor.ghostBackground, in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("back_to_tracks"))
+
                 Button(action: onToggleMode) {
                     Text("↻")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 11)
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 8)
                         .background(HPColor.ghostBackground, in: Capsule())
                         .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))

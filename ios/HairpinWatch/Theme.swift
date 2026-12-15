@@ -34,7 +34,13 @@ enum HPFormat {
     }
 }
 
-struct DailyBestRecord: Codable, Equatable {
+struct TrackBestRecord: Codable, Equatable {
+    let slotID: String
+    let bestScore: Int
+    let bestTrace: [TraceSample]
+}
+
+private struct LegacyDailyBestRecord: Codable {
     let seedRawValue: Int
     let bestScore: Int
     let bestTrace: [TraceSample]
@@ -42,9 +48,10 @@ struct DailyBestRecord: Codable, Equatable {
 
 @MainActor
 @Observable
-final class DailyRecordStore {
+final class TrackRecordStore {
     private static let modeKey = "hairpin.controlMode"
-    private static let bestKeyPrefix = "hairpin.dailyBest."
+    private static let slotBestKeyPrefix = "hairpin.trackBest."
+    private static let legacyDailyBestKeyPrefix = "hairpin.dailyBest."
 
     var controlMode: ControlMode {
         didSet {
@@ -52,44 +59,68 @@ final class DailyRecordStore {
         }
     }
 
-    private(set) var todayBest: DailyBestRecord?
+    private(set) var bestRecords: [String: TrackBestRecord] = [:]
 
-    init(todaySeed: DailySeed) {
+    init(slots: [TrackSlot]) {
         if let raw = UserDefaults.standard.string(forKey: Self.modeKey),
            let saved = ControlMode(rawValue: raw) {
             self.controlMode = saved
         } else {
             self.controlMode = .crown
         }
-        self.todayBest = Self.loadBest(for: todaySeed)
+        reload(slots: slots)
     }
 
-    func reload(for seed: DailySeed) {
-        todayBest = Self.loadBest(for: seed)
+    func reload(slots: [TrackSlot]) {
+        var loaded: [String: TrackBestRecord] = [:]
+        for slot in slots {
+            if let record = Self.loadBest(for: slot) {
+                loaded[slot.id] = record
+            }
+        }
+        bestRecords = loaded
     }
 
-    /// Saves a completed run if it beats today's best score. Returns `true` if a new best was set.
+    func bestRecord(for slot: TrackSlot) -> TrackBestRecord? {
+        bestRecords[slot.id]
+    }
+
+    /// Saves a completed run if it beats the track's best score. Returns `true` if a new best was set.
     @discardableResult
-    func record(summary: RunSummary) -> Bool {
-        let previous = todayBest?.seedRawValue == summary.seed.rawValue ? todayBest?.bestScore : nil
+    func record(summary: RunSummary, for slot: TrackSlot) -> Bool {
+        let previous = bestRecords[slot.id]?.bestScore
         let isNewBest = previous == nil || summary.score > (previous ?? 0)
         if isNewBest {
-            let record = DailyBestRecord(
-                seedRawValue: summary.seed.rawValue,
+            let record = TrackBestRecord(
+                slotID: slot.id,
                 bestScore: summary.score,
                 bestTrace: summary.trace
             )
-            todayBest = record
+            bestRecords[slot.id] = record
             if let data = try? JSONEncoder().encode(record) {
-                UserDefaults.standard.set(data, forKey: Self.bestKeyPrefix + String(summary.seed.rawValue))
+                UserDefaults.standard.set(data, forKey: Self.slotBestKeyPrefix + slot.id)
             }
         }
         return isNewBest
     }
 
-    private static func loadBest(for seed: DailySeed) -> DailyBestRecord? {
-        let key = bestKeyPrefix + String(seed.rawValue)
-        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(DailyBestRecord.self, from: data)
+    private static func loadBest(for slot: TrackSlot) -> TrackBestRecord? {
+        if let data = UserDefaults.standard.data(forKey: slotBestKeyPrefix + slot.id),
+           let record = try? JSONDecoder().decode(TrackBestRecord.self, from: data) {
+            return record
+        }
+
+        // Preserve existing Daily Touge best scores saved before multi-stage support.
+        if case .daily(let seed) = slot,
+           let legacyData = UserDefaults.standard.data(forKey: legacyDailyBestKeyPrefix + String(seed.rawValue)),
+           let legacy = try? JSONDecoder().decode(LegacyDailyBestRecord.self, from: legacyData) {
+            return TrackBestRecord(
+                slotID: slot.id,
+                bestScore: legacy.bestScore,
+                bestTrace: legacy.bestTrace
+            )
+        }
+
+        return nil
     }
 }

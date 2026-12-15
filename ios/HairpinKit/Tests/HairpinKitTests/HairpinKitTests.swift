@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import HairpinKit
 
@@ -203,5 +204,46 @@ struct HairpinKitTests {
         #expect(summary.seed == track.seed)
         #expect(summary.mode == .roll)
         #expect(!summary.trace.isEmpty)
+    }
+
+    @Test("Curated stages generate distinct deterministic tracks with expected width progression")
+    func curatedStagesProgressionAndDeterminism() {
+        let seed = DailySeed(year: 2026, month: 12, day: 15)
+        let defaultDaily = DailyTouge.generate(seed: seed)
+        let explicitDaily = DailyTouge.generate(seed: seed, profile: .dailyStandard)
+        #expect(defaultDaily == explicitDaily)
+
+        let slots = TrackSlot.allSlots(for: Date(timeIntervalSince1970: 1_797_312_000))
+        #expect(slots.count == 1 + CuratedStage.allCases.count)
+        #expect(slots[0].isDaily)
+        #expect(Set(slots.map(\.id)).count == slots.count)
+
+        let generated = CuratedStage.allCases.map { stage -> (CuratedStage, DailyTouge) in
+            let first = TrackSlot.curated(stage).generateTrack()
+            let second = DailyTouge.generate(seed: stage.seed, profile: stage.profile)
+            #expect(first == second)
+            #expect(first.totalLength > 2500.0)
+            #expect(!first.apexZones.isEmpty)
+            #expect(first.cornerWarnings.count == first.apexZones.count)
+            return (stage, first)
+        }
+
+        let widths = Dictionary(uniqueKeysWithValues: generated.map { ($0.0, $0.1.halfWidth) })
+        #expect(widths[.warmupFlow]! > widths[.classicTouge]!)
+        #expect(widths[.classicTouge]! > widths[.hairpinRush]!)
+        #expect(widths[.hairpinRush]! > widths[.razorGorge]!)
+
+        // Every curated stage should produce unique track geometry and run cleanly for 30s.
+        for i in 0..<generated.count {
+            for j in (i + 1)..<generated.count {
+                #expect(generated[i].1.points != generated[j].1.points)
+            }
+            var engine = RunEngine(track: generated[i].1, mode: .crown)
+            for _ in 0..<1805 {
+                engine.step(input: SteeringFrame(steering: 0), dt: 1.0 / 60.0)
+            }
+            #expect(engine.isFinished)
+            #expect(!engine.makeSummary().trace.isEmpty)
+        }
     }
 }

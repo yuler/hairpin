@@ -10,14 +10,30 @@ private enum AppScreen {
 
 struct RootView: View {
     @State private var screen: AppScreen = .home
-    @State private var track: DailyTouge
-    @State private var store: DailyRecordStore
+    @State private var slots: [TrackSlot]
+    @State private var tracks: [String: DailyTouge]
+    @State private var selectedSlotID: String
+    @State private var store: TrackRecordStore
     @State private var rollMonitor = WristRollMonitor()
 
     init() {
-        let seed = DailySeed.forDate(.now)
-        self._track = State(initialValue: DailyTouge.generate(seed: seed))
-        self._store = State(initialValue: DailyRecordStore(todaySeed: seed))
+        let initialSlots = TrackSlot.allSlots(for: .now)
+        var initialTracks: [String: DailyTouge] = [:]
+        for slot in initialSlots {
+            initialTracks[slot.id] = slot.generateTrack()
+        }
+        self._slots = State(initialValue: initialSlots)
+        self._tracks = State(initialValue: initialTracks)
+        self._selectedSlotID = State(initialValue: initialSlots[0].id)
+        self._store = State(initialValue: TrackRecordStore(slots: initialSlots))
+    }
+
+    private var activeSlot: TrackSlot {
+        slots.first { $0.id == selectedSlotID } ?? slots[0]
+    }
+
+    private var activeTrack: DailyTouge {
+        tracks[activeSlot.id] ?? activeSlot.generateTrack()
     }
 
     var body: some View {
@@ -25,11 +41,13 @@ struct RootView: View {
             switch screen {
             case .home:
                 HomeView(
-                    track: track,
-                    bestRecord: store.todayBest,
+                    slots: slots,
+                    tracks: tracks,
+                    bestRecords: store.bestRecords,
+                    selectedSlotID: $selectedSlotID,
                     mode: store.controlMode,
                     onStart: {
-                        refreshTrackForTodayIfNeeded()
+                        refreshDailyTrackIfNeeded()
                         screen = .ready
                     },
                     onToggleMode: {
@@ -48,25 +66,30 @@ struct RootView: View {
 
             case .running(let neutralRoll):
                 RunView(
-                    track: track,
+                    track: activeTrack,
                     mode: store.controlMode,
                     neutralRoll: neutralRoll,
                     rollMonitor: rollMonitor,
                     onFinish: { summary in
-                        let isNewBest = store.record(summary: summary)
+                        let isNewBest = store.record(summary: summary, for: activeSlot)
                         screen = .result(summary: summary, isNewBest: isNewBest)
                     }
                 )
 
             case .result(let summary, let isNewBest):
                 ResultView(
-                    track: track,
+                    slot: activeSlot,
+                    track: activeTrack,
                     summary: summary,
                     isNewBest: isNewBest,
                     currentMode: store.controlMode,
                     onRaceAgain: {
-                        refreshTrackForTodayIfNeeded()
+                        refreshDailyTrackIfNeeded()
                         screen = .ready
+                    },
+                    onBackHome: {
+                        refreshDailyTrackIfNeeded()
+                        screen = .home
                     },
                     onToggleMode: {
                         store.controlMode = store.controlMode.toggled
@@ -78,11 +101,18 @@ struct RootView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private func refreshTrackForTodayIfNeeded() {
+    private func refreshDailyTrackIfNeeded() {
         let today = DailySeed.forDate(.now)
-        if track.seed != today {
-            track = DailyTouge.generate(seed: today)
-            store.reload(for: today)
+        let todaySlot = TrackSlot.daily(today)
+        guard let first = slots.first, first != todaySlot else { return }
+
+        let wasOnDaily = (selectedSlotID == first.id)
+        tracks.removeValue(forKey: first.id)
+        slots[0] = todaySlot
+        tracks[todaySlot.id] = todaySlot.generateTrack()
+        if wasOnDaily {
+            selectedSlotID = todaySlot.id
         }
+        store.reload(slots: slots)
     }
 }
