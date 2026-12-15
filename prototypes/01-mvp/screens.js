@@ -44,16 +44,13 @@
       ],
     },
     {
+      id: 'ios-companion',
       no: '05',
       title: 'iOS 伴侣面板（iPhone）',
       group: 'iPhone 伴侣与同步',
       notes: [
-        'iPhone 伴侣端提供手表连接状态、黑白主题（深色 OLED / 浅色高反差）、App 内即时中英切换与默认操控模式，通过 WatchConnectivity 双向同步至 Apple Watch。',
-        '下方展示每日山道与精选赛道及手表同步回传的最高分与金色弯心胎痕；手表依然 100% 离线独立可玩。',
-      ],
-      states: [
-        { id: 'ios-dark', label: '深色 OLED · 中文' },
-        { id: 'ios-light', label: '浅色高反差 · EN' },
+        '随画板浅色/深色模式（按 T 键）自动切换深色 OLED 与浅色高反差，无需拆成双页。',
+        '设置项采用单行「左 Label / 右紧凑图标」：主题（🌙/☀️）、语言（🌐/🇨🇳/🇺🇸）、操控（表冠/旋腕），通过 WatchConnectivity 双向同步至 Apple Watch。',
       ],
     },
   ]

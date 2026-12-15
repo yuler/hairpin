@@ -144,7 +144,7 @@ struct CompanionHomeView: View {
     // MARK: - Synced Watch Settings
 
     private var settingsCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("section_watch_settings")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
@@ -154,55 +154,56 @@ struct CompanionHomeView: View {
                     .foregroundStyle(secondaryText)
             }
 
-            // Theme picker (Dark OLED / Daylight Light)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("settings_theme")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(secondaryText)
-
-                HStack(spacing: 10) {
-                    themeChoiceButton(
-                        theme: .dark,
-                        title: "theme_dark_full",
-                        swatchBg: .black,
-                        swatchInk: .white
-                    )
-                    themeChoiceButton(
-                        theme: .light,
-                        title: "theme_light_full",
-                        swatchBg: Color(red: 247 / 255, green: 247 / 255, blue: 245 / 255),
-                        swatchInk: Color(red: 17 / 255, green: 17 / 255, blue: 20 / 255)
-                    )
+            // Theme: 1-line row (Label left, Moon / Sun pure icons right)
+            settingRow(title: "settings_theme") {
+                inlineSegmented {
+                    iconSegmentButton(
+                        systemImage: "moon.fill",
+                        labelKey: "theme_dark_full",
+                        isSelected: store.theme == .dark,
+                        accent: accentCyan
+                    ) {
+                        store.setTheme(.dark)
+                        syncManager.push(store.makeSyncPayload())
+                    }
+                    iconSegmentButton(
+                        systemImage: "sun.max.fill",
+                        labelKey: "theme_light_full",
+                        isSelected: store.theme == .light,
+                        accent: accentCyan
+                    ) {
+                        store.setTheme(.light)
+                        syncManager.push(store.makeSyncPayload())
+                    }
                 }
             }
 
             Divider().overlay(cardStroke)
 
-            // Language picker (System / 简体中文 / English)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("settings_language")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(secondaryText)
-
-                HStack(spacing: 8) {
-                    segmentedOption(
-                        title: "lang_system",
+            // Language: 1-line row (Label left, Globe + Flags right)
+            settingRow(title: "settings_language") {
+                inlineSegmented {
+                    iconSegmentButton(
+                        systemImage: "globe",
+                        labelKey: "lang_system",
                         isSelected: store.language == .system,
                         accent: accentCyan
                     ) {
                         store.setLanguage(.system)
                         syncManager.push(store.makeSyncPayload())
                     }
-                    segmentedOption(
-                        title: "lang_zh",
+                    flagSegmentButton(
+                        flag: "🇨🇳",
+                        labelKey: "lang_zh",
                         isSelected: store.language == .zhHans,
                         accent: accentCyan
                     ) {
                         store.setLanguage(.zhHans)
                         syncManager.push(store.makeSyncPayload())
                     }
-                    segmentedOption(
-                        title: "lang_en",
+                    flagSegmentButton(
+                        flag: "🇺🇸",
+                        labelKey: "lang_en",
                         isSelected: store.language == .en,
                         accent: accentCyan
                     ) {
@@ -214,23 +215,21 @@ struct CompanionHomeView: View {
 
             Divider().overlay(cardStroke)
 
-            // Default Control Mode picker (Crown Precision / One-Handed Roll)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("settings_control")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(secondaryText)
-
-                HStack(spacing: 8) {
-                    segmentedOption(
-                        title: "mode_crown",
+            // Control Mode: 1-line row (Label left, Icon + ultra-short text right)
+            settingRow(title: "settings_control") {
+                inlineSegmented {
+                    iconTextSegmentButton(
+                        systemImage: "digitalcrown.arrow.clockwise",
+                        title: "mode_crown_short",
                         isSelected: store.controlMode == .crown,
                         accent: accentCyan
                     ) {
                         store.setControlMode(.crown)
                         syncManager.push(store.makeSyncPayload())
                     }
-                    segmentedOption(
-                        title: "mode_roll",
+                    iconTextSegmentButton(
+                        systemImage: "arrow.triangle.2.circlepath",
+                        title: "mode_roll_short",
                         isSelected: store.controlMode == .roll,
                         accent: accentGold
                     ) {
@@ -248,76 +247,111 @@ struct CompanionHomeView: View {
         )
     }
 
-    private func themeChoiceButton(
-        theme: AppTheme,
+    private func settingRow<Control: View>(
         title: LocalizedStringKey,
-        swatchBg: Color,
-        swatchInk: Color
+        @ViewBuilder control: () -> Control
     ) -> some View {
-        let isSelected = (store.theme == theme)
-        return Button {
-            store.setTheme(theme)
-            syncManager.push(store.makeSyncPayload())
-        } label: {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(swatchBg)
-                        .frame(width: 28, height: 28)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .stroke(cardStroke, lineWidth: 1)
-                        )
-                    Circle()
-                        .fill(swatchInk)
-                        .frame(width: 9, height: 9)
-                }
+        HStack(spacing: 12) {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(primaryText)
+                .lineLimit(1)
 
-                Text(title)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(isSelected ? accentCyan : primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
 
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .background(
-                isSelected ? accentCyan.opacity(0.12) : bgColor.opacity(0.6),
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isSelected ? accentCyan : cardStroke, lineWidth: isSelected ? 1.5 : 1)
-            )
+            control()
         }
-        .buttonStyle(.plain)
     }
 
-    private func segmentedOption(
+    private func inlineSegmented<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        HStack(spacing: 3) {
+            content()
+        }
+        .padding(3)
+        .background(bgColor.opacity(0.75), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(cardStroke, lineWidth: 1)
+        )
+    }
+
+    private func iconSegmentButton(
+        systemImage: String,
+        labelKey: LocalizedStringKey,
+        isSelected: Bool,
+        accent: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(isSelected ? accent : secondaryText)
+                .frame(minWidth: 38, minHeight: 30)
+                .background(
+                    isSelected ? accent.opacity(0.16) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(isSelected ? accent.opacity(0.55) : Color.clear, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(labelKey))
+    }
+
+    private func flagSegmentButton(
+        flag: String,
+        labelKey: LocalizedStringKey,
+        isSelected: Bool,
+        accent: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(flag)
+                .font(.system(size: 16))
+                .frame(minWidth: 38, minHeight: 30)
+                .background(
+                    isSelected ? accent.opacity(0.16) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(isSelected ? accent.opacity(0.55) : Color.clear, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(labelKey))
+    }
+
+    private func iconTextSegmentButton(
+        systemImage: String,
         title: LocalizedStringKey,
         isSelected: Bool,
         accent: Color,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(isSelected ? accent : primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .padding(.horizontal, 6)
-                .background(
-                    isSelected ? accent.opacity(0.14) : bgColor.opacity(0.6),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(isSelected ? accent : cardStroke, lineWidth: isSelected ? 1.5 : 1)
-                )
+            HStack(spacing: 4) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isSelected ? accent : secondaryText)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 30)
+            .background(
+                isSelected ? accent.opacity(0.16) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(isSelected ? accent.opacity(0.55) : Color.clear, lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
     }
