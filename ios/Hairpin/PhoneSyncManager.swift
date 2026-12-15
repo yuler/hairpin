@@ -1,0 +1,122 @@
+import Foundation
+import HairpinKit
+import Observation
+import WatchConnectivity
+
+/// Bidirectional WatchConnectivity bridge on iPhone Companion.
+/// Pushes theme/language/control preferences to Apple Watch and receives synced best records.
+@MainActor
+@Observable
+final class PhoneSyncManager: NSObject, WCSessionDelegate {
+    private(set) var isSupported: Bool = WCSession.isSupported()
+    private(set) var isPaired: Bool = false
+    private(set) var isWatchAppInstalled: Bool = false
+    private(set) var isReachable: Bool = false
+    private(set) var lastSyncedAt: Date?
+
+    private var onReceivePayload: (@MainActor (CompanionSyncPayload) -> Void)?
+    private var isActivated: Bool = false
+
+    func activate(onReceivePayload: @escaping @MainActor (CompanionSyncPayload) -> Void) {
+        self.onReceivePayload = onReceivePayload
+        guard !isActivated, WCSession.isSupported() else { return }
+        isActivated = true
+        let session = WCSession.default
+        session.delegate = self
+        session.activate()
+    }
+
+    func push(_ payload: CompanionSyncPayload) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated,
+              session.isPaired,
+              session.isWatchAppInstalled,
+              let context = payload.encodeToContext() else { return }
+
+        try? session.updateApplicationContext(context)
+        if session.isReachable {
+            session.sendMessage(context, replyHandler: nil, errorHandler: nil)
+        }
+        lastSyncedAt = .now
+    }
+
+    private func handleIncoming(_ payload: CompanionSyncPayload) {
+        lastSyncedAt = .now
+        onReceivePayload?(payload)
+    }
+
+    private func updateSessionFlags(paired: Bool, installed: Bool, reachable: Bool) {
+        isPaired = paired
+        isWatchAppInstalled = installed
+        isReachable = reachable
+    }
+
+    // MARK: - WCSessionDelegate
+
+    nonisolated func session(
+        _ session: WCSession,
+        activationDidCompleteWith activationState: WCSessionActivationState,
+        error: (any Error)?
+    ) {
+        let paired = session.isPaired
+        let installed = session.isWatchAppInstalled
+        let reachable = session.isReachable
+        let payload = activationState == .activated
+            ? CompanionSyncPayload.decode(fromContext: session.receivedApplicationContext)
+            : nil
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.updateSessionFlags(paired: paired, installed: installed, reachable: reachable)
+            if let payload {
+                self.handleIncoming(payload)
+            }
+        }
+    }
+
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        session.activate()
+    }
+
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        let paired = session.isPaired
+        let installed = session.isWatchAppInstalled
+        let reachable = session.isReachable
+        Task { @MainActor [weak self] in
+            self?.updateSessionFlags(paired: paired, installed: installed, reachable: reachable)
+        }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        let paired = session.isPaired
+        let installed = session.isWatchAppInstalled
+        let reachable = session.isReachable
+        Task { @MainActor [weak self] in
+            self?.updateSessionFlags(paired: paired, installed: installed, reachable: reachable)
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        guard let payload = CompanionSyncPayload.decode(fromContext: applicationContext) else { return }
+        Task { @MainActor [weak self] in
+            self?.handleIncoming(payload)
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let payload = CompanionSyncPayload.decode(fromContext: message) else { return }
+        Task { @MainActor [weak self] in
+            self?.handleIncoming(payload)
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let payload = CompanionSyncPayload.decode(fromContext: userInfo) else { return }
+        Task { @MainActor [weak self] in
+            self?.handleIncoming(payload)
+        }
+    }
+}

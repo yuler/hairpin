@@ -19,9 +19,12 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 targets:
   Hairpin:
-    type: application.watchapp2-container
+    type: application
     platform: iOS
+    sources:
+      - Hairpin
     dependencies:
+      - package: HairpinKit
       - target: HairpinWatch
         embed: true
     info:
@@ -33,10 +36,14 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, zh-Hans]
         ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.yuler.hairpin.ios
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   HairpinWatch:
     type: application
     platform: watchOS
@@ -53,7 +60,8 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, zh-Hans]
         WKApplication: true
-        WKWatchOnly: true
+        WKCompanionAppBundleIdentifier: dev.yuler.hairpin.ios
+        WKRunsIndependentlyOfCompanionApp: true
         ITSAppUsesNonExemptEncryption: false
         NSMotionUsageDescription: Hairpin uses wrist rotation to steer in One-Handed Roll mode.
     settings:
@@ -63,7 +71,8 @@ targets:
         SKIP_INSTALL: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_WKApplication: YES
-        INFOPLIST_KEY_WKWatchOnly: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.yuler.hairpin.ios
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
 schemes:
   Hairpin:
     build:

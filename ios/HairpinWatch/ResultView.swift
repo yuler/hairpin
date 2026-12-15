@@ -2,6 +2,8 @@ import HairpinKit
 import SwiftUI
 
 struct ResultView: View {
+    @Environment(\.hpTheme) private var palette
+
     let slot: TrackSlot
     let track: DailyTouge
     let summary: RunSummary
@@ -18,18 +20,18 @@ struct ResultView: View {
                 if isNewBest {
                     Text("new_best")
                         .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundStyle(HPColor.gold)
+                        .foregroundStyle(palette.gold)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(HPColor.gold.opacity(0.18), in: Capsule())
+                        .background(palette.gold.opacity(0.18), in: Capsule())
                 } else {
                     Text(currentMode == .crown ? "mode_crown_badge" : "mode_roll_badge")
                         .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundStyle(currentMode == .crown ? HPColor.cyan : HPColor.gold)
+                        .foregroundStyle(currentMode == .crown ? palette.cyan : palette.gold)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(
-                            (currentMode == .crown ? HPColor.cyan : HPColor.gold).opacity(0.18),
+                            (currentMode == .crown ? palette.cyan : palette.gold).opacity(0.18),
                             in: Capsule()
                         )
                 }
@@ -38,14 +40,14 @@ struct ResultView: View {
 
                 Text(slot.shortTag)
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(HPColor.dim)
+                    .foregroundStyle(palette.dim)
             }
 
             // Large tabular-nums score
             Text(HPFormat.score(summary.score))
                 .font(.system(size: 25, weight: .heavy, design: .monospaced))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(palette.primaryText)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             // Bordered mini-track box showing this run's golden apex trace
@@ -59,9 +61,9 @@ struct ResultView: View {
 
             // 3-column stat grid
             HStack(spacing: 4) {
-                statCard(value: "x\(summary.maxCombo)", label: "stat_max_combo", color: HPColor.gold)
-                statCard(value: "\(summary.maxSlipDegrees)°", label: "stat_max_slip", color: .white)
-                statCard(value: "\(summary.apexCount)", label: "stat_apex", color: HPColor.cyan)
+                statCard(value: "x\(summary.maxCombo)", label: "stat_max_combo", color: palette.gold)
+                statCard(value: "\(summary.maxSlipDegrees)°", label: "stat_max_slip", color: palette.primaryText)
+                statCard(value: "\(summary.apexCount)", label: "stat_apex", color: palette.cyan)
             }
 
             Spacer(minLength: 2)
@@ -71,23 +73,23 @@ struct ResultView: View {
                 Button(action: onRaceAgain) {
                     Text("play_again")
                         .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .foregroundStyle(HPColor.goldDarkInk)
+                        .foregroundStyle(palette.goldButtonInk)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(HPColor.gold, in: Capsule())
+                        .background(palette.gold, in: Capsule())
                 }
                 .buttonStyle(.plain)
 
                 Button(action: onBackHome) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.primaryText)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
-                        .background(HPColor.ghostBackground, in: Capsule())
-                        .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                        .background(palette.ghostBackground, in: Capsule())
+                        .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("back_to_tracks"))
@@ -95,11 +97,11 @@ struct ResultView: View {
                 Button(action: onToggleMode) {
                     Text("↻")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.primaryText)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
-                        .background(HPColor.ghostBackground, in: Capsule())
-                        .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                        .background(palette.ghostBackground, in: Capsule())
+                        .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -108,7 +110,7 @@ struct ResultView: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(HPColor.background)
+        .background(palette.background)
     }
 
     private func statCard(value: String, label: LocalizedStringKey, color: Color) -> some View {
@@ -119,17 +121,17 @@ struct ResultView: View {
                 .foregroundStyle(color)
             Text(label)
                 .font(.system(size: 8, weight: .medium, design: .rounded))
-                .foregroundStyle(HPColor.dim)
+                .foregroundStyle(palette.dim)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)
         .padding(.horizontal, 3)
-        .background(HPColor.statBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(palette.statBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 1)
+                .stroke(palette.cardStroke, lineWidth: 1)
         )
     }
 }
