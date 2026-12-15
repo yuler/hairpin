@@ -10,14 +10,15 @@ struct MiniTrackView: View {
     let trace: [TraceSample]?
     let goldHighlight: Bool
     let borderless: Bool
+    var compact: Bool = false
 
     var body: some View {
         Canvas { context, size in
-            let pts = track.normalizedMiniPoints(count: 64)
+            let pts = track.normalizedMiniPoints(count: compact ? 44 : 64)
             guard pts.count >= 2 else { return }
 
-            let padX: CGFloat = 14
-            let padY: CGFloat = 12
+            let padX: CGFloat = compact ? 6 : 14
+            let padY: CGFloat = compact ? 5 : 12
             let drawW = max(10, size.width - padX * 2)
             let drawH = max(10, size.height - padY * 2)
 
@@ -38,7 +39,7 @@ struct MiniTrackView: View {
             context.stroke(
                 basePath,
                 with: .color(palette.miniRoadBase),
-                style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round)
+                style: StrokeStyle(lineWidth: compact ? 5.5 : 10, lineCap: .round, lineJoin: .round)
             )
 
             if let trace, trace.count >= 2 {
@@ -53,7 +54,10 @@ struct MiniTrackView: View {
                     context.stroke(
                         seg,
                         with: .color(color),
-                        style: StrokeStyle(lineWidth: (a.isApex || b.isApex) ? 2.6 : 1.8, lineCap: .round)
+                        style: StrokeStyle(
+                            lineWidth: compact ? ((a.isApex || b.isApex) ? 1.8 : 1.3) : ((a.isApex || b.isApex) ? 2.6 : 1.8),
+                            lineCap: .round
+                        )
                     )
                 }
             } else {
@@ -62,7 +66,7 @@ struct MiniTrackView: View {
                     basePath,
                     with: .color(goldHighlight ? palette.gold : palette.miniTraceDefault),
                     style: StrokeStyle(
-                        lineWidth: goldHighlight ? 2.5 : 2.0,
+                        lineWidth: compact ? (goldHighlight ? 1.8 : 1.4) : (goldHighlight ? 2.5 : 2.0),
                         lineCap: .round,
                         lineJoin: .round,
                         dash: goldHighlight ? [120, 10] : []
@@ -73,7 +77,7 @@ struct MiniTrackView: View {
             // Start (green) & finish (red) markers.
             let startPt = mapPoint(pts[0])
             let endPt = mapPoint(pts[pts.count - 1])
-            let r: CGFloat = 3.5
+            let r: CGFloat = compact ? 2.0 : 3.5
             context.fill(
                 Path(ellipseIn: CGRect(x: startPt.x - r, y: startPt.y - r, width: r * 2, height: r * 2)),
                 with: .color(palette.green)

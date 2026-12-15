@@ -16,6 +16,88 @@ struct PreferencesTests {
         #expect(older.merging(incoming: tied) == older)
     }
 
+    @Test("Preferences backward-compatible decoding fills default sensitivities")
+    func preferencesLegacyDecodingDefaults() throws {
+        let legacyJSON = """
+        {
+          "theme": "light",
+          "language": "zh-Hans",
+          "controlMode": "roll",
+          "updatedAt": 42
+        }
+        """.data(using: .utf8)!
+
+        let decoded = try JSONDecoder().decode(HairpinPreferences.self, from: legacyJSON)
+        #expect(decoded.theme == .light)
+        #expect(decoded.language == .zhHans)
+        #expect(decoded.controlMode == .roll)
+        #expect(decoded.crownSensitivityScale == 1.0)
+        #expect(decoded.rollMaxDegrees == 25.0)
+        #expect(decoded.updatedAt == 42)
+    }
+
+    @Test("Preferences last-write-wins merge carries sensitivity fields and stepping clamps cleanly")
+    func preferencesSensitivityMergeAndStepping() {
+        let older = HairpinPreferences(
+            crownSensitivityScale: 0.8,
+            rollMaxDegrees: 29.0,
+            updatedAt: 10
+        )
+        let newer = HairpinPreferences(
+            crownSensitivityScale: 1.4,
+            rollMaxDegrees: 18.0,
+            updatedAt: 20
+        )
+        let merged = older.merging(incoming: newer)
+        #expect(merged.crownSensitivityScale == 1.4)
+        #expect(merged.rollMaxDegrees == 18.0)
+
+        // Stepping crown sensitivity (+1 = higher scale, -1 = lower scale)
+        #expect(HairpinPreferences.steppedCrownSensitivity(from: 1.0, by: 1) == 1.2)
+        #expect(HairpinPreferences.steppedCrownSensitivity(from: 1.6, by: 1) == 1.6)
+        #expect(HairpinPreferences.steppedCrownSensitivity(from: 0.6, by: -1) == 0.6)
+
+        // Stepping roll sensitivity (+1 = smaller angle / more sensitive, -1 = larger angle / calmer)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 25.0, by: 1) == 21.0)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 25.0, by: -1) == 29.0)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 18.0, by: 1) == 18.0)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 33.0, by: -1) == 33.0)
+
+        #expect(HairpinPreferences(crownSensitivityScale: 0.6).crownSensitivityProgress == 0.0)
+        #expect(HairpinPreferences(crownSensitivityScale: 1.6).crownSensitivityProgress == 1.0)
+        #expect(HairpinPreferences(rollMaxDegrees: 33.0).rollSensitivityProgress == 0.0)
+        #expect(HairpinPreferences(rollMaxDegrees: 25.0).rollSensitivityProgress == 0.5)
+        #expect(HairpinPreferences(rollMaxDegrees: 18.0).rollSensitivityProgress == 1.0)
+    }
+
+    @Test("CrownSteeringFilter and RollSteeringFilter honor configured sensitivity")
+    func filtersApplyConfiguredSensitivity() {
+        var calmCrown = CrownSteeringFilter(sensitivityScale: 0.6)
+        var sharpCrown = CrownSteeringFilter(sensitivityScale: 1.6)
+        let calmFrame = calmCrown.update(crownDelta: 1.0, dt: 1.0 / 60.0)
+        let sharpFrame = sharpCrown.update(crownDelta: 1.0, dt: 1.0 / 60.0)
+        #expect(sharpFrame.steering > calmFrame.steering)
+        #expect(abs(calmCrown.sensitivity - 0.22 * 0.6) < 1e-6)
+        #expect(abs(sharpCrown.sensitivity - 0.22 * 1.6) < 1e-6)
+
+        var calmRoll = RollSteeringFilter(maxRollDegrees: 33.0)
+        var sharpRoll = RollSteeringFilter(maxRollDegrees: 18.0)
+        calmRoll.lockNeutral(rollRadians: 0)
+        sharpRoll.lockNeutral(rollRadians: 0)
+        let angleRad = Math2D.degreesToRadians(18.0)
+        let calmRollFrame = calmRoll.update(rollRadians: angleRad, dt: 1.0 / 60.0)
+        let sharpRollFrame = sharpRoll.update(rollRadians: angleRad, dt: 1.0 / 60.0)
+        #expect(sharpRollFrame.steering == 1.0)
+        #expect(calmRollFrame.steering < 0.6)
+    }
+
+    @Test("Ping message helper round-trips")
+    func pingMessageHelper() {
+        let ping = CompanionSyncPayload.makePingMessage()
+        #expect(CompanionSyncPayload.isPingMessage(ping))
+        #expect(!CompanionSyncPayload.isPingMessage([:]))
+    }
+
     @Test("Sync payload merges records by highest score and round-trips through WCSession context")
     func syncPayloadMergeAndRoundTrip() {
         let traceA = [TraceSample(x: 0.1, y: 0.2, isApex: true)]

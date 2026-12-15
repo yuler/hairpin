@@ -37,22 +37,113 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable, Identifiable {
 
 /// User preferences shared bidirectionally between iPhone and Apple Watch.
 public struct HairpinPreferences: Codable, Equatable, Sendable {
+    public static let defaultCrownSensitivityScale: Double = 1.0
+    public static let crownSensitivityRange: ClosedRange<Double> = 0.6...1.6
+    public static let crownSensitivityStep: Double = 0.2
+    public static let crownSensitivitySteps: [Double] = [0.6, 0.8, 1.0, 1.2, 1.4, 1.6]
+
+    public static let defaultRollMaxDegrees: Double = 25.0
+    /// Ordered from lowest sensitivity (calmest, ±33°) to highest sensitivity (sharpest, ±18°).
+    public static let rollMaxDegreesSteps: [Double] = [33.0, 29.0, 25.0, 21.0, 18.0]
+    public static let rollMaxDegreesRange: ClosedRange<Double> = 18.0...33.0
+
+    /// Visual appearance for iPhone Companion (Apple Watch always stays pure OLED dark).
     public var theme: AppTheme
     public var language: AppLanguage
     public var controlMode: ControlMode
+    /// Digital Crown steering sensitivity multiplier (`0.6...1.6`, default `1.0`).
+    public var crownSensitivityScale: Double
+    /// Wrist roll full-lock angle in degrees (`[33, 29, 25, 21, 18]`, default `25.0`; smaller = more sensitive).
+    public var rollMaxDegrees: Double
     /// Unix timestamp (seconds) of the latest local edit for last-write-wins merging.
     public var updatedAt: TimeInterval
+
+    private enum CodingKeys: String, CodingKey {
+        case theme
+        case language
+        case controlMode
+        case crownSensitivityScale
+        case rollMaxDegrees
+        case updatedAt
+    }
 
     public init(
         theme: AppTheme = .dark,
         language: AppLanguage = .system,
         controlMode: ControlMode = .crown,
+        crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
+        rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
         updatedAt: TimeInterval = 0
     ) {
         self.theme = theme
         self.language = language
         self.controlMode = controlMode
+        self.crownSensitivityScale = Self.clampedCrownSensitivity(crownSensitivityScale)
+        self.rollMaxDegrees = Self.nearestRollMaxDegrees(rollMaxDegrees)
         self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .dark
+        self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
+        self.controlMode = try container.decodeIfPresent(ControlMode.self, forKey: .controlMode) ?? .crown
+        let rawCrown = try container.decodeIfPresent(Double.self, forKey: .crownSensitivityScale)
+            ?? Self.defaultCrownSensitivityScale
+        let rawRoll = try container.decodeIfPresent(Double.self, forKey: .rollMaxDegrees)
+            ?? Self.defaultRollMaxDegrees
+        self.crownSensitivityScale = Self.clampedCrownSensitivity(rawCrown)
+        self.rollMaxDegrees = Self.nearestRollMaxDegrees(rawRoll)
+        self.updatedAt = try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
+    }
+
+    public static func clampedCrownSensitivity(_ value: Double) -> Double {
+        let clamped = Math2D.clamp(
+            value,
+            min: crownSensitivityRange.lowerBound,
+            max: crownSensitivityRange.upperBound
+        )
+        return (clamped * 10.0).rounded() / 10.0
+    }
+
+    public static func nearestRollMaxDegrees(_ value: Double) -> Double {
+        rollMaxDegreesSteps.min(by: { abs($0 - value) < abs($1 - value) }) ?? defaultRollMaxDegrees
+    }
+
+    /// Returns the next crown sensitivity scale when stepping by `delta` (`+1` = more sensitive, `-1` = calmer).
+    public static func steppedCrownSensitivity(from current: Double, by delta: Int) -> Double {
+        let clamped = clampedCrownSensitivity(current)
+        let idx = crownSensitivitySteps.enumerated().min(by: {
+            abs($0.element - clamped) < abs($1.element - clamped)
+        })?.offset ?? 2
+        let nextIdx = max(0, min(crownSensitivitySteps.count - 1, idx + delta))
+        return crownSensitivitySteps[nextIdx]
+    }
+
+    /// Returns the next roll full-lock angle when stepping sensitivity by `delta` (`+1` = smaller angle / more sensitive).
+    public static func steppedRollMaxDegrees(from current: Double, by delta: Int) -> Double {
+        let nearest = nearestRollMaxDegrees(current)
+        let idx = rollMaxDegreesSteps.firstIndex(of: nearest) ?? 2
+        let nextIdx = max(0, min(rollMaxDegreesSteps.count - 1, idx + delta))
+        return rollMaxDegreesSteps[nextIdx]
+    }
+
+    /// Normalized `[0, 1]` fill ratio for the Crown DPI progress bar.
+    public var crownSensitivityProgress: Double {
+        let span = Self.crownSensitivityRange.upperBound - Self.crownSensitivityRange.lowerBound
+        guard span > 0 else { return 0.5 }
+        return Math2D.clamp(
+            (crownSensitivityScale - Self.crownSensitivityRange.lowerBound) / span,
+            min: 0,
+            max: 1
+        )
+    }
+
+    /// Normalized `[0, 1]` fill ratio for the Roll DPI progress bar (`0` = ±33° calm, `1` = ±18° sharp).
+    public var rollSensitivityProgress: Double {
+        let idx = Self.rollMaxDegreesSteps.firstIndex(of: Self.nearestRollMaxDegrees(rollMaxDegrees)) ?? 2
+        guard Self.rollMaxDegreesSteps.count > 1 else { return 0.5 }
+        return Double(idx) / Double(Self.rollMaxDegreesSteps.count - 1)
     }
 
     /// Last-write-wins merge: adopts `incoming` only if it is strictly newer.
@@ -84,6 +175,15 @@ public struct SyncedBestRecord: Codable, Equatable, Sendable {
 /// Full WatchConnectivity sync envelope exchanged between iPhone and Apple Watch.
 public struct CompanionSyncPayload: Codable, Equatable, Sendable {
     public static let contextKey = "hairpin.sync.payload.v1"
+    public static let pingMessageKey = "hairpin.sync.ping.v1"
+
+    public static func makePingMessage() -> [String: Any] {
+        [pingMessageKey: true]
+    }
+
+    public static func isPingMessage(_ message: [String: Any]) -> Bool {
+        (message[pingMessageKey] as? Bool) == true
+    }
 
     public var preferences: HairpinPreferences
     public var bestRecords: [String: SyncedBestRecord]

@@ -41,6 +41,16 @@ final class PhoneSyncManager: NSObject, WCSessionDelegate {
         lastSyncedAt = .now
     }
 
+    /// Sends a lightweight haptic Ping to Apple Watch when the Watch app is reachable in foreground.
+    @discardableResult
+    func sendPing() -> Bool {
+        guard WCSession.isSupported() else { return false }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return false }
+        session.sendMessage(CompanionSyncPayload.makePingMessage(), replyHandler: nil, errorHandler: nil)
+        return true
+    }
+
     private func handleIncoming(_ payload: CompanionSyncPayload) {
         lastSyncedAt = .now
         onReceivePayload?(payload)

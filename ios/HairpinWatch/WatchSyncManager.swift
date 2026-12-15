@@ -13,10 +13,15 @@ final class WatchSyncManager: NSObject, WCSessionDelegate {
     private(set) var lastSyncedAt: Date?
 
     private var onReceivePayload: (@MainActor (CompanionSyncPayload) -> Void)?
+    private var onReceivePing: (@MainActor () -> Void)?
     private var isActivated: Bool = false
 
-    func activate(onReceivePayload: @escaping @MainActor (CompanionSyncPayload) -> Void) {
+    func activate(
+        onReceivePayload: @escaping @MainActor (CompanionSyncPayload) -> Void,
+        onReceivePing: (@MainActor () -> Void)? = nil
+    ) {
         self.onReceivePayload = onReceivePayload
+        self.onReceivePing = onReceivePing
         guard !isActivated, WCSession.isSupported() else { return }
         isActivated = true
         let session = WCSession.default
@@ -93,9 +98,15 @@ final class WatchSyncManager: NSObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        guard let payload = CompanionSyncPayload.decode(fromContext: message) else { return }
-        Task { @MainActor [weak self] in
-            self?.handleIncoming(payload)
+        if CompanionSyncPayload.isPingMessage(message) {
+            Task { @MainActor [weak self] in
+                self?.onReceivePing?()
+            }
+        }
+        if let payload = CompanionSyncPayload.decode(fromContext: message) {
+            Task { @MainActor [weak self] in
+                self?.handleIncoming(payload)
+            }
         }
     }
 

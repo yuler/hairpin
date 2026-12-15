@@ -1,22 +1,24 @@
 import HairpinKit
 import SwiftUI
 
-/// Right-hand swipeable page on Apple Watch Home for Theme, Language, Control Mode,
-/// and reopening the interactive Guide & Calibration flow.
+/// Second page of Apple Watch Home: compact OLED dark setting rows for Language,
+/// Control Mode, Guide & Calibration, and the Curated Stages entry.
+/// Watch stays permanently pure OLED dark (theme applies to iPhone Companion only).
 struct WatchSettingsView: View {
     @Environment(\.hpTheme) private var palette
 
     let preferences: HairpinPreferences
     let isPhoneReachable: Bool
-    let onSelectTheme: (AppTheme) -> Void
+    let curatedStageCount: Int
     let onSelectLanguage: (AppLanguage) -> Void
     let onSelectMode: (ControlMode) -> Void
     let onOpenOnboarding: () -> Void
+    let onOpenCuratedStages: () -> Void
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                // Header + iPhone sync indicator
+            VStack(alignment: .leading, spacing: 7) {
+                // Header + iPhone sync indicator (safe below top-right watchOS clock)
                 HStack(spacing: 6) {
                     Text("settings_title")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
@@ -27,147 +29,221 @@ struct WatchSettingsView: View {
                     HStack(spacing: 4) {
                         Circle()
                             .fill(isPhoneReachable ? palette.green : palette.dim)
-                            .frame(width: 6, height: 6)
+                            .frame(width: 5.5, height: 5.5)
                         Text(isPhoneReachable ? "sync_live" : "sync_standby")
                             .font(.system(size: 9, weight: .semibold, design: .rounded))
                             .foregroundStyle(isPhoneReachable ? palette.green : palette.dim)
+                            .lineLimit(1)
                     }
                     .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 2.5)
                     .background(palette.statBackground, in: Capsule())
+                    .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
                 }
+                .padding(.bottom, 2)
 
-                // Theme: Dark OLED vs Daylight Light
-                settingSection(title: "settings_theme") {
-                    HStack(spacing: 5) {
-                        optionPill(
-                            title: "theme_dark",
-                            isSelected: preferences.theme == .dark,
-                            accent: palette.cyan
-                        ) {
-                            onSelectTheme(.dark)
-                        }
-                        optionPill(
-                            title: "theme_light",
-                            isSelected: preferences.theme == .light,
-                            accent: palette.gold
-                        ) {
-                            onSelectTheme(.light)
-                        }
-                    }
-                }
-
-                // Language: System / 简体中文 / English
-                settingSection(title: "settings_language") {
-                    HStack(spacing: 4) {
-                        optionPill(
-                            title: "lang_system_short",
+                // 1. Language: single-line label left + [🌐][🇨🇳][🇺🇸] right
+                settingCardRow(title: "settings_language") {
+                    compactSegmentContainer {
+                        iconSegment(
                             isSelected: preferences.language == .system,
-                            accent: palette.cyan
+                            accent: palette.cyan,
+                            accessibilityKey: "lang_system_short"
                         ) {
+                            Image(systemName: "globe")
+                                .font(.system(size: 11, weight: .semibold))
+                        } action: {
                             onSelectLanguage(.system)
                         }
-                        optionPill(
-                            title: "lang_zh_short",
+
+                        iconSegment(
                             isSelected: preferences.language == .zhHans,
-                            accent: palette.cyan
+                            accent: palette.cyan,
+                            accessibilityKey: "lang_zh_short"
                         ) {
+                            Text("🇨🇳")
+                                .font(.system(size: 12))
+                        } action: {
                             onSelectLanguage(.zhHans)
                         }
-                        optionPill(
-                            title: "lang_en_short",
+
+                        iconSegment(
                             isSelected: preferences.language == .en,
-                            accent: palette.cyan
+                            accent: palette.cyan,
+                            accessibilityKey: "lang_en_short"
                         ) {
+                            Text("🇺🇸")
+                                .font(.system(size: 12))
+                        } action: {
                             onSelectLanguage(.en)
                         }
                     }
                 }
 
-                // Control Mode: Crown vs Wrist Roll
-                settingSection(title: "settings_control") {
-                    HStack(spacing: 5) {
-                        optionPill(
-                            title: "mode_crown_short",
+                // 2. Control Mode: single-line label left + [Crown][WristRoll] right
+                settingCardRow(title: "settings_control") {
+                    compactSegmentContainer {
+                        iconSegment(
                             isSelected: preferences.controlMode == .crown,
-                            accent: palette.cyan
+                            accent: palette.cyan,
+                            accessibilityKey: "mode_crown_short"
                         ) {
+                            Image(systemName: "digitalcrown.arrow.clockwise")
+                                .font(.system(size: 11, weight: .semibold))
+                        } action: {
                             onSelectMode(.crown)
                         }
-                        optionPill(
-                            title: "mode_roll_short",
+
+                        iconSegment(
                             isSelected: preferences.controlMode == .roll,
-                            accent: palette.gold
+                            accent: palette.gold,
+                            accessibilityKey: "mode_roll_short"
                         ) {
+                            WristRollIcon(lineWidth: 1.8)
+                                .frame(width: 14, height: 14)
+                        } action: {
                             onSelectMode(.roll)
                         }
                     }
                 }
 
-                // Reopen Interactive Guide & Calibration
-                Button(action: onOpenOnboarding) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "scope")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("open_guide_cta")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .foregroundStyle(palette.cyanButtonInk)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(palette.cyan, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 2)
+                // 3. Guide & Calibration (unified dark row style)
+                entryCardRow(
+                    iconSystemName: "scope",
+                    iconColor: palette.cyan,
+                    title: "open_guide_cta",
+                    trailingText: nil,
+                    action: onOpenOnboarding
+                )
+
+                // 4. Curated Stages entry placed directly below Guide
+                entryCardRow(
+                    iconSystemName: "flag.checkered",
+                    iconColor: palette.gold,
+                    title: "curated_stages_title",
+                    trailingText: "\(curatedStageCount)",
+                    action: onOpenCuratedStages
+                )
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
-            .padding(.bottom, 22)
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.background)
     }
 
-    private func settingSection<Content: View>(
+    private func settingCardRow<Control: View>(
         title: LocalizedStringKey,
-        @ViewBuilder content: () -> Content
+        @ViewBuilder control: () -> Control
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 6) {
             Text(title)
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .foregroundStyle(palette.dim)
-            content()
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Spacer(minLength: 4)
+
+            control()
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .frame(minHeight: 34)
+        .background(palette.statBackground, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(palette.cardStroke, lineWidth: 1)
+        )
     }
 
-    private func optionPill(
-        title: LocalizedStringKey,
+    private func compactSegmentContainer<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        HStack(spacing: 2) {
+            content()
+        }
+        .padding(2)
+        .background(Color.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(palette.cardStroke, lineWidth: 0.75)
+        )
+    }
+
+    private func iconSegment<Icon: View>(
         isSelected: Bool,
         accent: Color,
+        accessibilityKey: LocalizedStringKey,
+        @ViewBuilder icon: () -> Icon,
         action: @escaping () -> Void
     ) -> some View {
         Button {
             WatchHaptics.play(.slideTexture)
             action()
         } label: {
-            Text(title)
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+            icon()
                 .foregroundStyle(isSelected ? accent : palette.sub)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
-                .padding(.horizontal, 4)
+                .frame(width: 24, height: 22)
                 .background(
-                    isSelected ? accent.opacity(0.18) : palette.statBackground,
-                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    isSelected ? accent.opacity(0.20) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .stroke(isSelected ? accent.opacity(0.65) : palette.cardStroke, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(isSelected ? accent.opacity(0.65) : Color.clear, lineWidth: 1)
                 )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(accessibilityKey))
+    }
+
+    private func entryCardRow(
+        iconSystemName: String,
+        iconColor: Color,
+        title: LocalizedStringKey,
+        trailingText: String?,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            WatchHaptics.play(.slideTexture)
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: iconSystemName)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 14)
+
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 3) {
+                    if let trailingText {
+                        Text(trailingText)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.dim)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(palette.dim)
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 8)
+            .frame(minHeight: 34)
+            .background(palette.statBackground, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(palette.cardStroke, lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
     }

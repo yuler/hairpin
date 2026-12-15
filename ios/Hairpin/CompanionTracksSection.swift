@@ -1,0 +1,206 @@
+import HairpinKit
+import SwiftUI
+
+/// Color palette for the iPhone Companion app (adapts to Dark OLED and Light Ink).
+struct CompanionPalette {
+    let isDark: Bool
+
+    var bgColor: Color {
+        isDark ? Color.black : Color(red: 247 / 255, green: 247 / 255, blue: 245 / 255)
+    }
+
+    var cardBg: Color {
+        isDark ? Color(red: 20 / 255, green: 20 / 255, blue: 23 / 255) : Color.white
+    }
+
+    var cardStroke: Color {
+        isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+    }
+
+    var primaryText: Color {
+        isDark ? Color.white : Color(red: 17 / 255, green: 17 / 255, blue: 20 / 255)
+    }
+
+    var secondaryText: Color {
+        isDark ? Color(red: 152 / 255, green: 152 / 255, blue: 159 / 255) : Color(red: 99 / 255, green: 99 / 255, blue: 106 / 255)
+    }
+
+    var accentCyan: Color {
+        isDark ? Color(red: 56 / 255, green: 189 / 255, blue: 248 / 255) : Color(red: 2 / 255, green: 132 / 255, blue: 199 / 255)
+    }
+
+    var accentGold: Color {
+        isDark ? Color(red: 251 / 255, green: 191 / 255, blue: 36 / 255) : Color(red: 217 / 255, green: 119 / 255, blue: 6 / 255)
+    }
+
+    var accentGreen: Color {
+        isDark ? Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255) : Color(red: 21 / 255, green: 128 / 255, blue: 61 / 255)
+    }
+
+    var accentRed: Color {
+        isDark ? Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255) : Color(red: 220 / 255, green: 38 / 255, blue: 38 / 255)
+    }
+}
+
+/// Track list & miniature track silhouette previews for the iPhone Companion app.
+struct CompanionTracksSection: View {
+    let slots: [TrackSlot]
+    let tracks: [String: DailyTouge]
+    let bestRecords: [String: SyncedBestRecord]
+    let palette: CompanionPalette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("section_tracks")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(1)
+                .frame(height: 22, alignment: .leading)
+                .padding(.horizontal, 2)
+
+            ForEach(slots) { slot in
+                trackRow(for: slot)
+            }
+        }
+    }
+
+    private func trackRow(for slot: TrackSlot) -> some View {
+        let track = tracks[slot.id] ?? slot.generateTrack()
+        let record = bestRecords[slot.id]
+
+        return HStack(spacing: 12) {
+            CompanionMiniTrackView(
+                track: track,
+                trace: record?.bestTrace,
+                isDark: palette.isDark,
+                gold: palette.accentGold,
+                green: palette.accentGreen,
+                red: palette.accentRed
+            )
+            .frame(width: 78, height: 52)
+            .background(palette.bgColor.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(palette.cardStroke, lineWidth: 1)
+            )
+
+            VStack(alignment: .leading, spacing: 3) {
+                trackTitle(for: slot)
+
+                Text(slot.shortTag)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(palette.secondaryText)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(record.map { $0.bestScore.formatted(.number.grouping(.automatic)) } ?? "--")
+                    .font(.system(size: 16, weight: .heavy, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(record != nil ? palette.accentGold : palette.secondaryText)
+
+                Text("best_score_label")
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundStyle(palette.secondaryText)
+                    .lineLimit(1)
+            }
+        }
+        .padding(12)
+        .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(palette.cardStroke, lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private func trackTitle(for slot: TrackSlot) -> some View {
+        switch slot {
+        case .daily(let seed):
+            Text("daily_touge_title \(seed.shortTag)")
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        case .curated(let stage):
+            HStack(spacing: 5) {
+                Text(stage.badgeTag)
+                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                    .foregroundStyle(palette.accentCyan)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(palette.accentCyan.opacity(0.15), in: Capsule())
+                Text(LocalizedStringKey(stage.titleKey))
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+        }
+    }
+}
+
+/// Miniature track silhouette preview for the iPhone Companion track list.
+private struct CompanionMiniTrackView: View {
+    let track: DailyTouge
+    let trace: [TraceSample]?
+    let isDark: Bool
+    let gold: Color
+    let green: Color
+    let red: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let pts = track.normalizedMiniPoints(count: 56)
+            guard pts.count >= 2 else { return }
+
+            let pad: CGFloat = 9
+            let drawW = max(10, size.width - pad * 2)
+            let drawH = max(10, size.height - pad * 2)
+
+            func mapPoint(_ p: Vec2) -> CGPoint {
+                CGPoint(x: pad + CGFloat(p.x) * drawW, y: pad + CGFloat(p.y) * drawH)
+            }
+
+            var path = Path()
+            path.move(to: mapPoint(pts[0]))
+            for p in pts.dropFirst() {
+                path.addLine(to: mapPoint(p))
+            }
+
+            context.stroke(
+                path,
+                with: .color(isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.14)),
+                style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)
+            )
+
+            if let trace, trace.count >= 2 {
+                for idx in 1..<trace.count {
+                    let a = trace[idx - 1]
+                    let b = trace[idx]
+                    var seg = Path()
+                    seg.move(to: mapPoint(Vec2(x: a.x, y: a.y)))
+                    seg.addLine(to: mapPoint(Vec2(x: b.x, y: b.y)))
+                    let color = (a.isApex || b.isApex)
+                        ? gold
+                        : (isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
+                    context.stroke(seg, with: .color(color), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                }
+            } else {
+                context.stroke(
+                    path,
+                    with: .color(gold),
+                    style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
+                )
+            }
+
+            let start = mapPoint(pts[0])
+            let end = mapPoint(pts[pts.count - 1])
+            let r: CGFloat = 2.6
+            context.fill(Path(ellipseIn: CGRect(x: start.x - r, y: start.y - r, width: r * 2, height: r * 2)), with: .color(green))
+            context.fill(Path(ellipseIn: CGRect(x: end.x - r, y: end.y - r, width: r * 2, height: r * 2)), with: .color(red))
+        }
+    }
+}
