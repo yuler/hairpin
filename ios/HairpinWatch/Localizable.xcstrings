@@ -326,13 +326,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One-handed ±25° wrist roll · Zero touch"
+            "value" : "±25° wrist roll · Tap for handbrake"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "单手 ±25° 旋腕转向 · 零触控"
+            "value" : "±25° 旋腕转向 · 点屏拉手刹"
           }
         }
       }
@@ -401,6 +401,22 @@
         }
       }
     },
+    "roll_keep_awake_nudge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap handbrake · Keep awake"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点手刹 · 防息屏"
+          }
+        }
+      }
+    },
     "roll_locked" : {
       "localizations" : {
         "en" : {
@@ -438,13 +454,45 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auto-throttle · Flick wrist to drift"
+            "value" : "Auto-throttle · Flick wrist to drift\nTap screen for handbrake"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全局自动油门 · 甩腕自动起漂"
+            "value" : "全局自动油门 · 甩腕起漂\n轻点屏幕拉手刹"
+          }
+        }
+      }
+    },
+    "run_paused_title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
+          }
+        }
+      }
+    },
+    "run_tap_to_resume" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to Resume"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点一下继续"
           }
         }
       }
