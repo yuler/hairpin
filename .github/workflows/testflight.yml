@@ -24,8 +24,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
         with:
           install_args: xcodegen github:rudrankriyam/App-Store-Connect-CLI
       - name: Archive, sign, upload
