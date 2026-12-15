@@ -37,12 +37,14 @@ struct ScreenWakePolicyTests {
         #expect(policy.isAwaitingResumeTap)
 
         // Tap inside wake guard window is ignored.
-        #expect(!policy.confirmResumeTap(now: litAt.addingTimeInterval(0.10)))
+        let resumedEarly = policy.confirmResumeTap(now: litAt.addingTimeInterval(0.10))
+        #expect(!resumedEarly)
         #expect(policy.isSimulationPaused)
 
         // Tap after wake guard resumes simulation and resets touch activity timer.
         let resumedAt = litAt.addingTimeInterval(0.30)
-        #expect(policy.confirmResumeTap(now: resumedAt))
+        let resumedAfterGuard = policy.confirmResumeTap(now: resumedAt)
+        #expect(resumedAfterGuard)
         #expect(!policy.isSimulationPaused)
         #expect(!policy.shouldShowKeepAwakeNudge(now: resumedAt.addingTimeInterval(5)))
     }
@@ -53,12 +55,14 @@ struct ScreenWakePolicyTests {
         let t0 = Date(timeIntervalSince1970: 3_000)
         longDim.markRunStarted(now: t0)
         longDim.markPaused(isBackground: false, now: t0)
-        #expect(longDim.markScreenLit(now: t0.addingTimeInterval(16.0)))
+        let longDimShouldRecalibrate = longDim.markScreenLit(now: t0.addingTimeInterval(16.0))
+        #expect(longDimShouldRecalibrate)
 
         var bg = ScreenWakePolicy()
         bg.markRunStarted(now: t0)
         bg.markPaused(isBackground: true, now: t0)
-        #expect(bg.markScreenLit(now: t0.addingTimeInterval(2.0)))
+        let bgShouldRecalibrate = bg.markScreenLit(now: t0.addingTimeInterval(2.0))
+        #expect(bgShouldRecalibrate)
     }
 
     @Test("RollSteeringFilter forwards handbrake state in SteeringFrame")
