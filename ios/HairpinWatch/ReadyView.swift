@@ -27,8 +27,8 @@ struct ReadyView: View {
                     .monospacedDigit()
                     .foregroundStyle(palette.dim)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 6)
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
             .padding(.bottom, 5)
             .background(palette.barBackground)
             .overlay(alignment: .bottom) {

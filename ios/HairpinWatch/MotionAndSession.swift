@@ -52,34 +52,3 @@ enum WatchHaptics {
         }
     }
 }
-
-/// Keeps the 30-second run responsive in the foreground without unexpected wrist-down sleep.
-@MainActor
-final class RunKeepAwakeSession: NSObject, WKExtendedRuntimeSessionDelegate {
-    private var session: WKExtendedRuntimeSession?
-
-    func begin() {
-        end()
-        let next = WKExtendedRuntimeSession()
-        next.delegate = self
-        next.start()
-        session = next
-    }
-
-    func end() {
-        if let active = session, active.state == .running || active.state == .scheduled {
-            active.invalidate()
-        }
-        session = nil
-    }
-
-    nonisolated func extendedRuntimeSessionDidStart(_ extendedRuntimeSession: WKExtendedRuntimeSession) {}
-
-    nonisolated func extendedRuntimeSessionWillExpire(_ extendedRuntimeSession: WKExtendedRuntimeSession) {}
-
-    nonisolated func extendedRuntimeSession(
-        _ extendedRuntimeSession: WKExtendedRuntimeSession,
-        didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason,
-        error: (any Error)?
-    ) {}
-}

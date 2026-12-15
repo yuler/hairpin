@@ -21,6 +21,7 @@ struct OnboardingView: View {
     @State private var selectedMode: ControlMode
     @State private var crownValue: Double = 0
     @State private var practiceState = OnboardingPracticeState()
+    @FocusState private var isCrownFocused: Bool
 
     init(
         initialMode: ControlMode,
@@ -52,8 +53,8 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
             .padding(.bottom, 5)
             .background(palette.barBackground)
             .overlay(alignment: .bottom) {
@@ -190,9 +191,11 @@ struct OnboardingView: View {
                         crownValue = 0
                         practiceState.reset(for: next)
                         if next == .roll {
+                            isCrownFocused = false
                             rollMonitor.start()
                         } else {
                             rollMonitor.stop()
+                            isCrownFocused = true
                         }
                     } label: {
                         Text(selectedMode == .crown ? "switch_to_roll" : "switch_to_crown")
@@ -274,6 +277,7 @@ struct OnboardingView: View {
             .padding(.bottom, 10)
         }
         .focusable(selectedMode == .crown)
+        .focused($isCrownFocused)
         .digitalCrownRotation(
             $crownValue,
             from: -10_000,
@@ -287,6 +291,8 @@ struct OnboardingView: View {
             practiceState.reset(for: selectedMode)
             if selectedMode == .roll {
                 rollMonitor.start()
+            } else {
+                isCrownFocused = true
             }
         }
     }

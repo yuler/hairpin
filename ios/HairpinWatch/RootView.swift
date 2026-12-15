@@ -43,98 +43,101 @@ struct RootView: View {
     var body: some View {
         let palette = HPThemePalette.palette(for: store.theme)
 
-        Group {
-            switch screen {
-            case .onboarding:
-                OnboardingView(
-                    initialMode: store.controlMode,
-                    rollMonitor: rollMonitor,
-                    onSelectMode: { mode in
-                        store.setControlMode(mode)
-                        syncManager.push(store.makeSyncPayload())
-                    },
-                    onComplete: {
-                        store.hasCompletedOnboarding = true
-                        screen = .home
-                    }
-                )
+        ZStack {
+            palette.background.ignoresSafeArea()
 
-            case .home:
-                HomeView(
-                    slots: slots,
-                    tracks: tracks,
-                    bestRecords: store.bestRecords,
-                    selectedSlotID: $selectedSlotID,
-                    preferences: store.preferences,
-                    isPhoneReachable: syncManager.isReachable,
-                    onStart: {
-                        refreshDailyTrackIfNeeded()
-                        screen = .ready
-                    },
-                    onSelectTheme: { theme in
-                        store.setTheme(theme)
-                        syncManager.push(store.makeSyncPayload())
-                    },
-                    onSelectLanguage: { language in
-                        store.setLanguage(language)
-                        syncManager.push(store.makeSyncPayload())
-                    },
-                    onSelectMode: { mode in
-                        store.setControlMode(mode)
-                        syncManager.push(store.makeSyncPayload())
-                    },
-                    onOpenOnboarding: {
-                        screen = .onboarding
-                    }
-                )
+            Group {
+                switch screen {
+                case .onboarding:
+                    OnboardingView(
+                        initialMode: store.controlMode,
+                        rollMonitor: rollMonitor,
+                        onSelectMode: { mode in
+                            store.setControlMode(mode)
+                            syncManager.push(store.makeSyncPayload())
+                        },
+                        onComplete: {
+                            store.hasCompletedOnboarding = true
+                            screen = .home
+                        }
+                    )
 
-            case .ready:
-                ReadyView(
-                    mode: store.controlMode,
-                    rollMonitor: rollMonitor,
-                    onLaunch: { neutralRoll in
-                        screen = .running(neutralRoll: neutralRoll)
-                    }
-                )
+                case .home:
+                    HomeView(
+                        slots: slots,
+                        tracks: tracks,
+                        bestRecords: store.bestRecords,
+                        selectedSlotID: $selectedSlotID,
+                        preferences: store.preferences,
+                        isPhoneReachable: syncManager.isReachable,
+                        onStart: {
+                            refreshDailyTrackIfNeeded()
+                            screen = .ready
+                        },
+                        onSelectTheme: { theme in
+                            store.setTheme(theme)
+                            syncManager.push(store.makeSyncPayload())
+                        },
+                        onSelectLanguage: { language in
+                            store.setLanguage(language)
+                            syncManager.push(store.makeSyncPayload())
+                        },
+                        onSelectMode: { mode in
+                            store.setControlMode(mode)
+                            syncManager.push(store.makeSyncPayload())
+                        },
+                        onOpenOnboarding: {
+                            screen = .onboarding
+                        }
+                    )
 
-            case .running(let neutralRoll):
-                RunView(
-                    track: activeTrack,
-                    mode: store.controlMode,
-                    neutralRoll: neutralRoll,
-                    rollMonitor: rollMonitor,
-                    onFinish: { summary in
-                        let isNewBest = store.record(summary: summary, for: activeSlot)
-                        if isNewBest {
+                case .ready:
+                    ReadyView(
+                        mode: store.controlMode,
+                        rollMonitor: rollMonitor,
+                        onLaunch: { neutralRoll in
+                            screen = .running(neutralRoll: neutralRoll)
+                        }
+                    )
+
+                case .running(let neutralRoll):
+                    RunView(
+                        track: activeTrack,
+                        mode: store.controlMode,
+                        neutralRoll: neutralRoll,
+                        rollMonitor: rollMonitor,
+                        onFinish: { summary in
+                            let isNewBest = store.record(summary: summary, for: activeSlot)
+                            if isNewBest {
+                                syncManager.push(store.makeSyncPayload())
+                            }
+                            screen = .result(summary: summary, isNewBest: isNewBest)
+                        }
+                    )
+
+                case .result(let summary, let isNewBest):
+                    ResultView(
+                        slot: activeSlot,
+                        track: activeTrack,
+                        summary: summary,
+                        isNewBest: isNewBest,
+                        currentMode: store.controlMode,
+                        onRaceAgain: {
+                            refreshDailyTrackIfNeeded()
+                            screen = .ready
+                        },
+                        onBackHome: {
+                            refreshDailyTrackIfNeeded()
+                            screen = .home
+                        },
+                        onToggleMode: {
+                            store.setControlMode(store.controlMode.toggled)
                             syncManager.push(store.makeSyncPayload())
                         }
-                        screen = .result(summary: summary, isNewBest: isNewBest)
-                    }
-                )
-
-            case .result(let summary, let isNewBest):
-                ResultView(
-                    slot: activeSlot,
-                    track: activeTrack,
-                    summary: summary,
-                    isNewBest: isNewBest,
-                    currentMode: store.controlMode,
-                    onRaceAgain: {
-                        refreshDailyTrackIfNeeded()
-                        screen = .ready
-                    },
-                    onBackHome: {
-                        refreshDailyTrackIfNeeded()
-                        screen = .home
-                    },
-                    onToggleMode: {
-                        store.setControlMode(store.controlMode.toggled)
-                        syncManager.push(store.makeSyncPayload())
-                    }
-                )
+                    )
+                }
             }
         }
-        .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.hpTheme, palette)
         .environment(\.locale, store.language.resolvedLocale)

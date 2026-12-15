@@ -162,7 +162,11 @@ public struct RollSteeringFilter: Sendable, Equatable {
 
     /// Maps single-axis wrist roll (radians) to clamped `[-1, 1]` steering (±25° full lock).
     /// Pitch is completely ignored by design.
-    public mutating func update(rollRadians: Double, dt: Double) -> SteeringFrame {
+    public mutating func update(
+        rollRadians: Double,
+        dt: Double,
+        handbrake: Bool = false
+    ) -> SteeringFrame {
         let clampedDt = max(1e-4, dt)
         if !isCalibrated {
             lockNeutral(rollRadians: rollRadians)
@@ -189,6 +193,6 @@ public struct RollSteeringFilter: Sendable, Equatable {
         }
         lastRoll = rollRadians
 
-        return SteeringFrame(steering: steering, flickImpulse: flick, handbrake: false)
+        return SteeringFrame(steering: steering, flickImpulse: flick, handbrake: handbrake)
     }
 }
