@@ -109,11 +109,19 @@ done
 # shellcheck disable=SC2016 # Xcode build-setting syntax, expanded per target by xcodebuild.
 echo 'PROVISIONING_PROFILE_SPECIFIER = $(PROFILE_$(PRODUCT_BUNDLE_IDENTIFIER:c99extidentifier))' >>"$XCCONFIG"
 
+run_xcodebuild() {
+  local log_file=$WORK/xcodebuild.log
+  if ! xcodebuild "$@" >"$log_file" 2>&1; then
+    tail -n 120 "$log_file" >&2
+    return 1
+  fi
+}
+
 # ── Archive ───────────────────────────────────────────────────────────────────
 log "Archiving Hairpin watchOS $VERSION ($BUILD_NUMBER)"
 APPLE_TEAM_ID=$APPLE_TEAM_ID "$ROOT/scripts/ios-project.sh" >/dev/null
 ARCHIVE=$WORK/Hairpin.xcarchive
-xcodebuild -quiet -project "$IOS_DIR/Hairpin.xcodeproj" -scheme HairpinWatch -configuration Release \
+run_xcodebuild -project "$IOS_DIR/Hairpin.xcodeproj" -scheme HairpinWatch -configuration Release \
   -destination 'generic/platform=watchOS' -archivePath "$ARCHIVE" -xcconfig "$XCCONFIG" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive
 
@@ -138,7 +146,7 @@ PLIST
 log "Exporting .ipa to $OUT"
 rm -rf "$OUT"
 mkdir -p "$OUT"
-xcodebuild -quiet -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUT" \
+run_xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUT" \
   -exportOptionsPlist "$WORK/ExportOptions.plist"
 IPA=$(find "$OUT" -maxdepth 1 -name '*.ipa' | head -n 1)
 [[ -n $IPA ]] || die "export produced no .ipa"
