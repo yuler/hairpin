@@ -373,7 +373,7 @@ public struct DailyTouge: Sendable, Equatable {
             let curr = input[i]
             let seg = curr - prev
             let segLen = seg.length
-            guard segLen > 1e-6 else { continue }
+            guard segLen.isFinite, segLen > 1e-6 else { continue }
             var cursor = spacing - carry
             while cursor <= segLen {
                 let t = cursor / segLen

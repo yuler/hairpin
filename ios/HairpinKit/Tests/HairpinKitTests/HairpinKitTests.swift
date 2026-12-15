@@ -246,4 +246,14 @@ struct HairpinKitTests {
             #expect(!engine.makeSummary().trace.isEmpty)
         }
     }
+
+    @Test("SplitMix64.nextUnit produces finite values in [0, 1) across 32-bit and 64-bit platforms")
+    func splitMix64UnitRange() {
+        var rng = SplitMix64(seed: 20261215)
+        for _ in 0..<1_000 {
+            let u = rng.nextUnit()
+            #expect(u.isFinite)
+            #expect(u >= 0.0 && u < 1.0)
+        }
+    }
 }
