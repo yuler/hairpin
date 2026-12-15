@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo-rounded.png" alt="Hairpin logo" width="128" />
+</p>
+
 # Hairpin
 
 [English](README.md) | [简体中文](README.zh.md)
