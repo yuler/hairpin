@@ -104,10 +104,13 @@ public struct DailyTouge: Sendable, Equatable {
         self.cornerWarnings = cornerWarnings
     }
 
-    /// Generates a ~30s continuous mountain pass (~4,200 world units including runoff) from `YYYYMMDD`.
-    public static func generate(seed: DailySeed) -> DailyTouge {
+    /// Generates a ~30s continuous mountain pass (~4,200 world units including runoff) from `seed` and `profile`.
+    public static func generate(
+        seed: DailySeed,
+        profile: TrackProfile = .dailyStandard
+    ) -> DailyTouge {
         var rng = SplitMix64(seed: UInt64(bitPattern: Int64(seed.rawValue)) ^ 0x4841495250494E)
-        let halfWidth = defaultHalfWidth
+        let halfWidth = profile.halfWidth
 
         // Build control waypoints progressing upward (-Y) with alternating hairpins & S-curves.
         // Screen coordinates: +X right, -Y forward (upward).
@@ -121,12 +124,15 @@ public struct DailyTouge: Sendable, Equatable {
         var currentY: Double = -110
         var side: Double = rng.nextUnit() < 0.5 ? 1.0 : -1.0
 
-        // 16 corners gives ~3,800-4,400 units of touge (comfortably covers 30s at ~112 u/s + runoff).
-        let cornerCount = 16
+        // ~15-18 corners gives ~3,800-4,400 units of touge (comfortably covers 30s at ~112 u/s + runoff).
+        let cornerCount = profile.cornerCount
         for index in 0..<cornerCount {
-            let isHairpin = (index % 3 == 0) || rng.nextUnit() < 0.55
-            let swing = isHairpin ? rng.nextRange(105, 148) : rng.nextRange(62, 96)
-            let advanceY = isHairpin ? rng.nextRange(135, 175) : rng.nextRange(175, 225)
+            let forcedHairpin = profile.forcedHairpinStride.map { $0 > 0 && index % $0 == 0 } ?? false
+            let isHairpin = forcedHairpin || rng.nextUnit() < profile.hairpinProbability
+            let swingRange = isHairpin ? profile.hairpinSwingRange : profile.sCurveSwingRange
+            let advanceRange = isHairpin ? profile.hairpinAdvanceRange : profile.sCurveAdvanceRange
+            let swing = rng.nextRange(swingRange.lowerBound, swingRange.upperBound)
+            let advanceY = rng.nextRange(advanceRange.lowerBound, advanceRange.upperBound)
 
             let targetX = side * swing
             let midY = currentY - advanceY * 0.48
