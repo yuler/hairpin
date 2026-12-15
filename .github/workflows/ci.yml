@@ -45,6 +45,67 @@ jobs:
         with:
           install_args: xcodegen
       - run: mise run ios:check
+      - name: Diagnose watchOS launch & Release archive
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          echo "=== Generated Info.plist files ==="
+          for p in ios/Hairpin/Info.plist ios/HairpinWatch/Info.plist; do
+            echo "--- $p ---"
+            plutil -p "$p" || cat "$p"
+          done
+
+          echo "=== Release archive (unsigned) ==="
+          xcodebuild -project ios/Hairpin.xcodeproj -scheme Hairpin -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO \
+            -archivePath ios/.build/diag.xcarchive archive | tail -n 30
+          echo "=== Archive bundle tree ==="
+          find ios/.build/diag.xcarchive/Products/Applications -maxdepth 5
+          while IFS= read -r plist; do
+            echo "--- $plist ---"
+            plutil -p "$plist"
+          done < <(find ios/.build/diag.xcarchive/Products/Applications -name Info.plist)
+          while IFS= read -r bin; do
+            echo "--- binary: $bin ---"
+            file "$bin"
+            otool -L "$bin"
+          done < <(find ios/.build/diag.xcarchive/Products/Applications -type f -perm +111)
+
+          echo "=== Boot watchOS Simulator & launch HairpinWatch ==="
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for rt, devs in sorted(data.items(), reverse=True):
+              if "watchOS" in rt:
+                  for d in devs:
+                      if d.get("isAvailable"):
+                          print(d["udid"])
+                          sys.exit(0)
+          ')
+          echo "Selected watchOS Simulator UDID: $SIM_UDID"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+
+          APP_PATH=$(find ios/.build/dd/Build/Products -maxdepth 3 -name 'HairpinWatch.app' | head -n 1)
+          echo "Built Simulator app: $APP_PATH"
+          plutil -p "$APP_PATH/Info.plist"
+          xcrun simctl install "$SIM_UDID" "$APP_PATH"
+          xcrun simctl launch "$SIM_UDID" dev.yuler.hairpin.ios.watchkitapp || true
+          sleep 6
+
+          echo "=== Running check ==="
+          xcrun simctl spawn "$SIM_UDID" launchctl list | grep -i hairpin || echo "(not running in launchctl list)"
+
+          echo "=== Simulator logs (last 2m) ==="
+          xcrun simctl spawn "$SIM_UDID" log show --last 2m \
+            --predicate 'process == "HairpinWatch" OR eventMessage CONTAINS[c] "hairpin" OR process == "Carousel" OR process == "launchd"' \
+            --style compact | grep -i -E "(hairpin|crash|fatal|abort|dyld|watchkit|carousel|exit|terminate)" | tail -n 120 || true
+
+          echo "=== DiagnosticReports ==="
+          find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 2 -mmin -10 \( -name '*Hairpin*' -o -name '*.ips' \) 2>/dev/null | while read -r rpt; do
+            echo "--- REPORT: $rpt ---"
+            head -n 120 "$rpt"
+          done
 
   ci-ok:
     if: always()
