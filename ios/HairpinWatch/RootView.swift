@@ -4,9 +4,15 @@ import SwiftUI
 private enum AppScreen {
     case onboarding
     case home
+    case curatedStages
     case ready
     case running(neutralRoll: Double)
     case result(summary: RunSummary, isNewBest: Bool)
+}
+
+private enum LaunchOrigin {
+    case dailyHome
+    case curatedStages
 }
 
 struct RootView: View {
@@ -14,6 +20,8 @@ struct RootView: View {
     @State private var slots: [TrackSlot]
     @State private var tracks: [String: DailyTouge]
     @State private var selectedSlotID: String
+    @State private var homePage: WatchHomePage = .daily
+    @State private var launchOrigin: LaunchOrigin = .dailyHome
     @State private var store: TrackRecordStore
     @State private var rollMonitor = WristRollMonitor()
     @State private var syncManager = WatchSyncManager()
@@ -32,6 +40,14 @@ struct RootView: View {
         self._screen = State(initialValue: initialStore.hasCompletedOnboarding ? .home : .onboarding)
     }
 
+    private var dailySlot: TrackSlot {
+        slots[0]
+    }
+
+    private var curatedSlots: [TrackSlot] {
+        Array(slots.dropFirst())
+    }
+
     private var activeSlot: TrackSlot {
         slots.first { $0.id == selectedSlotID } ?? slots[0]
     }
@@ -40,8 +56,14 @@ struct RootView: View {
         tracks[activeSlot.id] ?? activeSlot.generateTrack()
     }
 
+    private var isShowingCuratedStages: Bool {
+        if case .curatedStages = screen { return true }
+        return false
+    }
+
     var body: some View {
-        let palette = HPThemePalette.palette(for: store.theme)
+        // Apple Watch permanently stays pure OLED dark per watchOS HIG.
+        let palette = HPThemePalette.dark
 
         ZStack {
             palette.background.ignoresSafeArea()
@@ -64,19 +86,18 @@ struct RootView: View {
 
                 case .home:
                     HomeView(
-                        slots: slots,
-                        tracks: tracks,
-                        bestRecords: store.bestRecords,
-                        selectedSlotID: $selectedSlotID,
+                        dailySlot: dailySlot,
+                        dailyTrack: tracks[dailySlot.id] ?? dailySlot.generateTrack(),
+                        dailyBestRecord: store.bestRecords[dailySlot.id],
+                        curatedStageCount: curatedSlots.count,
+                        selectedPage: $homePage,
                         preferences: store.preferences,
                         isPhoneReachable: syncManager.isReachable,
-                        onStart: {
+                        onStartDaily: {
                             refreshDailyTrackIfNeeded()
+                            selectedSlotID = dailySlot.id
+                            launchOrigin = .dailyHome
                             screen = .ready
-                        },
-                        onSelectTheme: { theme in
-                            store.setTheme(theme)
-                            syncManager.push(store.makeSyncPayload())
                         },
                         onSelectLanguage: { language in
                             store.setLanguage(language)
@@ -88,13 +109,50 @@ struct RootView: View {
                         },
                         onOpenOnboarding: {
                             screen = .onboarding
+                        },
+                        onOpenCuratedStages: {
+                            screen = .curatedStages
+                        }
+                    )
+
+                case .curatedStages:
+                    CuratedStagesView(
+                        stages: curatedSlots,
+                        tracks: tracks,
+                        bestRecords: store.bestRecords,
+                        onSelectStage: { slot in
+                            selectedSlotID = slot.id
+                            launchOrigin = .curatedStages
+                            screen = .ready
+                        },
+                        onBack: {
+                            homePage = .settings
+                            screen = .home
                         }
                     )
 
                 case .ready:
                     ReadyView(
                         mode: store.controlMode,
+                        crownSensitivityScale: store.crownSensitivityScale,
+                        rollMaxDegrees: store.rollMaxDegrees,
                         rollMonitor: rollMonitor,
+                        onStepCrownSensitivity: { delta in
+                            let next = HairpinPreferences.steppedCrownSensitivity(
+                                from: store.crownSensitivityScale,
+                                by: delta
+                            )
+                            store.setCrownSensitivityScale(next)
+                            syncManager.push(store.makeSyncPayload())
+                        },
+                        onStepRollSensitivity: { delta in
+                            let next = HairpinPreferences.steppedRollMaxDegrees(
+                                from: store.rollMaxDegrees,
+                                by: delta
+                            )
+                            store.setRollMaxDegrees(next)
+                            syncManager.push(store.makeSyncPayload())
+                        },
                         onLaunch: { neutralRoll in
                             screen = .running(neutralRoll: neutralRoll)
                         }
@@ -105,6 +163,8 @@ struct RootView: View {
                         track: activeTrack,
                         mode: store.controlMode,
                         neutralRoll: neutralRoll,
+                        crownSensitivityScale: store.crownSensitivityScale,
+                        rollMaxDegrees: store.rollMaxDegrees,
                         rollMonitor: rollMonitor,
                         onFinish: { summary in
                             let isNewBest = store.record(summary: summary, for: activeSlot)
@@ -128,7 +188,14 @@ struct RootView: View {
                         },
                         onBackHome: {
                             refreshDailyTrackIfNeeded()
-                            screen = .home
+                            switch launchOrigin {
+                            case .curatedStages:
+                                screen = .curatedStages
+                            case .dailyHome:
+                                homePage = .daily
+                                selectedSlotID = dailySlot.id
+                                screen = .home
+                            }
                         },
                         onToggleMode: {
                             store.setControlMode(store.controlMode.toggled)
@@ -138,14 +205,19 @@ struct RootView: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(isShowingCuratedStages ? .visible : .hidden, for: .navigationBar)
         .environment(\.hpTheme, palette)
         .environment(\.locale, store.language.resolvedLocale)
-        .preferredColorScheme(store.theme == .dark ? .dark : .light)
+        .preferredColorScheme(.dark)
         .onAppear {
-            syncManager.activate { incoming in
-                store.applySyncedPayload(incoming)
-            }
+            syncManager.activate(
+                onReceivePayload: { incoming in
+                    store.applySyncedPayload(incoming)
+                },
+                onReceivePing: {
+                    WatchHaptics.play(.driftStart)
+                }
+            )
             syncManager.push(store.makeSyncPayload())
         }
     }

@@ -13,8 +13,16 @@ final class RunSimulationController {
     var handbrakeActive: Bool = false
     var didReportFinish: Bool = false
 
-    init(track: DailyTouge, mode: ControlMode, neutralRoll: Double) {
+    init(
+        track: DailyTouge,
+        mode: ControlMode,
+        neutralRoll: Double,
+        crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
+        rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees
+    ) {
         self.engine = RunEngine(track: track, mode: mode)
+        self.crownFilter = CrownSteeringFilter(sensitivityScale: crownSensitivityScale)
+        self.rollFilter = RollSteeringFilter(maxRollDegrees: rollMaxDegrees)
         if mode == .roll {
             self.rollFilter.lockNeutral(rollRadians: neutralRoll)
         }
@@ -101,6 +109,8 @@ struct RunView: View {
         track: DailyTouge,
         mode: ControlMode,
         neutralRoll: Double,
+        crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
+        rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
         rollMonitor: WristRollMonitor,
         onFinish: @escaping @MainActor (RunSummary) -> Void
     ) {
@@ -110,7 +120,13 @@ struct RunView: View {
         self.rollMonitor = rollMonitor
         self.onFinish = onFinish
         self._controller = State(
-            initialValue: RunSimulationController(track: track, mode: mode, neutralRoll: neutralRoll)
+            initialValue: RunSimulationController(
+                track: track,
+                mode: mode,
+                neutralRoll: neutralRoll,
+                crownSensitivityScale: crownSensitivityScale,
+                rollMaxDegrees: rollMaxDegrees
+            )
         )
     }
 

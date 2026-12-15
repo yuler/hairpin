@@ -2,11 +2,16 @@ import HairpinKit
 import SwiftUI
 
 struct CompanionHomeView: View {
+    @Environment(\.openURL) private var openURL
+
     let store: CompanionStore
     let syncManager: PhoneSyncManager
 
     @State private var slots: [TrackSlot]
     @State private var tracks: [String: DailyTouge]
+    @State private var showThemeTip: Bool = false
+    @State private var watchActionHintKey: LocalizedStringKey?
+    @State private var hintClearTask: Task<Void, Never>?
 
     init(store: CompanionStore, syncManager: PhoneSyncManager) {
         self.store = store
@@ -20,98 +25,123 @@ struct CompanionHomeView: View {
         self._tracks = State(initialValue: initialTracks)
     }
 
-    private var isDark: Bool { store.theme == .dark }
-
-    private var bgColor: Color {
-        isDark ? Color.black : Color(red: 247 / 255, green: 247 / 255, blue: 245 / 255)
-    }
-
-    private var cardBg: Color {
-        isDark ? Color(red: 20 / 255, green: 20 / 255, blue: 23 / 255) : Color.white
-    }
-
-    private var cardStroke: Color {
-        isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
-    }
-
-    private var primaryText: Color {
-        isDark ? Color.white : Color(red: 17 / 255, green: 17 / 255, blue: 20 / 255)
-    }
-
-    private var secondaryText: Color {
-        isDark ? Color(red: 152 / 255, green: 152 / 255, blue: 159 / 255) : Color(red: 99 / 255, green: 99 / 255, blue: 106 / 255)
-    }
-
-    private var accentCyan: Color {
-        isDark ? Color(red: 56 / 255, green: 189 / 255, blue: 248 / 255) : Color(red: 2 / 255, green: 132 / 255, blue: 199 / 255)
-    }
-
-    private var accentGold: Color {
-        isDark ? Color(red: 251 / 255, green: 191 / 255, blue: 36 / 255) : Color(red: 217 / 255, green: 119 / 255, blue: 6 / 255)
-    }
-
-    private var accentGreen: Color {
-        isDark ? Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255) : Color(red: 21 / 255, green: 128 / 255, blue: 61 / 255)
-    }
-
-    private var accentRed: Color {
-        isDark ? Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255) : Color(red: 220 / 255, green: 38 / 255, blue: 38 / 255)
-    }
+    private var palette: CompanionPalette { CompanionPalette(isDark: store.theme == .dark) }
+    private var bgColor: Color { palette.bgColor }
+    private var cardBg: Color { palette.cardBg }
+    private var cardStroke: Color { palette.cardStroke }
+    private var primaryText: Color { palette.primaryText }
+    private var secondaryText: Color { palette.secondaryText }
+    private var accentCyan: Color { palette.accentCyan }
+    private var accentGold: Color { palette.accentGold }
+    private var accentGreen: Color { palette.accentGreen }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    Text("Hairpin")
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .foregroundStyle(primaryText)
+                        .frame(height: 38, alignment: .leading)
+                        .padding(.top, 4)
+
                     watchStatusCard
                     settingsCard
-                    tracksSection
+                    CompanionTracksSection(
+                        slots: slots,
+                        tracks: tracks,
+                        bestRecords: store.bestRecords,
+                        palette: palette
+                    )
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 12)
+                .padding(.top, 6)
                 .padding(.bottom, 32)
             }
             .background(bgColor.ignoresSafeArea())
-            .navigationTitle("Hairpin")
-            .navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .navigationBar)
         }
         .tint(accentCyan)
     }
 
-    // MARK: - Watch Connection Status
+    // MARK: - Watch Connection Status & Smart Launch/Ping CTA
 
     private var watchStatusCard: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(statusTint.opacity(0.16))
-                    .frame(width: 44, height: 44)
-                Image(systemName: "applewatch")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(statusTint)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(statusTint.opacity(0.16))
+                        .frame(width: 44, height: 44)
+                    Image(systemName: "applewatch")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(statusTint)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(statusTitleKey)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(height: 20, alignment: .leading)
+                    Text(statusSubtitleKey)
+                        .font(.system(size: 12, weight: .regular, design: .rounded))
+                        .foregroundStyle(secondaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .frame(height: 16, alignment: .leading)
+                }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    syncManager.push(store.makeSyncPayload())
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(accentCyan)
+                        .frame(width: 34, height: 34)
+                        .background(accentCyan.opacity(0.14), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("sync_now"))
             }
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(statusTitleKey)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(primaryText)
-                Text(statusSubtitleKey)
-                    .font(.system(size: 12, weight: .regular, design: .rounded))
-                    .foregroundStyle(secondaryText)
-            }
+            Divider().overlay(cardStroke)
 
-            Spacer(minLength: 8)
-
-            Button {
-                syncManager.push(store.makeSyncPayload())
-            } label: {
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(accentCyan)
-                    .padding(9)
-                    .background(accentCyan.opacity(0.14), in: Circle())
+            Button(action: handleOpenOnWatchTap) {
+                HStack(spacing: 8) {
+                    Image(systemName: watchCtaIconName)
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("open_on_watch_cta")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(accentCyan)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(accentCyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(accentCyan.opacity(0.35), lineWidth: 1)
+                )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("sync_now"))
+
+            if let watchActionHintKey {
+                HStack(spacing: 6) {
+                    Image(systemName: syncManager.isReachable ? "waveform.path" : "hand.raised.fingers.spread")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(syncManager.isReachable ? accentGreen : accentCyan)
+                    Text(watchActionHintKey)
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(secondaryText)
+                        .lineLimit(2)
+                }
+                .padding(.horizontal, 4)
+                .transition(.opacity)
+            }
         }
         .padding(14)
         .background(cardBg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -119,6 +149,49 @@ struct CompanionHomeView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(cardStroke, lineWidth: 1)
         )
+    }
+
+    private var watchCtaIconName: String {
+        if syncManager.isReachable { return "applewatch.radiowaves.left.and.right" }
+        return "applewatch"
+    }
+
+    private func handleOpenOnWatchTap() {
+        if !syncManager.isPaired || !syncManager.isWatchAppInstalled {
+            if let url = URL(string: "itms-watchs://") {
+                openURL(url) { accepted in
+                    if !accepted {
+                        showTransientHint("open_on_watch_install_hint")
+                    }
+                }
+            }
+        } else if syncManager.isReachable {
+            syncManager.push(store.makeSyncPayload())
+            if syncManager.sendPing() {
+                showTransientHint("open_on_watch_ping_sent")
+            } else {
+                showTransientHint("open_on_watch_standby_hint")
+            }
+        } else {
+            syncManager.push(store.makeSyncPayload())
+            showTransientHint("open_on_watch_standby_hint")
+        }
+    }
+
+    private func showTransientHint(_ key: LocalizedStringKey) {
+        hintClearTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            watchActionHintKey = key
+        }
+        hintClearTask = Task {
+            try? await Task.sleep(for: .seconds(3.5))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    watchActionHintKey = nil
+                }
+            }
+        }
     }
 
     private var statusTint: Color {
@@ -141,21 +214,58 @@ struct CompanionHomeView: View {
         return "watch_status_unpaired_sub"
     }
 
-    // MARK: - Synced Watch Settings
+    // MARK: - Synced Watch & Companion Settings
 
     private var settingsCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("section_watch_settings")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                     .foregroundStyle(primaryText)
+                    .lineLimit(1)
+                    .frame(height: 22, alignment: .leading)
                 Text("section_watch_settings_sub")
                     .font(.system(size: 12, weight: .regular, design: .rounded))
                     .foregroundStyle(secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(height: 16, alignment: .leading)
             }
 
-            // Theme: 1-line row (Label left, Moon / Sun pure icons right)
-            settingRow(title: "settings_theme") {
+            // Theme: iPhone only, with `?` popover explaining Watch stays pure OLED dark
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    Text("settings_theme")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(primaryText)
+                        .lineLimit(1)
+
+                    Button {
+                        showThemeTip.toggle()
+                    } label: {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(secondaryText)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("theme_iphone_only_a11y"))
+                    .popover(isPresented: $showThemeTip, arrowEdge: .top) {
+                        Text("theme_iphone_only_tip")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(primaryText)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: 240, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .presentationCompactAdaptation(.popover)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
                 inlineSegmented {
                     iconSegmentButton(
                         systemImage: "moon.fill",
@@ -177,10 +287,11 @@ struct CompanionHomeView: View {
                     }
                 }
             }
+            .frame(height: 38)
 
             Divider().overlay(cardStroke)
 
-            // Language: 1-line row (Label left, Globe + Flags right)
+            // Language: 1-line row (Label left, Globe + Flags right, fixed heights prevent vertical jump)
             settingRow(title: "settings_language") {
                 inlineSegmented {
                     iconSegmentButton(
@@ -189,8 +300,7 @@ struct CompanionHomeView: View {
                         isSelected: store.language == .system,
                         accent: accentCyan
                     ) {
-                        store.setLanguage(.system)
-                        syncManager.push(store.makeSyncPayload())
+                        applyLanguage(.system)
                     }
                     flagSegmentButton(
                         flag: "🇨🇳",
@@ -198,8 +308,7 @@ struct CompanionHomeView: View {
                         isSelected: store.language == .zhHans,
                         accent: accentCyan
                     ) {
-                        store.setLanguage(.zhHans)
-                        syncManager.push(store.makeSyncPayload())
+                        applyLanguage(.zhHans)
                     }
                     flagSegmentButton(
                         flag: "🇺🇸",
@@ -207,32 +316,37 @@ struct CompanionHomeView: View {
                         isSelected: store.language == .en,
                         accent: accentCyan
                     ) {
-                        store.setLanguage(.en)
-                        syncManager.push(store.makeSyncPayload())
+                        applyLanguage(.en)
                     }
                 }
             }
 
             Divider().overlay(cardStroke)
 
-            // Control Mode: 1-line row (Label left, Icon + ultra-short text right)
+            // Control Mode: 1-line row (Label left, Crown + unified WristRollIcon right)
             settingRow(title: "settings_control") {
                 inlineSegmented {
-                    iconTextSegmentButton(
-                        systemImage: "digitalcrown.arrow.clockwise",
+                    customIconTextSegmentButton(
                         title: "mode_crown_short",
                         isSelected: store.controlMode == .crown,
                         accent: accentCyan
                     ) {
+                        Image(systemName: "digitalcrown.arrow.clockwise")
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 14, height: 14)
+                    } action: {
                         store.setControlMode(.crown)
                         syncManager.push(store.makeSyncPayload())
                     }
-                    iconTextSegmentButton(
-                        systemImage: "arrow.triangle.2.circlepath",
+
+                    customIconTextSegmentButton(
                         title: "mode_roll_short",
                         isSelected: store.controlMode == .roll,
                         accent: accentGold
                     ) {
+                        WristRollIcon(lineWidth: 1.8)
+                            .frame(width: 14, height: 14)
+                    } action: {
                         store.setControlMode(.roll)
                         syncManager.push(store.makeSyncPayload())
                     }
@@ -245,6 +359,15 @@ struct CompanionHomeView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(cardStroke, lineWidth: 1)
         )
+    }
+
+    private func applyLanguage(_ language: AppLanguage) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            store.setLanguage(language)
+        }
+        syncManager.push(store.makeSyncPayload())
     }
 
     private func settingRow<Control: View>(
@@ -261,6 +384,7 @@ struct CompanionHomeView: View {
 
             control()
         }
+        .frame(height: 38)
     }
 
     private func inlineSegmented<Content: View>(
@@ -270,6 +394,7 @@ struct CompanionHomeView: View {
             content()
         }
         .padding(3)
+        .frame(height: 36)
         .background(bgColor.opacity(0.75), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -288,7 +413,7 @@ struct CompanionHomeView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(isSelected ? accent : secondaryText)
-                .frame(minWidth: 38, minHeight: 30)
+                .frame(width: 38, height: 30)
                 .background(
                     isSelected ? accent.opacity(0.16) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -311,8 +436,8 @@ struct CompanionHomeView: View {
     ) -> some View {
         Button(action: action) {
             Text(flag)
-                .font(.system(size: 16))
-                .frame(minWidth: 38, minHeight: 30)
+                .font(.system(size: 15))
+                .frame(width: 38, height: 30)
                 .background(
                     isSelected ? accent.opacity(0.16) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -326,24 +451,23 @@ struct CompanionHomeView: View {
         .accessibilityLabel(Text(labelKey))
     }
 
-    private func iconTextSegmentButton(
-        systemImage: String,
+    private func customIconTextSegmentButton<Icon: View>(
         title: LocalizedStringKey,
         isSelected: Bool,
         accent: Color,
+        @ViewBuilder icon: () -> Icon,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 12, weight: .semibold))
+                icon()
                 Text(title)
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .lineLimit(1)
             }
             .foregroundStyle(isSelected ? accent : secondaryText)
             .padding(.horizontal, 10)
-            .frame(minHeight: 30)
+            .frame(height: 30)
             .background(
                 isSelected ? accent.opacity(0.16) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -356,152 +480,5 @@ struct CompanionHomeView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Tracks & Synced Best Scores
-
-    private var tracksSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("section_tracks")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(primaryText)
-                .padding(.horizontal, 2)
-
-            ForEach(slots) { slot in
-                trackRow(for: slot)
-            }
-        }
-    }
-
-    private func trackRow(for slot: TrackSlot) -> some View {
-        let track = tracks[slot.id] ?? slot.generateTrack()
-        let record = store.bestRecords[slot.id]
-
-        return HStack(spacing: 12) {
-            CompanionMiniTrackView(
-                track: track,
-                trace: record?.bestTrace,
-                isDark: isDark,
-                gold: accentGold,
-                green: accentGreen,
-                red: accentRed
-            )
-            .frame(width: 78, height: 52)
-            .background(bgColor.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(cardStroke, lineWidth: 1)
-            )
-
-            VStack(alignment: .leading, spacing: 3) {
-                trackTitle(for: slot)
-
-                Text(slot.shortTag)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(secondaryText)
-            }
-
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(record.map { $0.bestScore.formatted(.number.grouping(.automatic)) } ?? "--")
-                    .font(.system(size: 16, weight: .heavy, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(record != nil ? accentGold : secondaryText)
-
-                Text("best_score_label")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(secondaryText)
-            }
-        }
-        .padding(12)
-        .background(cardBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(cardStroke, lineWidth: 1)
-        )
-    }
-
-    @ViewBuilder
-    private func trackTitle(for slot: TrackSlot) -> some View {
-        switch slot {
-        case .daily(let seed):
-            Text("daily_touge_title \(seed.shortTag)")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundStyle(primaryText)
-        case .curated(let stage):
-            HStack(spacing: 5) {
-                Text(stage.badgeTag)
-                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                    .foregroundStyle(accentCyan)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(accentCyan.opacity(0.15), in: Capsule())
-                Text(LocalizedStringKey(stage.titleKey))
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(primaryText)
-            }
-        }
-    }
-}
-
-/// Miniature track silhouette preview for the iPhone Companion track list.
-private struct CompanionMiniTrackView: View {
-    let track: DailyTouge
-    let trace: [TraceSample]?
-    let isDark: Bool
-    let gold: Color
-    let green: Color
-    let red: Color
-
-    var body: some View {
-        Canvas { context, size in
-            let pts = track.normalizedMiniPoints(count: 56)
-            guard pts.count >= 2 else { return }
-
-            let pad: CGFloat = 9
-            let drawW = max(10, size.width - pad * 2)
-            let drawH = max(10, size.height - pad * 2)
-
-            func mapPoint(_ p: Vec2) -> CGPoint {
-                CGPoint(x: pad + CGFloat(p.x) * drawW, y: pad + CGFloat(p.y) * drawH)
-            }
-
-            var path = Path()
-            path.move(to: mapPoint(pts[0]))
-            for p in pts.dropFirst() {
-                path.addLine(to: mapPoint(p))
-            }
-
-            context.stroke(
-                path,
-                with: .color(isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.14)),
-                style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)
-            )
-
-            if let trace, trace.count >= 2 {
-                for idx in 1..<trace.count {
-                    let a = trace[idx - 1]
-                    let b = trace[idx]
-                    var seg = Path()
-                    seg.move(to: mapPoint(Vec2(x: a.x, y: a.y)))
-                    seg.addLine(to: mapPoint(Vec2(x: b.x, y: b.y)))
-                    let color = (a.isApex || b.isApex)
-                        ? gold
-                        : (isDark ? Color.white.opacity(0.85) : Color.black.opacity(0.75))
-                    context.stroke(seg, with: .color(color), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
-                }
-            } else {
-                context.stroke(
-                    path,
-                    with: .color(gold),
-                    style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
-                )
-            }
-
-            let start = mapPoint(pts[0])
-            let end = mapPoint(pts[pts.count - 1])
-            let r: CGFloat = 2.6
-            context.fill(Path(ellipseIn: CGRect(x: start.x - r, y: start.y - r, width: r * 2, height: r * 2)), with: .color(green))
-            context.fill(Path(ellipseIn: CGRect(x: end.x - r, y: end.y - r, width: r * 2, height: r * 2)), with: .color(red))
-        }
-    }
+    // Tracks list & miniature previews moved to sibling file: CompanionTracksSection.swift
 }

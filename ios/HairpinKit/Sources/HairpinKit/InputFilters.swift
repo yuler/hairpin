@@ -25,19 +25,34 @@ public struct SteeringFrame: Sendable, Equatable {
 
 /// Digital Crown steering processor with rate/damped auto-centering and flick-to-drift detection.
 public struct CrownSteeringFilter: Sendable, Equatable {
+    public static let baseSensitivity: Double = 0.22
+
     public var steering: Double = 0
     public var sensitivity: Double
     public var autoCenterRate: Double
     public var flickRateThreshold: Double
 
     public init(
-        sensitivity: Double = 0.22,
+        sensitivity: Double = CrownSteeringFilter.baseSensitivity,
         autoCenterRate: Double = 4.6,
         flickRateThreshold: Double = 14.0
     ) {
         self.sensitivity = sensitivity
         self.autoCenterRate = autoCenterRate
         self.flickRateThreshold = flickRateThreshold
+    }
+
+    public init(
+        sensitivityScale: Double,
+        autoCenterRate: Double = 4.6,
+        flickRateThreshold: Double = 14.0
+    ) {
+        let clampedScale = HairpinPreferences.clampedCrownSensitivity(sensitivityScale)
+        self.init(
+            sensitivity: Self.baseSensitivity * clampedScale,
+            autoCenterRate: autoCenterRate,
+            flickRateThreshold: flickRateThreshold
+        )
     }
 
     public mutating func reset() {

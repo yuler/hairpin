@@ -176,6 +176,14 @@ final class TrackRecordStore {
         set { setLanguage(newValue) }
     }
 
+    var crownSensitivityScale: Double {
+        preferences.crownSensitivityScale
+    }
+
+    var rollMaxDegrees: Double {
+        preferences.rollMaxDegrees
+    }
+
     init(slots: [TrackSlot]) {
         if let data = UserDefaults.standard.data(forKey: Self.preferencesKey),
            let saved = try? JSONDecoder().decode(HairpinPreferences.self, from: data) {
@@ -207,6 +215,22 @@ final class TrackRecordStore {
     func setControlMode(_ mode: ControlMode) {
         guard preferences.controlMode != mode else { return }
         preferences.controlMode = mode
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setCrownSensitivityScale(_ scale: Double) {
+        let clamped = HairpinPreferences.clampedCrownSensitivity(scale)
+        guard preferences.crownSensitivityScale != clamped else { return }
+        preferences.crownSensitivityScale = clamped
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setRollMaxDegrees(_ degrees: Double) {
+        let snapped = HairpinPreferences.nearestRollMaxDegrees(degrees)
+        guard preferences.rollMaxDegrees != snapped else { return }
+        preferences.rollMaxDegrees = snapped
         preferences.updatedAt = Date().timeIntervalSince1970
         persistPreferences()
     }
