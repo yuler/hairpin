@@ -2,6 +2,7 @@ import HairpinKit
 import SwiftUI
 
 private enum AppScreen {
+    case onboarding
     case home
     case ready
     case running(neutralRoll: Double)
@@ -9,12 +10,13 @@ private enum AppScreen {
 }
 
 struct RootView: View {
-    @State private var screen: AppScreen = .home
+    @State private var screen: AppScreen
     @State private var slots: [TrackSlot]
     @State private var tracks: [String: DailyTouge]
     @State private var selectedSlotID: String
     @State private var store: TrackRecordStore
     @State private var rollMonitor = WristRollMonitor()
+    @State private var syncManager = WatchSyncManager()
 
     init() {
         let initialSlots = TrackSlot.allSlots(for: .now)
@@ -22,10 +24,12 @@ struct RootView: View {
         for slot in initialSlots {
             initialTracks[slot.id] = slot.generateTrack()
         }
+        let initialStore = TrackRecordStore(slots: initialSlots)
         self._slots = State(initialValue: initialSlots)
         self._tracks = State(initialValue: initialTracks)
         self._selectedSlotID = State(initialValue: initialSlots[0].id)
-        self._store = State(initialValue: TrackRecordStore(slots: initialSlots))
+        self._store = State(initialValue: initialStore)
+        self._screen = State(initialValue: initialStore.hasCompletedOnboarding ? .home : .onboarding)
     }
 
     private var activeSlot: TrackSlot {
@@ -37,21 +41,50 @@ struct RootView: View {
     }
 
     var body: some View {
+        let palette = HPThemePalette.palette(for: store.theme)
+
         Group {
             switch screen {
+            case .onboarding:
+                OnboardingView(
+                    initialMode: store.controlMode,
+                    rollMonitor: rollMonitor,
+                    onSelectMode: { mode in
+                        store.setControlMode(mode)
+                        syncManager.push(store.makeSyncPayload())
+                    },
+                    onComplete: {
+                        store.hasCompletedOnboarding = true
+                        screen = .home
+                    }
+                )
+
             case .home:
                 HomeView(
                     slots: slots,
                     tracks: tracks,
                     bestRecords: store.bestRecords,
                     selectedSlotID: $selectedSlotID,
-                    mode: store.controlMode,
+                    preferences: store.preferences,
+                    isPhoneReachable: syncManager.isReachable,
                     onStart: {
                         refreshDailyTrackIfNeeded()
                         screen = .ready
                     },
-                    onToggleMode: {
-                        store.controlMode = store.controlMode.toggled
+                    onSelectTheme: { theme in
+                        store.setTheme(theme)
+                        syncManager.push(store.makeSyncPayload())
+                    },
+                    onSelectLanguage: { language in
+                        store.setLanguage(language)
+                        syncManager.push(store.makeSyncPayload())
+                    },
+                    onSelectMode: { mode in
+                        store.setControlMode(mode)
+                        syncManager.push(store.makeSyncPayload())
+                    },
+                    onOpenOnboarding: {
+                        screen = .onboarding
                     }
                 )
 
@@ -72,6 +105,9 @@ struct RootView: View {
                     rollMonitor: rollMonitor,
                     onFinish: { summary in
                         let isNewBest = store.record(summary: summary, for: activeSlot)
+                        if isNewBest {
+                            syncManager.push(store.makeSyncPayload())
+                        }
                         screen = .result(summary: summary, isNewBest: isNewBest)
                     }
                 )
@@ -92,13 +128,23 @@ struct RootView: View {
                         screen = .home
                     },
                     onToggleMode: {
-                        store.controlMode = store.controlMode.toggled
+                        store.setControlMode(store.controlMode.toggled)
+                        syncManager.push(store.makeSyncPayload())
                     }
                 )
             }
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
+        .environment(\.hpTheme, palette)
+        .environment(\.locale, store.language.resolvedLocale)
+        .preferredColorScheme(store.theme == .dark ? .dark : .light)
+        .onAppear {
+            syncManager.activate { incoming in
+                store.applySyncedPayload(incoming)
+            }
+            syncManager.push(store.makeSyncPayload())
+        }
     }
 
     private func refreshDailyTrackIfNeeded() {

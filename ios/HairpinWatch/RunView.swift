@@ -69,6 +69,8 @@ final class RunSimulationController {
 }
 
 struct RunView: View {
+    @Environment(\.hpTheme) private var palette
+
     let track: DailyTouge
     let mode: ControlMode
     let neutralRoll: Double
@@ -111,30 +113,30 @@ struct RunView: View {
                 // Top Minimal Arcade Bar HUD
                 HStack {
                     Text(HPFormat.seconds(eng.remainingTime))
-                        .foregroundStyle(HPColor.cyan)
+                        .foregroundStyle(palette.cyan)
                     Spacer()
                     Text(HPFormat.score(eng.score))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.primaryText)
                     Spacer()
                     Text("x\(eng.combo)")
-                        .foregroundStyle(isWallAlert ? HPColor.red : HPColor.gold)
+                        .foregroundStyle(isWallAlert ? palette.red : palette.gold)
                 }
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                 .monospacedDigit()
                 .padding(.horizontal, 18)
                 .padding(.top, 6)
                 .padding(.bottom, 5)
-                .background(HPColor.barBackground)
+                .background(palette.barBackground)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(HPColor.hairline).frame(height: 1)
+                    Rectangle().fill(palette.hairline).frame(height: 1)
                 }
 
-                // Pure OLED #000000 60fps Canvas stage
+                // 60fps Canvas stage (OLED Dark or High-Contrast Daylight Light)
                 Canvas { context, size in
-                    drawStage(context: context, size: size, engine: eng)
+                    drawStage(context: context, size: size, engine: eng, palette: palette)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(HPColor.background)
+                .background(palette.background)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
@@ -153,7 +155,7 @@ struct RunView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(HPColor.background)
+        .background(palette.background)
         .focusable(mode == .crown)
         .digitalCrownRotation(
             $crownValue,
@@ -188,18 +190,18 @@ struct RunView: View {
 
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(HPColor.trackTrackBg)
+                        .fill(palette.trackTrackBg)
                         .frame(height: 5)
 
                     // Golden 20°-55° sweet-spot highlight zone
                     Capsule()
-                        .fill(HPColor.gold.opacity(isSweet ? 0.70 : 0.40))
+                        .fill(palette.gold.opacity(isSweet ? 0.70 : 0.40))
                         .frame(width: sweetWidth, height: 5)
                         .offset(x: sweetOffset)
 
                     Circle()
-                        .fill(isWallAlert ? HPColor.red : HPColor.gold)
-                        .shadow(color: isWallAlert ? HPColor.red : HPColor.gold, radius: 4)
+                        .fill(isWallAlert ? palette.red : palette.gold)
+                        .shadow(color: isWallAlert ? palette.red : palette.gold, radius: 4)
                         .frame(width: 9, height: 9)
                         .offset(x: min(max(0, thumbX - 4.5), w - 9))
                 }
@@ -209,19 +211,19 @@ struct RunView: View {
             Text("R")
         }
         .font(.system(size: 9, weight: .bold, design: .monospaced))
-        .foregroundStyle(HPColor.sub)
+        .foregroundStyle(palette.sub)
         .padding(.horizontal, 20)
         .padding(.top, 3)
         .padding(.bottom, 6)
-        .background(HPColor.barBackground)
+        .background(palette.barBackground)
         .overlay(alignment: .top) {
-            Rectangle().fill(HPColor.hairline).frame(height: 1)
+            Rectangle().fill(palette.hairline).frame(height: 1)
         }
     }
 
     // MARK: - 60fps Canvas Renderer
 
-    private func drawStage(context: GraphicsContext, size: CGSize, engine: RunEngine) {
+    private func drawStage(context: GraphicsContext, size: CGSize, engine: RunEngine, palette: HPThemePalette) {
         let cam = engine.cameraCenter(viewportHeight: Double(size.height))
         let screenCenter = CGPoint(x: size.width * 0.5, y: size.height * 0.52)
 
@@ -246,15 +248,15 @@ struct RunView: View {
         }
 
         let fullWidth = CGFloat(engine.track.halfWidth * 2.0)
-        // Crisp white OLED walls + pure black asphalt interior.
+        // High-contrast walls + asphalt interior (OLED black or daylight paper white).
         context.stroke(
             roadPath,
-            with: .color(.white.opacity(0.86)),
+            with: .color(palette.roadWall),
             style: StrokeStyle(lineWidth: fullWidth + 4.0, lineCap: .round, lineJoin: .round)
         )
         context.stroke(
             roadPath,
-            with: .color(.black),
+            with: .color(palette.roadAsphalt),
             style: StrokeStyle(lineWidth: fullWidth - 1.0, lineCap: .round, lineJoin: .round)
         )
 
@@ -270,25 +272,25 @@ struct RunView: View {
             }
             context.stroke(
                 apexPath,
-                with: .color(HPColor.gold),
+                with: .color(palette.gold),
                 style: StrokeStyle(lineWidth: 2.2, lineCap: .round, dash: [4, 4])
             )
 
             let peak = toScreen(zone.peakPoint)
             context.fill(
                 Path(ellipseIn: CGRect(x: peak.x - 3.5, y: peak.y - 3.5, width: 7, height: 7)),
-                with: .color(HPColor.gold.opacity(0.9))
+                with: .color(palette.gold.opacity(0.9))
             )
             context.stroke(
                 Path(ellipseIn: CGRect(x: peak.x - 8, y: peak.y - 8, width: 16, height: 16)),
-                with: .color(HPColor.gold.opacity(0.5)),
+                with: .color(palette.gold.opacity(0.5)),
                 lineWidth: 1.2
             )
         }
 
         // 3. 0.5s pre-corner blue chevrons.
         if let warning = engine.lastQuery.upcomingWarning {
-            drawCornerChevrons(context: context, size: size, turnDirection: warning.turnDirection)
+            drawCornerChevrons(context: context, size: size, turnDirection: warning.turnDirection, palette: palette)
         }
 
         // 4. Twin drift skid marks.
@@ -296,9 +298,9 @@ struct RunView: View {
             let age = max(0, engine.elapsedTime - seg.createdAt)
             let alpha = max(0.08, 0.78 - age * 0.25)
             let baseColor: Color = switch seg.color {
-            case .normal: .white.opacity(alpha * 0.55)
-            case .apexGold: HPColor.gold.opacity(alpha)
-            case .wallRed: HPColor.red.opacity(alpha * 0.85)
+            case .normal: palette.normalSkid.opacity(alpha * 0.55)
+            case .apexGold: palette.gold.opacity(alpha)
+            case .wallRed: palette.red.opacity(alpha * 0.85)
             }
 
             var left = Path()
@@ -321,16 +323,16 @@ struct RunView: View {
             line.addLine(to: tail)
             context.stroke(
                 line,
-                with: .color(spark.isGold ? HPColor.gold : HPColor.redLight),
+                with: .color(spark.isGold ? palette.gold : palette.redLight),
                 style: StrokeStyle(lineWidth: 1.8, lineCap: .round)
             )
         }
 
-        // 6. Minimal top-down sports car with dark cabin & neon red tail lights.
-        drawCar(context: context, position: toScreen(engine.car.position), heading: engine.car.carHeading)
+        // 6. Minimal top-down sports car with contrast cabin & neon red tail lights.
+        drawCar(context: context, position: toScreen(engine.car.position), heading: engine.car.carHeading, palette: palette)
     }
 
-    private func drawCornerChevrons(context: GraphicsContext, size: CGSize, turnDirection: Double) {
+    private func drawCornerChevrons(context: GraphicsContext, size: CGSize, turnDirection: Double, palette: HPThemePalette) {
         let isLeft = turnDirection < 0
         let baseX: CGFloat = isLeft ? size.width * 0.34 : size.width * 0.66
         let baseY: CGFloat = 24
@@ -344,13 +346,13 @@ struct RunView: View {
             chevron.addLine(to: CGPoint(x: ox - dir * 4, y: baseY + 6))
             context.stroke(
                 chevron,
-                with: .color(HPColor.cyan.opacity(0.92)),
+                with: .color(palette.cyan.opacity(0.92)),
                 style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
             )
         }
     }
 
-    private func drawCar(context: GraphicsContext, position: CGPoint, heading: Double) {
+    private func drawCar(context: GraphicsContext, position: CGPoint, heading: Double, palette: HPThemePalette) {
         var carCtx = context
         carCtx.translateBy(x: position.x, y: position.y)
         // Car body points along -Y in local coords; heading=0 points along +X, so add +pi/2.
@@ -359,18 +361,18 @@ struct RunView: View {
         let bodyRect = CGRect(x: -7.5, y: -14, width: 15, height: 28)
         carCtx.fill(
             Path(roundedRect: bodyRect, cornerRadius: 4.5),
-            with: .color(.white)
+            with: .color(palette.carBody)
         )
 
         let cabinRect = CGRect(x: -5, y: -6.5, width: 10, height: 9.5)
         carCtx.fill(
             Path(roundedRect: cabinRect, cornerRadius: 2),
-            with: .color(HPColor.goldDarkInk)
+            with: .color(palette.carCabin)
         )
 
         let leftTail = CGRect(x: -6.5, y: 12, width: 4.2, height: 2.4)
         let rightTail = CGRect(x: 2.3, y: 12, width: 4.2, height: 2.4)
-        carCtx.fill(Path(roundedRect: leftTail, cornerRadius: 1), with: .color(HPColor.tailLight))
-        carCtx.fill(Path(roundedRect: rightTail, cornerRadius: 1), with: .color(HPColor.tailLight))
+        carCtx.fill(Path(roundedRect: leftTail, cornerRadius: 1), with: .color(palette.tailLight))
+        carCtx.fill(Path(roundedRect: rightTail, cornerRadius: 1), with: .color(palette.tailLight))
     }
 }

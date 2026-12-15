@@ -4,6 +4,8 @@ import SwiftUI
 /// Renders the Daily Touge miniature silhouette with optional golden best/apex trace,
 /// green start dot, and red finish dot.
 struct MiniTrackView: View {
+    @Environment(\.hpTheme) private var palette
+
     let track: DailyTouge
     let trace: [TraceSample]?
     let goldHighlight: Bool
@@ -35,7 +37,7 @@ struct MiniTrackView: View {
             // Wide translucent road silhouette.
             context.stroke(
                 basePath,
-                with: .color(.white.opacity(0.22)),
+                with: .color(palette.miniRoadBase),
                 style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round)
             )
 
@@ -47,7 +49,7 @@ struct MiniTrackView: View {
                     var seg = Path()
                     seg.move(to: mapPoint(Vec2(x: a.x, y: a.y)))
                     seg.addLine(to: mapPoint(Vec2(x: b.x, y: b.y)))
-                    let color = (a.isApex || b.isApex) ? HPColor.gold : Color.white.opacity(0.85)
+                    let color = (a.isApex || b.isApex) ? palette.gold : palette.miniTraceDefault
                     context.stroke(
                         seg,
                         with: .color(color),
@@ -55,10 +57,10 @@ struct MiniTrackView: View {
                     )
                 }
             } else {
-                // Default golden or white centerline trace.
+                // Default golden or contrast centerline trace.
                 context.stroke(
                     basePath,
-                    with: .color(goldHighlight ? HPColor.gold : .white),
+                    with: .color(goldHighlight ? palette.gold : palette.miniTraceDefault),
                     style: StrokeStyle(
                         lineWidth: goldHighlight ? 2.5 : 2.0,
                         lineCap: .round,
@@ -74,11 +76,11 @@ struct MiniTrackView: View {
             let r: CGFloat = 3.5
             context.fill(
                 Path(ellipseIn: CGRect(x: startPt.x - r, y: startPt.y - r, width: r * 2, height: r * 2)),
-                with: .color(HPColor.green)
+                with: .color(palette.green)
             )
             context.fill(
                 Path(ellipseIn: CGRect(x: endPt.x - r, y: endPt.y - r, width: r * 2, height: r * 2)),
-                with: .color(HPColor.red)
+                with: .color(palette.red)
             )
         }
         .background {
@@ -86,7 +88,7 @@ struct MiniTrackView: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(
                         RadialGradient(
-                            colors: [.white.opacity(0.06), .white.opacity(0.015)],
+                            colors: [palette.miniCardTop, palette.miniCardBottom],
                             center: .center,
                             startRadius: 4,
                             endRadius: 90
@@ -94,7 +96,7 @@ struct MiniTrackView: View {
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(.white.opacity(0.10), lineWidth: 1)
+                            .stroke(palette.cardStroke, lineWidth: 1)
                     )
             }
         }

@@ -22,10 +22,13 @@ dir = "ios/HairpinKit"
 run = "swift test"
 
 [tasks."ios:build"]
-description = "Build HairpinWatch for the watchOS Simulator without code signing"
+description = "Build Hairpin (iOS Companion + embedded Watch) and HairpinWatch for Simulators without code signing"
 depends = ["ios:project"]
 dir = "ios"
-run = "xcodebuild -project Hairpin.xcodeproj -scheme HairpinWatch -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath .build/dd CODE_SIGNING_ALLOWED=NO build"
+run = """
+xcodebuild -project Hairpin.xcodeproj -scheme Hairpin -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/dd CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Hairpin.xcodeproj -scheme HairpinWatch -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath .build/dd CODE_SIGNING_ALLOWED=NO build
+"""
 
 [tasks."ios:check"]
 description = "Run HairpinKit unit tests and the unsigned watchOS Simulator build"
