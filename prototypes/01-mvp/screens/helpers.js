@@ -117,5 +117,64 @@ window.HP = (function () {
     `
   }
 
-  return { pin, miniTrackSvg, runTrackSvg, edgeArcSvg }
+  function globeIconSvg() {
+    return `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/>
+      </svg>
+    `
+  }
+
+  // Distinct miniature track silhouettes for Curated Stages (S1–S4) grid thumbnails
+  function miniStageSvg(tag, hasRecord) {
+    const paths = {
+      S1: 'M 14 54 C 34 54, 42 22, 68 24 C 94 26, 96 52, 124 38 C 136 32, 140 20, 146 18',
+      S2: 'M 16 56 C 40 56, 44 38, 40 24 C 36 12, 68 10, 76 24 C 84 38, 66 48, 92 52 C 118 56, 122 24, 144 20',
+      S3: 'M 18 56 L 52 54 C 66 54, 66 36, 46 36 L 34 36 C 20 36, 20 18, 42 18 L 106 18 C 122 18, 122 36, 102 36 L 96 36 C 82 36, 82 54, 106 54 L 144 48',
+      S4: 'M 20 56 C 48 56, 36 40, 62 36 C 88 32, 58 16, 90 16 C 118 16, 104 42, 128 42 C 140 42, 142 26, 146 16',
+    }
+    const d = paths[tag] || paths.S2
+    const roadWidth = tag === 'S1' ? 12 : (tag === 'S4' ? 7 : 9.5)
+    return `
+      <svg viewBox="0 0 160 72" width="100%" height="100%" aria-hidden="true">
+        <path d="${d}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="${roadWidth}" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="${hasRecord ? '#fbbf24' : 'rgba(255,255,255,0.65)'}" stroke-width="${hasRecord ? '2.4' : '1.6'}" stroke-linecap="round" stroke-linejoin="round" ${hasRecord ? 'stroke-dasharray="96 10"' : ''}/>
+      </svg>
+    `
+  }
+
+  // Digital Crown icon matching iOS SF Symbol `digitalcrown.arrow.clockwise`
+  function crownIconSvg() {
+    return `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <!-- Vertical Digital Crown cylinder -->
+        <rect x="8.5" y="6.5" width="7" height="11" rx="2.4" stroke-width="1.8"/>
+        <path d="M10.5 9.5h3M10.5 12h3M10.5 14.5h3" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+        <!-- Clockwise rotation arrow curving around the crown -->
+        <path d="M5.4 8.2A8 8 0 0 1 18.6 8.2" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M16.2 8.2h2.8V5.4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    `
+  }
+
+  // Unified Wrist Roll icon: tilted Apple Watch silhouette + curved left/right tilt arrows
+  function wristRollIconSvg() {
+    return `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <!-- Slightly tilted Apple Watch face + strap nubs -->
+        <g transform="rotate(-14 12 12)">
+          <path d="M10.2 5.4h3.6M10.2 18.6h3.6" stroke-width="1.7" stroke-linecap="round" opacity="0.7"/>
+          <rect x="8.2" y="7.4" width="7.6" height="9.2" rx="2.1" stroke-width="1.85"/>
+        </g>
+        <!-- Left & right curved tilt arrows indicating wrist roll -->
+        <path d="M5.4 8.6a8.2 8.2 0 0 0 0 6.8" stroke-width="1.75" stroke-linecap="round"/>
+        <path d="M3.6 10.1l1.8-1.8 1.5 2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M18.6 15.4a8.2 8.2 0 0 0 0-6.8" stroke-width="1.75" stroke-linecap="round"/>
+        <path d="M20.4 13.9l-1.8 1.8-1.5-2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    `
+  }
+
+  return { pin, miniTrackSvg, miniStageSvg, runTrackSvg, edgeArcSvg, globeIconSvg, crownIconSvg, wristRollIconSvg }
 })()

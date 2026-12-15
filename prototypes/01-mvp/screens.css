@@ -31,11 +31,11 @@
 .w-green { color: #30d158; }
 
 .w-pad {
-  padding: 12px 12px 11px;
+  padding: 2px 11px 9px;
   display: flex;
   flex-direction: column;
   height: 100%;
-  gap: 6px;
+  gap: 5px;
 }
 
 .w-top {
@@ -126,6 +126,362 @@
   color: #f4f4f5;
   border: 1px solid rgba(255, 255, 255, 0.14);
   font-weight: 600;
+}
+.w-btn-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.w-btn-ico svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Watch Home 2-page indicator dots */
+.w-page-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-top: 1px;
+}
+.w-page-dots i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+}
+.w-page-dots i.on {
+  background: #ffffff;
+}
+
+/* Watch Page 2: Settings (pure OLED dark, single-line key/value icon rows) */
+.w-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #141417;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #30d158;
+}
+.w-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.w-dot.green { background: #30d158; }
+
+.w-set-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.w-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 10px;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.w-set-key {
+  font-size: 10px;
+  font-weight: 700;
+  color: #e4e4e7;
+  white-space: nowrap;
+}
+.w-set-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #0a0a0c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.w-set-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 20px;
+  border-radius: 6px;
+  color: #8e8e93;
+  font-size: 10px;
+}
+.w-set-ico svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.w-set-ico.w-flag {
+  font-size: 11px;
+  line-height: 1;
+}
+.w-set-ico.active {
+  background: rgba(56, 189, 248, 0.2);
+  color: #38bdf8;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55);
+}
+
+/* Curated stages entry button below Guide on Page 2 */
+.w-entry-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f4f4f5;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.w-entry-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.w-entry-left svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.w-entry-left svg.cyan { stroke: #38bdf8; }
+.w-entry-left svg.gold { stroke: #fbbf24; }
+.w-entry-right {
+  font-size: 10px;
+  font-weight: 700;
+  color: #8e8e93;
+}
+
+/* watchOS 26 Liquid Glass navigation bar (top-left glass back + top-right 9:41 clock) */
+.w-watch-nav {
+  flex: none;
+  height: 28px;
+  padding: 5px 14px 0 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.w-nav-clock {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: -0.01em;
+}
+.w-glass-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+}
+.w-glass-back svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translateX(-0.5px);
+}
+.w-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.07) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #38bdf8;
+}
+.w-glass-pill svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.w-stage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+}
+.w-stage-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5px 6px;
+  border-radius: 10px;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-height: 0;
+}
+.w-stage-card.highlight {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.w-stage-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+.w-stage-thumb {
+  flex: 1;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0;
+}
+.w-stage-card-name {
+  font-size: 9px;
+  font-weight: 700;
+  color: #e4e4e7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Steering Sensitivity (DPI) progress control on Ready/Calibration */
+.w-dpi-box {
+  width: 100%;
+  margin-top: auto;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.w-dpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #a1a1aa;
+}
+.w-dpi-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.w-dpi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 15px;
+  border-radius: 5px;
+  background: #27272a;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+.w-dpi-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: #27272a;
+  overflow: hidden;
+}
+.w-dpi-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.w-dpi-fill.cyan { background: #38bdf8; }
+.w-dpi-fill.gold { background: #fbbf24; }
+
+/* Watch Curated Stages list screen (S1-S4) */
+.w-stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.w-stage-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.w-stage-row.highlight {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.w-stage-tag {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1.5px 4.5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+.w-stage-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.w-stage-score {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+.w-stage-score.dim {
+  color: #71717a;
+}
+.w-stage-chev {
+  font-size: 11px;
+  color: #71717a;
+  line-height: 1;
 }
 
 /* Ready / Calibration screen */
@@ -299,11 +655,11 @@
   color: #ff6961;
 }
 
-/* Variant C: Minimal Arcade Bar */
+/* Variant C: Minimal Arcade Bar (sits cleanly below watchOS 9:41 status bar) */
 .hud-bar-top {
   flex: none;
-  height: 26px;
-  padding: 5px 22px 0;
+  height: 20px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -528,11 +884,36 @@ body.light .bf-phone.ios-companion .bf-home {
   border-radius: 13px;
 }
 
+.ios-status-wrap {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .ios-status-card {
   display: flex;
   align-items: center;
   gap: 9px;
   padding: 9px 10px;
+}
+.ios-launch-watch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--ios-cyan) 12%, transparent);
+  color: var(--ios-cyan);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ios-launch-watch-btn svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .ios-watch-ico {
   flex: none;
@@ -625,6 +1006,26 @@ body.light .bf-phone.ios-companion .bf-home {
   font-weight: 600;
   color: var(--ios-fg);
   white-space: nowrap;
+}
+.ios-key-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ios-tip-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ios-stroke);
+  background: var(--ios-pill-bg);
+  color: var(--ios-sub);
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
 }
 .ios-seg-inline {
   display: inline-flex;

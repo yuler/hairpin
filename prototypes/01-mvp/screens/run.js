@@ -1,4 +1,4 @@
-// Row 03 · 局内漂移（采用方案 C · 极简街机分栏）
+// Row 03 · 局内漂移（极简街机分栏）
 window.SCREENS = window.SCREENS || {}
 
 function renderRun(state) {
