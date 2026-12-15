@@ -43,6 +43,19 @@
         '采用原方案 A：NEW BEST 徽章、总分、金色胎痕缩略图、3 格关键指标（最高连击 / 最大侧滑 / 贴弯心）与 1 秒重开 + 切模式按钮。',
       ],
     },
+    {
+      no: '05',
+      title: 'iOS 伴侣面板（iPhone）',
+      group: 'iPhone 伴侣与同步',
+      notes: [
+        'iPhone 伴侣端提供手表连接状态、黑白主题（深色 OLED / 浅色高反差）、App 内即时中英切换与默认操控模式，通过 WatchConnectivity 双向同步至 Apple Watch。',
+        '下方展示每日山道与精选赛道及手表同步回传的最高分与金色弯心胎痕；手表依然 100% 离线独立可玩。',
+      ],
+      states: [
+        { id: 'ios-dark', label: '深色 OLED · 中文' },
+        { id: 'ios-light', label: '浅色高反差 · EN' },
+      ],
+    },
   ]
 
   function wireScreens() {
