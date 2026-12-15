@@ -1,0 +1,7 @@
+[tools]
+gum = "latest"
+swift = "latest"
+
+[tasks.prototypes]
+description = "Pick and open a prototype layout board in the browser"
+file = "scripts/prototypes"

@@ -1,0 +1,450 @@
+/* Hairpin · Apple Watch MVP prototype styles */
+
+/* Keep Watch screens pure OLED black in both light and dark board modes */
+.bf-watch .bf-screen {
+  background: #000000;
+  color: #f4f4f5;
+}
+
+.w {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000000;
+  color: #f4f4f5;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Shared typography & pills inside 180×224 Watch screen */
+.w-mono {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.w-dim { color: #8e8e93; }
+.w-gold { color: #fbbf24; }
+.w-cyan { color: #38bdf8; }
+.w-red { color: #ff453a; }
+.w-green { color: #30d158; }
+
+.w-pad {
+  padding: 12px 12px 11px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 6px;
+}
+
+.w-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.w-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+}
+.w-badge.gold { background: rgba(251, 191, 36, 0.18); color: #fbbf24; }
+.w-badge.cyan { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+.w-badge.red { background: rgba(255, 69, 58, 0.22); color: #ff6961; }
+
+/* Track preview box */
+.w-track-box {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.06), rgba(255,255,255,0.015) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.w-track-box.borderless {
+  border: none;
+  background: transparent;
+}
+
+/* Segmented mode toggle */
+.w-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #1c1c1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.w-seg span {
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 4px 0;
+  border-radius: 999px;
+  color: #8e8e93;
+}
+.w-seg span.active {
+  background: #2c2c2e;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Primary CTA button */
+.w-btn {
+  position: relative;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #09090b;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.03em;
+}
+.w-btn.cyan { background: #38bdf8; color: #04131c; }
+.w-btn.ghost {
+  background: #1c1c1e;
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-weight: 600;
+}
+
+/* Ready / Calibration screen */
+.w-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+  padding: 10px 12px;
+}
+
+.w-big-num {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.w-sub {
+  font-size: 9.5px;
+  color: #a1a1aa;
+  line-height: 1.3;
+}
+
+/* Calibration gauge */
+.w-cal-bar {
+  position: relative;
+  width: 124px;
+  height: 18px;
+  border-radius: 999px;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+.w-cal-zone {
+  width: 44px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(48, 209, 88, 0.3);
+  border: 1px solid #30d158;
+}
+.w-cal-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #30d158;
+  box-shadow: 0 0 8px #30d158;
+}
+.w-cal-ticks {
+  display: flex;
+  justify-content: space-between;
+  width: 124px;
+  font-size: 8.5px;
+  color: #71717a;
+}
+
+/* Crown spin indicator */
+.w-crown-hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+/* In-Run Canvas Layer */
+.w-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.w-stage svg.track-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Variant A: Edge-Arc HUD overlays */
+.hud-arc-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hud-top-float {
+  position: absolute;
+  top: 11px;
+  left: 22px;
+  right: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  pointer-events: none;
+}
+.hud-score {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.hud-time {
+  font-size: 10px;
+  font-weight: 700;
+  color: #a1a1aa;
+}
+.hud-combo-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.7);
+  color: #fbbf24;
+  white-space: nowrap;
+}
+.hud-combo-pill.broken {
+  background: rgba(255, 69, 58, 0.22);
+  border-color: rgba(255, 69, 58, 0.75);
+  color: #ff6961;
+}
+
+/* Variant B: Diegetic car-centric overlays */
+.hud-diegetic-top {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+}
+.hud-car-tag {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.75);
+  color: #fbbf24;
+  white-space: nowrap;
+}
+.hud-car-tag.broken {
+  border-color: rgba(255, 69, 58, 0.8);
+  color: #ff6961;
+}
+
+/* Variant C: Minimal Arcade Bar */
+.hud-bar-top {
+  flex: none;
+  height: 26px;
+  padding: 5px 22px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #111114;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 9px;
+  font-weight: 700;
+}
+.hud-bar-bottom {
+  flex: none;
+  height: 24px;
+  padding: 0 24px 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #111114;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 8.5px;
+  color: #a1a1aa;
+}
+.steer-track {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: #27272a;
+}
+.steer-sweet {
+  position: absolute;
+  right: 16%;
+  width: 26%;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.45);
+}
+.steer-thumb {
+  position: absolute;
+  top: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 6px #fbbf24;
+}
+.steer-thumb.red {
+  background: #ff453a;
+  box-shadow: 0 0 6px #ff453a;
+}
+
+/* Result screen stats */
+.w-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.w-stat {
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 5px 4px;
+  text-align: center;
+}
+.w-stat b {
+  display: block;
+  font-size: 11px;
+  color: #ffffff;
+  line-height: 1.1;
+}
+.w-stat span {
+  display: block;
+  font-size: 8px;
+  color: #8e8e93;
+  margin-top: 2px;
+}
+
+.w-result-score {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.w-btn-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+}
+
+/* Annotation pins tuned for compact Watch frames */
+.pin {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--pri);
+  color: var(--pri-fg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.pin.on,
+body.inline-notes .pin {
+  z-index: 8;
+}
+
+.pin-r {
+  flex-direction: row-reverse;
+}
+
+.pin-r.on::after,
+body.inline-notes .pin-r::after {
+  padding: 0 5px 0 8px;
+}
+
+/* Subtle column identity accents on column heads */
+.col-a { --pri: #f59e0b; --pri-fg: #09090b; }
+.col-b { --pri: #38bdf8; --pri-fg: #04131c; }
+.col-c { --pri: #a78bfa; --pri-fg: #0f0720; }
+
+/* Copyable note summary below frames */
+.cell-notes {
+  width: 196px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--dim);
+}
+.cell-notes li {
+  margin-top: 3px;
+}
+.cell-notes b {
+  color: var(--fg);
+  font-weight: 600;
+}
