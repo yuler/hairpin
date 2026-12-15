@@ -73,7 +73,7 @@ struct RunView: View {
     let mode: ControlMode
     let neutralRoll: Double
     let rollMonitor: WristRollMonitor
-    let onFinish: (RunSummary) -> Void
+    let onFinish: @MainActor (RunSummary) -> Void
 
     @State private var controller: RunSimulationController
     @State private var crownValue: Double = 0
@@ -84,7 +84,7 @@ struct RunView: View {
         mode: ControlMode,
         neutralRoll: Double,
         rollMonitor: WristRollMonitor,
-        onFinish: @escaping (RunSummary) -> Void
+        onFinish: @escaping @MainActor (RunSummary) -> Void
     ) {
         self.track = track
         self.mode = mode
