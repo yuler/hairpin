@@ -1,4 +1,4 @@
-// Row 04 · 30 秒结算（采用方案 A）
+// Row 04 · 30 秒结算
 window.SCREENS = window.SCREENS || {}
 
 window.SCREENS['result'] = function () {
@@ -11,8 +11,8 @@ window.SCREENS['result'] = function () {
           <span class="w-badge gold">NEW BEST</span>
           <span class="w-mono w-dim">#1215</span>
         </div>
-        <div class="w-result-score w-mono">16,240</div>
-        <div class="w-track-box" style="flex:0 0 54px;">
+        <div class="w-result-score w-mono" style="font-size:21px;">16,240</div>
+        <div class="w-track-box" style="flex:0 0 46px;">
           ${miniTrackSvg(true)}
           ${pin(1, '本局胎痕路线缩略图，金色段标出贴弯心高光', 'top:4px; left:5px;')}
         </div>
