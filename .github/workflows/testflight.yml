@@ -1,26 +1,24 @@
 name: TestFlight
 
-# Uploads a watchOS build to TestFlight: on PRs labeled `testflight` (and every push to them
-# while labeled), or by hand from the Actions tab. Fork PRs never run (no secrets).
+# Uploads a watchOS build to TestFlight when the `testflight` label is applied to a PR,
+# or by hand from the Actions tab (`workflow_dispatch`). Fork PRs never run (no secrets).
 on:
   pull_request:
-    types: [labeled, opened, synchronize, reopened]
+    types: [labeled]
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: testflight-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   upload:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-       contains(github.event.pull_request.labels.*.name, 'testflight') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'testflight'))
+       github.event.label.name == 'testflight')
+    concurrency:
+      group: testflight-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
