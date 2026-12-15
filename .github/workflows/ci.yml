@@ -45,6 +45,8 @@ jobs:
         with:
           install_args: xcodegen
       - run: mise run ios:check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   ci-ok:
     if: always()

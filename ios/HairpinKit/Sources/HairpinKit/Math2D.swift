@@ -121,7 +121,8 @@ public struct SplitMix64: Sendable {
     /// Returns a deterministic Double in [0, 1).
     public mutating func nextUnit() -> Double {
         let upper = nextUInt64() >> 11
-        return Double(upper) * (1.0 / Double(1 << 53))
+        // Explicitly use UInt64: `Int` is 32-bit on watchOS `arm64_32`, where `1 << 53` evaluates to 0.
+        return Double(upper) * (1.0 / Double(UInt64(1) << 53))
     }
 
     /// Returns a deterministic Double in [lower, upper].
