@@ -1,13 +1,14 @@
-// Hairpin · Apple Watch MVP Layout Board (定稿单方案)
+// Hairpin · Apple Watch + iPhone Companion Layout Board
 (function () {
   window.ROWS = [
     {
       id: 'home',
       no: '01',
-      title: '发车格 · 每日山道',
+      title: '首页 · 发车格 / 伴侣面板',
       group: '启动与准备',
       notes: [
-        '采用原方案 B：无边框纯黑赛道剪影 + 金色昨日最佳胎痕线，主按钮前置，底部切换「表冠精控 / 纯单手旋腕」。',
+        'Watch（A01）：无边框纯黑赛道剪影 + 金色昨日最佳胎痕线，主按钮前置，底部切换「表冠精控 / 纯单手旋腕」。',
+        'iPhone（B01）：随画板浅色/深色模式（T 键）联动，单行「左 Label / 右紧凑图标」同步主题（🌙/☀️）、语言（🌐/🇨🇳/🇺🇸）、操控（表冠/旋腕）及手表成绩。',
       ],
     },
     {
@@ -45,7 +46,7 @@
     },
   ]
 
-  function wireScreens() {
+  function wireWatchScreens() {
     const map = {}
     for (const row of window.ROWS) {
       if (row.states) {
@@ -61,7 +62,7 @@
 
   window.VARIANTS = [
     {
-      name: 'Hairpin · Watch MVP 定稿',
+      name: 'Hairpin · Apple Watch',
       cls: 'col-a',
       frame: 'watch',
       meta: 'Watch 41/45mm · 198×242 pt',
@@ -71,7 +72,22 @@
         '信息层级直白：顶栏时间/分数/倍率 + 底栏水平甜点区刻度，开发最稳',
         '30s 每日山道 + 撞墙不中断，完整闭环抬腕即玩',
       ],
-      screens: wireScreens(),
+      screens: wireWatchScreens(),
+    },
+    {
+      name: 'Hairpin · iPhone 伴侣',
+      cls: 'col-b',
+      frame: 'phone',
+      meta: 'iPhone · 393×852 pt',
+      concept: '极简伴侣设置面板：双向同步手表外观/语言/操控，并展示手表同步回传的赛道最佳成绩。',
+      traits: [
+        '随画板 T 键联动切换深色 OLED / 浅色高反差，单页直观验收双主题',
+        '单行左键右值紧凑设置：主题纯图标、语言国旗、操控图标+短字',
+        'Watch-First：仅作伴侣与同步，手表端 100% 离线独立可玩',
+      ],
+      screens: {
+        home: () => window.SCREENS['ios-companion'](),
+      },
     },
   ]
 })()
