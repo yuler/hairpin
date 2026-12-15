@@ -1,6 +1,11 @@
 # Mac
 .DS_Store
 
+# Xcode / Swift
+ios/.build/
+ios/*.xcodeproj/
+ios/HairpinKit/.build/
+
 # Node.js
 node_modules
 dist

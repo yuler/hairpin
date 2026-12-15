@@ -1,0 +1,102 @@
+import HairpinKit
+import SwiftUI
+
+/// Renders the Daily Touge miniature silhouette with optional golden best/apex trace,
+/// green start dot, and red finish dot.
+struct MiniTrackView: View {
+    let track: DailyTouge
+    let trace: [TraceSample]?
+    let goldHighlight: Bool
+    let borderless: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let pts = track.normalizedMiniPoints(count: 64)
+            guard pts.count >= 2 else { return }
+
+            let padX: CGFloat = 14
+            let padY: CGFloat = 12
+            let drawW = max(10, size.width - padX * 2)
+            let drawH = max(10, size.height - padY * 2)
+
+            func mapPoint(_ p: Vec2) -> CGPoint {
+                CGPoint(
+                    x: padX + CGFloat(p.x) * drawW,
+                    y: padY + CGFloat(p.y) * drawH
+                )
+            }
+
+            var basePath = Path()
+            basePath.move(to: mapPoint(pts[0]))
+            for p in pts.dropFirst() {
+                basePath.addLine(to: mapPoint(p))
+            }
+
+            // Wide translucent road silhouette.
+            context.stroke(
+                basePath,
+                with: .color(.white.opacity(0.22)),
+                style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round)
+            )
+
+            if let trace, trace.count >= 2 {
+                // Draw actual recorded run trace, highlighting apex sections in gold.
+                for idx in 1..<trace.count {
+                    let a = trace[idx - 1]
+                    let b = trace[idx]
+                    var seg = Path()
+                    seg.move(to: mapPoint(Vec2(x: a.x, y: a.y)))
+                    seg.addLine(to: mapPoint(Vec2(x: b.x, y: b.y)))
+                    let color = (a.isApex || b.isApex) ? HPColor.gold : Color.white.opacity(0.85)
+                    context.stroke(
+                        seg,
+                        with: .color(color),
+                        style: StrokeStyle(lineWidth: (a.isApex || b.isApex) ? 2.6 : 1.8, lineCap: .round)
+                    )
+                }
+            } else {
+                // Default golden or white centerline trace.
+                context.stroke(
+                    basePath,
+                    with: .color(goldHighlight ? HPColor.gold : .white),
+                    style: StrokeStyle(
+                        lineWidth: goldHighlight ? 2.5 : 2.0,
+                        lineCap: .round,
+                        lineJoin: .round,
+                        dash: goldHighlight ? [120, 10] : []
+                    )
+                )
+            }
+
+            // Start (green) & finish (red) markers.
+            let startPt = mapPoint(pts[0])
+            let endPt = mapPoint(pts[pts.count - 1])
+            let r: CGFloat = 3.5
+            context.fill(
+                Path(ellipseIn: CGRect(x: startPt.x - r, y: startPt.y - r, width: r * 2, height: r * 2)),
+                with: .color(HPColor.green)
+            )
+            context.fill(
+                Path(ellipseIn: CGRect(x: endPt.x - r, y: endPt.y - r, width: r * 2, height: r * 2)),
+                with: .color(HPColor.red)
+            )
+        }
+        .background {
+            if !borderless {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(
+                        RadialGradient(
+                            colors: [.white.opacity(0.06), .white.opacity(0.015)],
+                            center: .center,
+                            startRadius: 4,
+                            endRadius: 90
+                        )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(.white.opacity(0.10), lineWidth: 1)
+                    )
+            }
+        }
+    }
+}

@@ -1,7 +1,47 @@
 [tools]
 gum = "latest"
-swift = "latest"
+# On macOS, Swift / xcodebuild are provided by Xcode rather than mise.
+swift = { version = "latest", os = ["linux"] }
+xcodegen = { version = "latest", os = ["macos"] }
+# App Store Connect CLI: provisioning profiles and TestFlight uploads (scripts/ios-testflight.sh).
+"github:rudrankriyam/App-Store-Connect-CLI" = { version = "latest", os = ["macos"], bin = "asc" }
 
 [tasks.prototypes]
 description = "Pick and open a prototype layout board in the browser"
 file = "scripts/prototypes"
+
+# ── Apple Watch / iOS (Swift / Xcode) ─────────────────────────────────────────
+
+[tasks."ios:project"]
+description = "Generate ios/Hairpin.xcodeproj via xcodegen (APPLE_TEAM_ID from env or .env)"
+run = "./scripts/ios-project.sh"
+
+[tasks."ios:test"]
+description = "Run HairpinKit deterministic physics, track, input, and haptic unit tests"
+dir = "ios/HairpinKit"
+run = "swift test"
+
+[tasks."ios:build"]
+description = "Build HairpinWatch for the watchOS Simulator without code signing"
+depends = ["ios:project"]
+dir = "ios"
+run = "xcodebuild -project Hairpin.xcodeproj -scheme HairpinWatch -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath .build/dd CODE_SIGNING_ALLOWED=NO build"
+
+[tasks."ios:check"]
+description = "Run HairpinKit unit tests and the unsigned watchOS Simulator build"
+depends = ["ios:test", "ios:build"]
+
+[tasks."ios:testflight"]
+description = "Archive, sign, and upload HairpinWatch to TestFlight as MARKETING_VERSION (YYYYMMDDHHMM); DESTINATION=export only builds the .ipa"
+run = "./scripts/ios-testflight.sh"
+
+[tasks."ios:open"]
+description = "Generate and open ios/Hairpin.xcodeproj in Xcode"
+depends = ["ios:project"]
+dir = "ios"
+run = "open Hairpin.xcodeproj"
+
+[tasks."ios:clean"]
+description = "Remove watchOS/iOS build artifacts and generated Xcode project"
+dir = "ios"
+run = "rm -rf .build Hairpin.xcodeproj HairpinKit/.build"
