@@ -152,6 +152,11 @@ struct CompanionTracksSection: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
+        case .campaign(let levelNumber):
+            Text("L\(levelNumber)")
+                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(1)
         }
     }
 }

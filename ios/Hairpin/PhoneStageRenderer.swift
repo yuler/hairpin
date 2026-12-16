@@ -10,6 +10,8 @@ enum PhoneStageRenderer {
         engine: RunEngine,
         palette: CompanionPalette,
         chapterTheme: ChapterTheme? = nil,
+        ghostRecording: GhostRecording? = nil,
+        cosmetics: CosmeticSelection = .default,
         isHandbrakeActive: Bool,
         cameraPosition: Vec2,
         cameraWorldRotation: Double,
@@ -182,7 +184,10 @@ enum PhoneStageRenderer {
             drawCornerChevrons(context: context, size: size, turnDirection: warning.turnDirection, color: palette.accentCyan)
         }
 
-        // 5. Skid marks.
+        // 5. Skid marks (tinted by equipped TrailStyle).
+        let trailBase = cosmetics.trail == .classic
+            ? (palette.isDark ? Color.white : Color.black)
+            : Color(red: cosmetics.trail.primaryColor.r, green: cosmetics.trail.primaryColor.g, blue: cosmetics.trail.primaryColor.b)
         let skidCount = engine.skidSegments.count
         for (i, seg) in engine.skidSegments.enumerated() {
             let ageAlpha = Double(i + 1) / Double(max(1, skidCount))
@@ -192,7 +197,7 @@ enum PhoneStageRenderer {
             } else {
                 switch seg.color {
                 case .normal:
-                    color = (palette.isDark ? Color.white : Color.black).opacity(0.16 + 0.34 * ageAlpha)
+                    color = trailBase.opacity((cosmetics.trail == .classic ? 0.16 : 0.30) + 0.42 * ageAlpha)
                 case .apexGold:
                     color = palette.accentGold.opacity(0.32 + 0.58 * ageAlpha)
                 case .wallRed:
@@ -220,17 +225,49 @@ enum PhoneStageRenderer {
             )
         }
 
-        // 7. Player car with brake lights & Nitro exhaust flame (rotated into camera space).
+        // 6b. Personal Best Ghost Car.
+        if let ghost = ghostRecording, let frame = ghost.sample(at: engine.elapsedTime) {
+            drawGhostCar(
+                context: context,
+                center: toScreen(frame.position),
+                heading: frame.heading + cameraWorldRotation,
+                scale: scale,
+                tint: palette.accentCyan
+            )
+        }
+
+        // 7. Player car with equipped CarLivery, brake lights & Nitro exhaust flame.
+        let liveryColor: Color = cosmetics.livery == .stock
+            ? (palette.isDark ? Color.white : Color(red: 24 / 255, green: 24 / 255, blue: 28 / 255))
+            : Color(red: cosmetics.livery.primaryColor.r, green: cosmetics.livery.primaryColor.g, blue: cosmetics.livery.primaryColor.b)
         drawCar(
             context: context,
             center: toScreen(engine.car.position),
             heading: engine.car.carHeading + cameraWorldRotation,
             scale: scale,
+            liveryColor: liveryColor,
             palette: palette,
             isHandbrakeActive: isHandbrakeActive,
             isNitroActive: engine.isNitroActive,
             isInSweetSpot: engine.isInSweetSpot
         )
+    }
+
+    private static func drawGhostCar(
+        context: GraphicsContext,
+        center: CGPoint,
+        heading: Double,
+        scale: CGFloat,
+        tint: Color
+    ) {
+        var ctx = context
+        ctx.translateBy(x: center.x, y: center.y)
+        ctx.rotate(by: Angle(radians: heading + .pi / 2))
+        let w = 12.0 * scale
+        let h = 21.0 * scale
+        let path = Path(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerRadius: 3.2 * scale)
+        ctx.fill(path, with: .color(tint.opacity(0.22)))
+        ctx.stroke(path, with: .color(tint.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5 * scale, dash: [4 * scale, 3 * scale]))
     }
 
     private static func drawBoostPad(
@@ -284,6 +321,7 @@ enum PhoneStageRenderer {
         center: CGPoint,
         heading: Double,
         scale: CGFloat,
+        liveryColor: Color,
         palette: CompanionPalette,
         isHandbrakeActive: Bool,
         isNitroActive: Bool,
@@ -316,7 +354,7 @@ enum PhoneStageRenderer {
         let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 3.2 * scale)
         let bodyFill: Color = isNitroActive
             ? palette.accentCyan
-            : (isInSweetSpot ? palette.accentGold : (palette.isDark ? Color.white : Color(red: 24 / 255, green: 24 / 255, blue: 28 / 255)))
+            : (isInSweetSpot ? palette.accentGold : liveryColor)
         ctx.fill(bodyPath, with: .color(bodyFill))
 
         let windshield = CGRect(x: -w * 0.33, y: -h * 0.28, width: w * 0.66, height: h * 0.28)

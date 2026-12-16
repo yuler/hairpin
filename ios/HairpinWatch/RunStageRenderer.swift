@@ -9,6 +9,8 @@ enum RunStageRenderer {
         engine: RunEngine,
         palette: HPThemePalette,
         chapterTheme: ChapterTheme? = nil,
+        ghostRecording: GhostRecording? = nil,
+        cosmetics: CosmeticSelection = .default,
         isHandbrakeActive: Bool
     ) {
         let cam = engine.cameraCenter(viewportHeight: Double(size.height))
@@ -167,12 +169,15 @@ enum RunStageRenderer {
             drawCornerChevrons(context: context, size: size, turnDirection: warning.turnDirection, palette: palette)
         }
 
-        // 4. Twin drift skid marks.
+        // 4. Twin drift skid marks (tinted by equipped TrailStyle).
+        let trailColor = cosmetics.trail == .classic
+            ? palette.normalSkid
+            : Color(red: cosmetics.trail.primaryColor.r, green: cosmetics.trail.primaryColor.g, blue: cosmetics.trail.primaryColor.b)
         for seg in engine.skidSegments {
             let age = max(0, engine.elapsedTime - seg.createdAt)
             let alpha = max(0.08, 0.78 - age * 0.25)
             let baseColor: Color = switch seg.color {
-            case .normal: palette.normalSkid.opacity(alpha * 0.55)
+            case .normal: trailColor.opacity(alpha * (cosmetics.trail == .classic ? 0.55 : 0.78))
             case .apexGold: palette.gold.opacity(alpha)
             case .wallRed: palette.red.opacity(alpha * 0.85)
             }
@@ -202,14 +207,43 @@ enum RunStageRenderer {
             )
         }
 
-        // 6. Minimal top-down sports car with contrast cabin & reactive brake lights.
+        // 5b. Personal Best Ghost Car (translucent cyan silhouette).
+        if let ghost = ghostRecording, let frame = ghost.sample(at: engine.elapsedTime) {
+            drawGhostCar(
+                context: context,
+                position: toScreen(frame.position),
+                heading: frame.heading,
+                tint: palette.cyan
+            )
+        }
+
+        // 6. Minimal top-down sports car with equipped CarLivery & reactive brake lights.
+        let bodyColor = cosmetics.livery == .stock
+            ? palette.carBody
+            : Color(red: cosmetics.livery.primaryColor.r, green: cosmetics.livery.primaryColor.g, blue: cosmetics.livery.primaryColor.b)
         drawCar(
             context: context,
             position: toScreen(engine.car.position),
             heading: engine.car.carHeading,
+            bodyColor: bodyColor,
             palette: palette,
             isHandbrakeActive: isHandbrakeActive
         )
+    }
+
+    private static func drawGhostCar(
+        context: GraphicsContext,
+        position: CGPoint,
+        heading: Double,
+        tint: Color
+    ) {
+        var ghostCtx = context
+        ghostCtx.translateBy(x: position.x, y: position.y)
+        ghostCtx.rotate(by: .radians(heading + .pi / 2.0))
+        let bodyRect = CGRect(x: -7.5, y: -14, width: 15, height: 28)
+        let path = Path(roundedRect: bodyRect, cornerRadius: 4.5)
+        ghostCtx.fill(path, with: .color(tint.opacity(0.24)))
+        ghostCtx.stroke(path, with: .color(tint.opacity(0.72)), style: StrokeStyle(lineWidth: 1.4, dash: [3, 2]))
     }
 
     private static func drawBoostPad(
@@ -287,6 +321,7 @@ enum RunStageRenderer {
         context: GraphicsContext,
         position: CGPoint,
         heading: Double,
+        bodyColor: Color,
         palette: HPThemePalette,
         isHandbrakeActive: Bool
     ) {
@@ -298,7 +333,7 @@ enum RunStageRenderer {
         let bodyRect = CGRect(x: -7.5, y: -14, width: 15, height: 28)
         carCtx.fill(
             Path(roundedRect: bodyRect, cornerRadius: 4.5),
-            with: .color(palette.carBody)
+            with: .color(bodyColor)
         )
 
         let cabinRect = CGRect(x: -5, y: -6.5, width: 10, height: 9.5)

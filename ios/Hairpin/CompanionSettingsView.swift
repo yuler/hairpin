@@ -14,6 +14,7 @@ struct CompanionSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 watchConnectionCard
+                garageCosmeticsCard
                 settingsCard
             }
             .padding(.horizontal, 16)
@@ -84,6 +85,98 @@ struct CompanionSettingsView: View {
         if syncManager.isPaired && syncManager.isWatchAppInstalled { return "watch_status_paired_sub" }
         if syncManager.isPaired { return "watch_status_not_installed_sub" }
         return "watch_status_unpaired_sub"
+    }
+
+    // MARK: - Star Milestone Garage & Cosmetics
+
+    private var garageCosmeticsCard: some View {
+        let totalStars = store.campaignProgress.totalStars
+        let current = store.preferences.cosmetics
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("garage_title")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+                Spacer()
+                Text("★ \(totalStars)/\(store.campaignProgress.maxPossibleStars)")
+                    .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.accentGold)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("garage_livery")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(palette.secondaryText)
+
+                HStack(spacing: 8) {
+                    ForEach(CarLivery.allCases) { livery in
+                        let unlocked = livery.isUnlocked(totalStars: totalStars)
+                        let selected = current.livery == livery
+                        Button {
+                            guard unlocked else { return }
+                            store.setCosmetics(CosmeticSelection(livery: livery, trail: current.trail))
+                            syncManager.push(store.makeSyncPayload())
+                        } label: {
+                            VStack(spacing: 4) {
+                                Circle()
+                                    .fill(Color(red: livery.primaryColor.r, green: livery.primaryColor.g, blue: livery.primaryColor.b))
+                                    .frame(width: 22, height: 22)
+                                    .overlay(
+                                        Circle().stroke(selected ? palette.accentCyan : palette.cardStroke, lineWidth: selected ? 2.5 : 1)
+                                    )
+                                Text(unlocked ? "✓" : "\(livery.requiredStars)★")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(selected ? palette.accentCyan : palette.secondaryText)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(selected ? palette.accentCyan.opacity(0.12) : palette.bgColor.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .opacity(unlocked ? 1.0 : 0.45)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!unlocked)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("garage_trail")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(palette.secondaryText)
+
+                HStack(spacing: 8) {
+                    ForEach(TrailStyle.allCases) { trail in
+                        let unlocked = trail.isUnlocked(totalStars: totalStars)
+                        let selected = current.trail == trail
+                        Button {
+                            guard unlocked else { return }
+                            store.setCosmetics(CosmeticSelection(livery: current.livery, trail: trail))
+                            syncManager.push(store.makeSyncPayload())
+                        } label: {
+                            VStack(spacing: 4) {
+                                Capsule()
+                                    .fill(Color(red: trail.primaryColor.r, green: trail.primaryColor.g, blue: trail.primaryColor.b))
+                                    .frame(width: 24, height: 8)
+                                Text(unlocked ? "✓" : "\(trail.requiredStars)★")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(selected ? palette.accentGold : palette.secondaryText)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(selected ? palette.accentGold.opacity(0.14) : palette.bgColor.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .opacity(unlocked ? 1.0 : 0.45)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!unlocked)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
     }
 
     // MARK: - Unified iPhone & Watch Settings

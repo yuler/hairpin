@@ -9,6 +9,7 @@ public struct CampaignLevelRecord: Codable, Equatable, Sendable {
     public var watchBestTime: Double?
     public var remoteBestTime: Double?
     public var bestTrace: [TraceSample]
+    public var bestGhost: GhostRecording?
     public var updatedAt: TimeInterval
 
     public init(
@@ -17,6 +18,7 @@ public struct CampaignLevelRecord: Codable, Equatable, Sendable {
         watchBestTime: Double? = nil,
         remoteBestTime: Double? = nil,
         bestTrace: [TraceSample] = [],
+        bestGhost: GhostRecording? = nil,
         updatedAt: TimeInterval = 0
     ) {
         self.levelNumber = levelNumber
@@ -24,6 +26,7 @@ public struct CampaignLevelRecord: Codable, Equatable, Sendable {
         self.watchBestTime = watchBestTime
         self.remoteBestTime = remoteBestTime
         self.bestTrace = bestTrace
+        self.bestGhost = bestGhost
         self.updatedAt = updatedAt
     }
 
@@ -57,6 +60,7 @@ public struct CampaignLevelRecord: Codable, Equatable, Sendable {
             watchBestTime: mergedWatch,
             remoteBestTime: mergedRemote,
             bestTrace: useIncomingTrace ? incoming.bestTrace : bestTrace,
+            bestGhost: useIncomingTrace ? (incoming.bestGhost ?? bestGhost) : (bestGhost ?? incoming.bestGhost),
             updatedAt: max(updatedAt, incoming.updatedAt)
         )
     }
@@ -111,6 +115,7 @@ public struct CampaignProgress: Codable, Equatable, Sendable {
         levelNumber: Int,
         elapsedTime: Double,
         trace: [TraceSample],
+        ghost: GhostRecording? = nil,
         isRemote: Bool,
         now: TimeInterval = Date().timeIntervalSince1970
     ) -> (isNewBestTime: Bool, starsEarned: Int, unlockedNext: Bool) {
@@ -130,6 +135,9 @@ public struct CampaignProgress: Codable, Equatable, Sendable {
             let overallPrev = existing.overallBestTime
             if overallPrev == nil || elapsedTime <= (overallPrev ?? .infinity) {
                 existing.bestTrace = trace
+                if let ghost, !ghost.isEmpty {
+                    existing.bestGhost = ghost
+                }
             }
         }
 

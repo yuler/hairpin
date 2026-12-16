@@ -25,6 +25,7 @@ struct HomeView: View {
     let onStartDaily: () -> Void
     let onSelectLanguage: (AppLanguage) -> Void
     let onSelectMode: (ControlMode) -> Void
+    let onSelectCosmetics: (CosmeticSelection) -> Void
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
     let onOpenRemoteControl: (TrackSlot) -> Void
@@ -46,10 +47,12 @@ struct HomeView: View {
 
             WatchSettingsView(
                 preferences: preferences,
+                totalStars: campaignProgress.totalStars,
                 isPhoneReachable: isPhoneReachable,
                 curatedStageCount: curatedStageCount,
                 onSelectLanguage: onSelectLanguage,
                 onSelectMode: onSelectMode,
+                onSelectCosmetics: onSelectCosmetics,
                 onOpenOnboarding: onOpenOnboarding,
                 onOpenCuratedStages: onOpenCuratedStages
             )

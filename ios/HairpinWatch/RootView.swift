@@ -144,6 +144,10 @@ struct RootView: View {
                             store.setControlMode(mode)
                             syncManager.push(store.makeSyncPayload())
                         },
+                        onSelectCosmetics: { cosmetics in
+                            store.setCosmetics(cosmetics)
+                            syncManager.push(store.makeSyncPayload())
+                        },
                         onOpenOnboarding: {
                             onboardingStartsAtPractice = true
                             screen = .onboarding
@@ -204,6 +208,8 @@ struct RootView: View {
                         runMode: activeSlot.runMode,
                         starThresholds: activeSlot.campaignLevel?.starThresholds,
                         chapterTheme: activeSlot.campaignLevel.map { ChapterTheme.theme(for: $0.chapter) },
+                        ghostRecording: activeSlot.campaignLevel.flatMap { store.campaignProgress.records[$0.number]?.bestGhost },
+                        cosmetics: store.preferences.cosmetics,
                         neutralRoll: neutralRoll,
                         crownSensitivityScale: store.crownSensitivityScale,
                         rollMaxDegrees: store.rollMaxDegrees,

@@ -105,10 +105,18 @@ final class CompanionStore {
             levelNumber: levelNumber,
             elapsedTime: summary.elapsedTime,
             trace: summary.trace,
+            ghost: summary.ghost,
             isRemote: true
         )
         persistCampaignProgress()
         return outcome
+    }
+
+    func setCosmetics(_ cosmetics: CosmeticSelection) {
+        guard preferences.cosmetics != cosmetics else { return }
+        preferences.cosmetics = cosmetics
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
     }
 
     func setTheme(_ theme: AppTheme) {

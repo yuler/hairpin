@@ -8,10 +8,12 @@ struct WatchSettingsView: View {
     @Environment(\.hpTheme) private var palette
 
     let preferences: HairpinPreferences
+    let totalStars: Int
     let isPhoneReachable: Bool
     let curatedStageCount: Int
     let onSelectLanguage: (AppLanguage) -> Void
     let onSelectMode: (ControlMode) -> Void
+    let onSelectCosmetics: (CosmeticSelection) -> Void
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
 
@@ -110,6 +112,65 @@ struct WatchSettingsView: View {
                     trailingText: "\(curatedStageCount)",
                     action: onOpenCuratedStages
                 )
+
+                // 5. Garage / Star Milestone Cosmetics (cycle unlocked Livery & Trail)
+                settingCardRow(title: "garage_livery") {
+                    Button {
+                        WatchHaptics.play(.slideTexture)
+                        let unlocked = CarLivery.allCases.filter { $0.isUnlocked(totalStars: totalStars) }
+                        if let idx = unlocked.firstIndex(of: preferences.cosmetics.livery) {
+                            let next = unlocked[(idx + 1) % unlocked.count]
+                            onSelectCosmetics(CosmeticSelection(livery: next, trail: preferences.cosmetics.trail))
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color(
+                                    red: preferences.cosmetics.livery.primaryColor.r,
+                                    green: preferences.cosmetics.livery.primaryColor.g,
+                                    blue: preferences.cosmetics.livery.primaryColor.b
+                                ))
+                                .frame(width: 10, height: 10)
+                            Text(LocalizedStringKey(preferences.cosmetics.livery.titleKey))
+                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.65), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                settingCardRow(title: "garage_trail") {
+                    Button {
+                        WatchHaptics.play(.slideTexture)
+                        let unlocked = TrailStyle.allCases.filter { $0.isUnlocked(totalStars: totalStars) }
+                        if let idx = unlocked.firstIndex(of: preferences.cosmetics.trail) {
+                            let next = unlocked[(idx + 1) % unlocked.count]
+                            onSelectCosmetics(CosmeticSelection(livery: preferences.cosmetics.livery, trail: next))
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color(
+                                    red: preferences.cosmetics.trail.primaryColor.r,
+                                    green: preferences.cosmetics.trail.primaryColor.g,
+                                    blue: preferences.cosmetics.trail.primaryColor.b
+                                ))
+                                .frame(width: 10, height: 10)
+                            Text(LocalizedStringKey(preferences.cosmetics.trail.titleKey))
+                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.65), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
 
                 // Footer iPhone sync status pill (keeps top aligned cleanly under the Settings title)
                 HStack {

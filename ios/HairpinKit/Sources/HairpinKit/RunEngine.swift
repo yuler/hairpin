@@ -48,9 +48,10 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let elapsedTime: Double
     public let starsEarned: Int
     public let trace: [TraceSample]
+    public let ghost: GhostRecording?
 
     private enum CodingKeys: String, CodingKey {
-        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, runMode, elapsedTime, starsEarned, trace
+        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, runMode, elapsedTime, starsEarned, trace, ghost
     }
 
     public init(
@@ -65,7 +66,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
         runMode: RunMode = .scoreAttack30s,
         elapsedTime: Double = RunEngine.runDuration,
         starsEarned: Int = 0,
-        trace: [TraceSample]
+        trace: [TraceSample],
+        ghost: GhostRecording? = nil
     ) {
         self.seed = seed
         self.score = score
@@ -79,6 +81,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.elapsedTime = elapsedTime
         self.starsEarned = starsEarned
         self.trace = trace
+        self.ghost = ghost
     }
 
     public init(from decoder: Decoder) throws {
@@ -95,6 +98,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.elapsedTime = try container.decodeIfPresent(Double.self, forKey: .elapsedTime) ?? RunEngine.runDuration
         self.starsEarned = try container.decodeIfPresent(Int.self, forKey: .starsEarned) ?? 0
         self.trace = try container.decode([TraceSample].self, forKey: .trace)
+        self.ghost = try container.decodeIfPresent(GhostRecording.self, forKey: .ghost)
     }
 }
 
@@ -171,6 +175,7 @@ public struct RunEngine: Sendable {
     public private(set) var skidSegments: [SkidSegment] = []
     public private(set) var sparks: [SparkParticle] = []
     public private(set) var traceSamples: [TraceSample] = []
+    public private(set) var ghostFrames: [GhostFrame] = []
 
     private var hapticPlanner: HapticPlanner
     private var comboStepIndex: Int = 0
@@ -183,6 +188,7 @@ public struct RunEngine: Sendable {
     private var lastWallTapTime: Double = -10
     private var lastSlideHapticTime: Double = -10
     private var lastTraceSampleTime: Double = -10
+    private var lastGhostSampleTime: Double = -10
     private var previousLeftWheel: Vec2?
     private var previousRightWheel: Vec2?
     private var sparkRng: SplitMix64
@@ -394,6 +400,15 @@ public struct RunEngine: Sendable {
                 isApex: apexGlowTimer > 0 || kissedThisFrame
             ))
         }
+        if runMode == .timeTrial && (elapsedTime - lastGhostSampleTime >= 0.125 || isFinished) {
+            lastGhostSampleTime = elapsedTime
+            ghostFrames.append(GhostFrame(
+                time: elapsedTime,
+                x: car.position.x,
+                y: car.position.y,
+                heading: car.carHeading
+            ))
+        }
 
         switch runMode {
         case .scoreAttack30s:
@@ -438,7 +453,8 @@ public struct RunEngine: Sendable {
             runMode: runMode,
             elapsedTime: elapsedTime,
             starsEarned: stars,
-            trace: normalizedTraceSamples()
+            trace: normalizedTraceSamples(),
+            ghost: runMode == .timeTrial && !ghostFrames.isEmpty ? GhostRecording(frames: ghostFrames) : nil
         )
     }
 

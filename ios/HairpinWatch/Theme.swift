@@ -239,6 +239,13 @@ final class TrackRecordStore {
         persistPreferences()
     }
 
+    func setCosmetics(_ cosmetics: CosmeticSelection) {
+        guard preferences.cosmetics != cosmetics else { return }
+        preferences.cosmetics = cosmetics
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
     func setRollMaxDegrees(_ degrees: Double) {
         let snapped = HairpinPreferences.nearestRollMaxDegrees(degrees)
         guard preferences.rollMaxDegrees != snapped else { return }
@@ -341,6 +348,7 @@ final class TrackRecordStore {
             levelNumber: levelNumber,
             elapsedTime: summary.elapsedTime,
             trace: summary.trace,
+            ghost: summary.ghost,
             isRemote: false
         )
         persistCampaignProgress()

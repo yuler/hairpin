@@ -130,6 +130,8 @@ struct RemoteRaceView: View {
                             engine: eng,
                             palette: darkStagePalette,
                             chapterTheme: slot.campaignLevel.map { ChapterTheme.theme(for: $0.chapter) },
+                            ghostRecording: slot.campaignLevel.flatMap { store.campaignProgress.records[$0.number]?.bestGhost },
+                            cosmetics: store.preferences.cosmetics,
                             isHandbrakeActive: controller.isHandbrakeActive,
                             cameraPosition: controller.cameraPosition,
                             cameraWorldRotation: controller.cameraWorldRotation,
