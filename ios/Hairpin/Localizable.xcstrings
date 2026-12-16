@@ -214,13 +214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tracks & Watch Records"
+            "value": "Tracks & Personal Bests"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "赛道与手表成绩"
+            "value": "赛道与个人最佳"
           }
         }
       }
@@ -1898,6 +1898,518 @@
           "stringUnit": {
             "state": "translated",
             "value": "流光金"
+          }
+        }
+      }
+    },
+    "home_phone_play_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play on iPhone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机开跑"
+          }
+        }
+      }
+    },
+    "home_phone_play_sub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full-screen landscape drift · No Watch required"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "横屏全屏漂移 · 无需手表即可畅玩"
+          }
+        }
+      }
+    },
+    "home_unpaired_watch_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair Apple Watch to unlock Crown/Roll & Watch Remote"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对 Apple Watch 解锁表冠/旋腕与手表遥控"
+          }
+        }
+      }
+    },
+    "home_pb_source_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PB by Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操控分榜 PB"
+          }
+        }
+      }
+    },
+    "input_source_touch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触屏"
+          }
+        }
+      }
+    },
+    "input_source_tilt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重力"
+          }
+        }
+      }
+    },
+    "input_source_watch_remote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch"
+          }
+        }
+      }
+    },
+    "input_source_watch_crown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表冠"
+          }
+        }
+      }
+    },
+    "input_source_watch_roll": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roll"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旋腕"
+          }
+        }
+      }
+    },
+    "phone_mode_touch_short": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触屏"
+          }
+        }
+      }
+    },
+    "phone_mode_tilt_short": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重力"
+          }
+        }
+      }
+    },
+    "section_phone_control": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机操控"
+          }
+        }
+      }
+    },
+    "section_phone_control_sub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch or Landscape Tilt steering on iPhone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 触屏或横屏重力方向盘操控"
+          }
+        }
+      }
+    },
+    "settings_phone_control_mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control Mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操控模式"
+          }
+        }
+      }
+    },
+    "settings_phone_sensitivity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensitivity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转向灵敏度"
+          }
+        }
+      }
+    },
+    "settings_phone_touch_sens_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold left/right zones to steer · Short tap to flick · Dual hold to brake"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住左右热区转向 · 短按甩尾起漂 · 双侧同按手刹"
+          }
+        }
+      }
+    },
+    "settings_phone_tilt_sens_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller full-lock angle (±17°–±33°) means sharper steering · Tap anywhere to brake"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "满舵角度越小（±17°–±33°）转向越灵敏 · 轻点屏幕任意处手刹"
+          }
+        }
+      }
+    },
+    "settings_touch_zone_hints": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch Zone Hints"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触控区提示"
+          }
+        }
+      }
+    },
+    "settings_touch_zone_hints_sub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlight left/right zones for 2s at race start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发车后前 2 秒高亮左右热区与手势提示"
+          }
+        }
+      }
+    },
+    "settings_phone_haptics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone Haptics"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机震动反馈"
+          }
+        }
+      }
+    },
+    "settings_phone_haptics_sub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CoreHaptics road feel for drifts, apexes, and wall taps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启起漂、持续漂移、擦弯心与撞墙震动路感"
+          }
+        }
+      }
+    },
+    "race_tilt_calibrating_badge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calibrating Tilt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重力校准中"
+          }
+        }
+      }
+    },
+    "race_ready_badge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备发车"
+          }
+        }
+      }
+    },
+    "race_tilt_hold_posture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold Comfortable Posture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持舒适握姿"
+          }
+        }
+      }
+    },
+    "race_tilt_neutral_locked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neutral Zero Locked"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "零点已自动锁定"
+          }
+        }
+      }
+    },
+    "remote_switch_to_touch_start": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play with Touch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改用触屏开跑"
+          }
+        }
+      }
+    },
+    "remote_fallback_touch_cta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Touch & Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改用触屏继续"
+          }
+        }
+      }
+    },
+    "remote_disconnected_wait_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Watch to reconnect, or switch to Touch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待手表重连，或立即改用触屏继续"
+          }
+        }
+      }
+    },
+    "touch_hint_handbrake": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold Both Sides = Handbrake"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双侧同按 = 手刹"
+          }
+        }
+      }
+    },
+    "tilt_hint_handbrake": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap / Hold Screen = Handbrake"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点/按住屏幕 = 手刹"
+          }
+        }
+      }
+    },
+    "touch_hint_left_steer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold Left / Tap to Flick"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住左转 / 短按甩尾"
+          }
+        }
+      }
+    },
+    "touch_hint_right_steer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold Right / Tap to Flick"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住右转 / 短按甩尾"
           }
         }
       }

@@ -90,7 +90,7 @@ struct RemoteLobbyView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "hand.tap.fill")
                                 .font(.system(size: 13, weight: .bold))
-                            Text("改用触屏开跑")
+                            Text("remote_switch_to_touch_start")
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                         }
                         .foregroundStyle(palette.accentCyan)
@@ -126,10 +126,10 @@ struct RaceCountdownOverlay: View {
                         Image(systemName: "gyroscope")
                             .font(.system(size: 28, weight: .semibold))
                             .foregroundStyle(palette.accentGreen)
-                        Text("保持舒适握姿")
+                        Text("race_tilt_hold_posture")
                             .font(.system(size: 15, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
-                        Text("零点已自动锁定")
+                        Text("race_tilt_neutral_locked")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.75))
                     }
@@ -139,7 +139,7 @@ struct RaceCountdownOverlay: View {
                     Text("\(countdownValue)")
                         .font(.system(size: 84, weight: .black, design: .monospaced))
                         .foregroundStyle(palette.accentGold)
-                    Text(inputSource == .watchRemote ? "remote_countdown_hint" : "准备发车")
+                    Text(inputSource == .watchRemote ? "remote_countdown_hint" : "race_ready_badge")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.9))
                 }
@@ -174,6 +174,11 @@ struct RemotePausedOverlay: View {
                         Text("remote_disconnected_short")
                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                             .foregroundStyle(palette.accentRed)
+
+                        Text("remote_disconnected_wait_hint")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.76))
+                            .multilineTextAlignment(.center)
                     }
 
                     HStack(spacing: 24) {
@@ -190,7 +195,7 @@ struct RemotePausedOverlay: View {
                             HStack(spacing: 7) {
                                 Image(systemName: "hand.tap.fill")
                                     .font(.system(size: 15, weight: .bold))
-                                Text("改用触屏继续")
+                                Text("remote_fallback_touch_cta")
                                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                             }
                             .foregroundStyle(.black)
@@ -259,13 +264,13 @@ struct RemotePausedOverlay: View {
         HStack(spacing: 6) {
             modeChip(
                 mode: .touch,
-                title: "触屏",
+                titleKey: "phone_mode_touch_short",
                 icon: "hand.tap.fill",
                 isActive: inputSource == .phoneTouch
             )
             modeChip(
                 mode: .tilt,
-                title: "重力",
+                titleKey: "phone_mode_tilt_short",
                 icon: "gyroscope",
                 isActive: inputSource == .phoneTilt
             )
@@ -275,7 +280,7 @@ struct RemotePausedOverlay: View {
         .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
     }
 
-    private func modeChip(mode: PhoneControlMode, title: String, icon: String, isActive: Bool) -> some View {
+    private func modeChip(mode: PhoneControlMode, titleKey: LocalizedStringKey, icon: String, isActive: Bool) -> some View {
         let tint = mode == .tilt ? palette.accentGold : palette.accentCyan
         return Button {
             onSwitchToPhoneMode(mode)
@@ -283,7 +288,7 @@ struct RemotePausedOverlay: View {
             HStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .bold))
-                Text(title)
+                Text(titleKey)
                     .font(.system(size: 12.5, weight: .heavy, design: .rounded))
             }
             .foregroundStyle(isActive ? .black : .white.opacity(0.82))
@@ -367,6 +372,8 @@ struct RemoteResultView: View {
                                             .foregroundStyle(idx <= summary.starsEarned ? palette.accentGold : palette.secondaryText.opacity(0.4))
                                     }
                                 }
+
+                                sourceBadge(summary.inputSource)
                             }
                         } else {
                             HStack(alignment: .center, spacing: 12) {
@@ -375,14 +382,7 @@ struct RemoteResultView: View {
                                     .monospacedDigit()
                                     .foregroundStyle(palette.accentGold)
 
-                                PhoneGlassCapsule {
-                                    Image(systemName: summary.inputSource.iconName)
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(palette.accentCyan)
-                                    Text(summary.inputSource.badgeTitle)
-                                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                        .foregroundStyle(palette.primaryText)
-                                }
+                                sourceBadge(summary.inputSource)
                             }
                         }
 
@@ -424,6 +424,17 @@ struct RemoteResultView: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
+    }
+
+    private func sourceBadge(_ source: InputSource) -> some View {
+        PhoneGlassCapsule {
+            Image(systemName: source.iconName)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(source == .phoneTilt ? palette.accentGold : palette.accentCyan)
+            Text(source.badgeTitleKey)
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.primaryText)
+        }
     }
 
     private func statBox(value: String, labelKey: LocalizedStringKey, tint: Color) -> some View {

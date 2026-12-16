@@ -14,6 +14,11 @@ struct CompanionSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 watchConnectionCard
+                CompanionPhoneControlSettingsCard(
+                    store: store,
+                    syncManager: syncManager,
+                    palette: palette
+                )
                 garageCosmeticsCard
                 settingsCard
             }
@@ -225,7 +230,7 @@ struct CompanionSettingsView: View {
 
                 Spacer(minLength: 8)
 
-                inlineSegmented {
+                SettingsInlineSegmented(palette: palette) {
                     iconSegmentButton("moon.fill", labelKey: "theme_dark_full", isSelected: store.theme == .dark, accent: palette.accentCyan) {
                         store.setTheme(.dark)
                         syncManager.push(store.makeSyncPayload())
@@ -241,8 +246,8 @@ struct CompanionSettingsView: View {
             Divider().overlay(palette.cardStroke)
 
             // Language
-            settingRow(title: "settings_language") {
-                inlineSegmented {
+            SettingsInlineRow(title: "settings_language", palette: palette) {
+                SettingsInlineSegmented(palette: palette) {
                     iconSegmentButton("globe", labelKey: "lang_system", isSelected: store.language == .system, accent: palette.accentCyan) {
                         applyLanguage(.system)
                     }
@@ -257,10 +262,10 @@ struct CompanionSettingsView: View {
 
             Divider().overlay(palette.cardStroke)
 
-            // Control Mode
-            settingRow(title: "settings_control") {
-                inlineSegmented {
-                    customIconTextSegmentButton(title: "mode_crown_short", isSelected: store.controlMode == .crown, accent: palette.accentCyan) {
+            // Control Mode (Apple Watch)
+            SettingsInlineRow(title: "settings_control", palette: palette) {
+                SettingsInlineSegmented(palette: palette) {
+                    SettingsIconTextSegmentButton(title: "mode_crown_short", isSelected: store.controlMode == .crown, accent: palette.accentCyan, palette: palette) {
                         Image(systemName: "digitalcrown.arrow.clockwise")
                             .font(.system(size: 12, weight: .semibold))
                             .frame(width: 14, height: 14)
@@ -269,7 +274,7 @@ struct CompanionSettingsView: View {
                         syncManager.push(store.makeSyncPayload())
                     }
 
-                    customIconTextSegmentButton(title: "mode_roll_short", isSelected: store.controlMode == .roll, accent: palette.accentGold) {
+                    SettingsIconTextSegmentButton(title: "mode_roll_short", isSelected: store.controlMode == .roll, accent: palette.accentGold, palette: palette) {
                         WristRollIcon(lineWidth: 2.0)
                             .frame(width: 18, height: 18)
                     } action: {
@@ -282,9 +287,9 @@ struct CompanionSettingsView: View {
             Divider().overlay(palette.cardStroke)
 
             // Steering Sensitivity stepper (synced bidirectionally with Apple Watch)
-            settingRow(title: "settings_sensitivity") {
-                inlineSegmented {
-                    stepperButton("minus") {
+            SettingsInlineRow(title: "settings_sensitivity", palette: palette) {
+                SettingsInlineSegmented(palette: palette) {
+                    SettingsStepperButton(systemName: "minus", palette: palette) {
                         stepSensitivity(by: -1)
                     }
 
@@ -298,7 +303,7 @@ struct CompanionSettingsView: View {
                             in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                         )
 
-                    stepperButton("plus") {
+                    SettingsStepperButton(systemName: "plus", palette: palette) {
                         stepSensitivity(by: 1)
                     }
                 }
@@ -306,17 +311,17 @@ struct CompanionSettingsView: View {
 
             Divider().overlay(palette.cardStroke)
 
-            // iPhone Remote Race Camera Mode (Close vs Overview)
-            settingRow(title: "settings_camera_mode") {
-                inlineSegmented {
-                    customIconTextSegmentButton(title: "camera_close_short", isSelected: store.remoteCameraMode == .close, accent: palette.accentCyan) {
+            // iPhone Race Camera Mode (Close vs Overview)
+            SettingsInlineRow(title: "settings_camera_mode", palette: palette) {
+                SettingsInlineSegmented(palette: palette) {
+                    SettingsIconTextSegmentButton(title: "camera_close_short", isSelected: store.remoteCameraMode == .close, accent: palette.accentCyan, palette: palette) {
                         Image(systemName: "arrow.down.right.and.arrow.up.left")
                             .font(.system(size: 11, weight: .semibold))
                     } action: {
                         store.setRemoteCameraMode(.close)
                     }
 
-                    customIconTextSegmentButton(title: "camera_overview_short", isSelected: store.remoteCameraMode == .overview, accent: palette.accentGold) {
+                    SettingsIconTextSegmentButton(title: "camera_overview_short", isSelected: store.remoteCameraMode == .overview, accent: palette.accentGold, palette: palette) {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 11, weight: .semibold))
                     } action: {
@@ -358,38 +363,6 @@ struct CompanionSettingsView: View {
         syncManager.push(store.makeSyncPayload())
     }
 
-    private func settingRow<Control: View>(title: LocalizedStringKey, @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: 12) {
-            Text(title)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(palette.primaryText)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            control()
-        }
-        .frame(height: 38)
-    }
-
-    private func inlineSegmented<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        HStack(spacing: 3) {
-            content()
-        }
-        .padding(3)
-        .frame(height: 36)
-        .background(palette.bgColor.opacity(0.75), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
-    }
-
-    private func stepperButton(_ systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(palette.primaryText)
-                .frame(width: 30, height: 30)
-        }
-        .buttonStyle(.plain)
-    }
-
     private func iconSegmentButton(_ systemImage: String, labelKey: LocalizedStringKey, isSelected: Bool, accent: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
@@ -413,28 +386,5 @@ struct CompanionSettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(labelKey))
-    }
-
-    private func customIconTextSegmentButton<Icon: View>(
-        title: LocalizedStringKey,
-        isSelected: Bool,
-        accent: Color,
-        @ViewBuilder icon: () -> Icon,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                icon()
-                Text(title)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(isSelected ? accent : palette.secondaryText)
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(isSelected ? accent.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(isSelected ? accent.opacity(0.55) : Color.clear, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 }
