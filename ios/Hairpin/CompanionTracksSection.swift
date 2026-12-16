@@ -91,43 +91,34 @@ struct CompanionTracksSection: View {
                 trackTitle(for: slot)
 
                 HStack(spacing: 6) {
-                    Text(slot.shortTag)
+                    Text(record.map { "⌚ \($0.bestScore.formatted(.number.grouping(.automatic)))" } ?? "⌚ --")
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(palette.secondaryText)
+                        .foregroundStyle(record != nil ? palette.accentGold : palette.secondaryText)
                         .lineLimit(1)
 
-                    if let remoteRecord {
-                        Text("RC \(remoteRecord.bestScore.formatted(.number.grouping(.automatic)))")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(palette.accentCyan)
-                            .lineLimit(1)
-                    }
+                    Text("·")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(palette.secondaryText)
+
+                    Text(remoteRecord.map { "🎮 \($0.bestScore.formatted(.number.grouping(.automatic)))" } ?? "🎮 --")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(remoteRecord != nil ? palette.accentCyan : palette.secondaryText)
+                        .lineLimit(1)
                 }
             }
 
             Spacer(minLength: 8)
 
             VStack(alignment: .trailing, spacing: 4) {
-                Text(record.map { $0.bestScore.formatted(.number.grouping(.automatic)) } ?? "--")
-                    .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(record != nil ? palette.accentGold : palette.secondaryText)
-
-                Button {
+                PhoneGlassCircleButton(
+                    systemName: "play.fill",
+                    iconSize: 12,
+                    diameter: 34,
+                    tint: palette.accentCyan,
+                    accessibilityKey: "remote_track_cta"
+                ) {
                     onStartRemote(slot)
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 8, weight: .bold))
-                        Text("remote_track_cta")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                    }
-                    .foregroundStyle(palette.accentCyan)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(palette.accentCyan.opacity(0.15), in: Capsule())
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(12)

@@ -200,15 +200,6 @@ struct RemoteControllerView: View {
             let isBrakeVisual = stream.handbrakeActive
 
             VStack(spacing: 6) {
-                if !syncManager.isReachable {
-                    Text("remote_reconnecting")
-                        .font(.system(size: 10, weight: .heavy, design: .rounded))
-                        .foregroundStyle(palette.red)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(palette.red.opacity(0.2), in: Capsule())
-                }
-
                 // Full-area blind touch pad: hold = brake, double tap = nitro.
                 ZStack {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -291,6 +282,11 @@ struct RemoteControllerView: View {
             .overlay(alignment: .bottomTrailing) {
                 hardwareDoubleTapTrigger
             }
+            .overlay {
+                if !syncManager.isReachable {
+                    watchDisconnectedOverlay
+                }
+            }
         }
         .focusable(mode == .crown)
         .digitalCrownRotation(
@@ -318,54 +314,86 @@ struct RemoteControllerView: View {
         }
     }
 
-    // MARK: - Paused & Result
+    // MARK: - Paused & Disconnected (1:1 aligned with 01-mvp Liquid Glass pure icons)
 
     private var pausedBody: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             Text("remote_paused_title")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
+                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.92))
 
-            Button {
+            WatchGlassIconButton(
+                systemName: "play.fill",
+                iconSize: 18,
+                diameter: 46,
+                style: .prominent(tint: palette.gold, iconColor: palette.goldButtonInk),
+                accessibilityKey: "remote_resume"
+            ) {
                 phase = .running
                 syncManager.sendRemoteCommand(.resume)
-            } label: {
-                Text("remote_resume")
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(palette.cyan, in: Capsule())
             }
-            .buttonStyle(.plain)
 
-            HStack(spacing: 6) {
-                Button {
+            HStack(spacing: 16) {
+                WatchGlassIconButton(
+                    systemName: "arrow.counterclockwise",
+                    iconSize: 15,
+                    diameter: 38,
+                    style: .glass(tint: nil, iconColor: .white, strokeColor: Color.white.opacity(0.28)),
+                    accessibilityKey: "remote_restart"
+                ) {
                     startLocalCountdown(notifyPhone: true)
-                } label: {
-                    Text("remote_restart")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.14), in: Capsule())
                 }
-                .buttonStyle(.plain)
 
-                Button {
+                WatchGlassIconButton(
+                    systemName: "xmark",
+                    iconSize: 15,
+                    diameter: 38,
+                    style: .glass(tint: palette.red, iconColor: palette.redLight, strokeColor: palette.red.opacity(0.48)),
+                    accessibilityKey: "remote_exit"
+                ) {
                     exitRemote()
-                } label: {
-                    Text("remote_exit")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.red)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(palette.red.opacity(0.18), in: Capsule())
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 10)
+    }
+
+    private var watchDisconnectedOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.82).ignoresSafeArea()
+            VStack(spacing: 10) {
+                Image(systemName: "applewatch.slash")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(palette.redLight)
+
+                Text("remote_reconnecting")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(palette.redLight)
+
+                HStack(spacing: 16) {
+                    WatchGlassIconButton(
+                        systemName: "arrow.counterclockwise",
+                        iconSize: 15,
+                        diameter: 38,
+                        style: .glass(tint: nil, iconColor: .white, strokeColor: Color.white.opacity(0.28)),
+                        accessibilityKey: "remote_restart"
+                    ) {
+                        syncManager.sendRemoteCommand(.watchReady(mode: mode))
+                    }
+
+                    WatchGlassIconButton(
+                        systemName: "xmark",
+                        iconSize: 15,
+                        diameter: 38,
+                        style: .glass(tint: palette.red, iconColor: palette.redLight, strokeColor: palette.red.opacity(0.48)),
+                        accessibilityKey: "remote_exit"
+                    ) {
+                        exitRemote()
+                    }
+                }
+            }
+            .padding(12)
+        }
     }
 
     private var resultBody: some View {

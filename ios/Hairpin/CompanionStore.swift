@@ -81,6 +81,28 @@ final class CompanionStore {
         persistPreferences()
     }
 
+    func stepCrownSensitivity(by delta: Int) {
+        let next = HairpinPreferences.steppedCrownSensitivity(
+            from: preferences.crownSensitivityScale,
+            by: delta
+        )
+        guard next != preferences.crownSensitivityScale else { return }
+        preferences.crownSensitivityScale = next
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func stepRollSensitivity(by delta: Int) {
+        let next = HairpinPreferences.steppedRollMaxDegrees(
+            from: preferences.rollMaxDegrees,
+            by: delta
+        )
+        guard next != preferences.rollMaxDegrees else { return }
+        preferences.rollMaxDegrees = next
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
     func applySyncedPayload(_ payload: CompanionSyncPayload) {
         let merged = makeSyncPayload().merging(incoming: payload)
         if merged.preferences != preferences {

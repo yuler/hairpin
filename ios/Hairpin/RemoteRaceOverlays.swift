@@ -1,7 +1,7 @@
 import HairpinKit
 import SwiftUI
 
-/// Lobby, Pause/Disconnect overlay, and Result views for iPhone Remote Control sessions.
+/// Lobby, Pure-Icon Liquid Glass Pause/Disconnect overlay, and Result views for iPhone Remote Control.
 struct RemoteLobbyView: View {
     let slot: TrackSlot
     let track: DailyTouge
@@ -14,47 +14,34 @@ struct RemoteLobbyView: View {
 
     var body: some View {
         VStack(spacing: 18) {
+            // iOS 26 Liquid Glass Navigation Bar
             HStack {
-                Button(action: onExit) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                        Text("remote_back")
-                    }
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(palette.cardBg, in: Capsule())
-                }
-                .buttonStyle(.plain)
+                PhoneGlassCircleButton(
+                    systemName: "chevron.left",
+                    iconSize: 15,
+                    diameter: 36,
+                    accessibilityKey: "remote_back",
+                    action: onExit
+                )
 
                 Spacer()
 
-                HStack(spacing: 6) {
+                Text(slot.shortTag)
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+
+                Spacer()
+
+                PhoneGlassCapsule {
                     Circle()
                         .fill(isReachable ? palette.accentGreen : palette.accentGold)
-                        .frame(width: 8, height: 8)
+                        .frame(width: 7, height: 7)
                     Text(isReachable
-                         ? (isWatchReady ? "remote_watch_ready" : "remote_watch_connected")
-                         : "remote_watch_waiting")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                         ? (isWatchReady ? "remote_watch_ready_short" : "remote_watch_connected_short")
+                         : "remote_watch_waiting_short")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
                         .foregroundStyle(isReachable ? palette.accentGreen : palette.accentGold)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(palette.cardBg, in: Capsule())
-            }
-
-            VStack(spacing: 4) {
-                Text(slot.shortTag)
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundStyle(palette.accentCyan)
-                Text("remote_lobby_title")
-                    .font(.system(size: 24, weight: .heavy, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-                Text("remote_lobby_subtitle")
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.secondaryText)
             }
 
             VStack(spacing: 14) {
@@ -72,7 +59,7 @@ struct RemoteLobbyView: View {
                     context.stroke(path, with: .color(Color.white.opacity(0.18)), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
                     context.stroke(path, with: .color(palette.accentGold), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
                 }
-                .frame(height: 170)
+                .frame(maxHeight: .infinity)
 
                 Text("remote_controls_hint")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -80,14 +67,9 @@ struct RemoteLobbyView: View {
                     .multilineTextAlignment(.center)
             }
             .padding(18)
-            .frame(maxWidth: .infinity)
-            .background(Color(red: 10 / 255, green: 10 / 255, blue: 14 / 255), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(palette.cardStroke, lineWidth: 1)
-            )
-
-            Spacer()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(red: 8 / 255, green: 8 / 255, blue: 12 / 255), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
 
             Button(action: onStartRemote) {
                 Text("remote_start_cta")
@@ -107,17 +89,18 @@ struct RemoteLobbyView: View {
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(palette.accentCyan)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 42)
+                    .frame(height: 40)
                     .background(palette.accentCyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
             #endif
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 }
 
+/// Pure-icon Liquid Glass Pause & Disconnect overlay aligned 1:1 with Watch `01-mvp` & `03-remote-control` B04a/b.
 struct RemotePausedOverlay: View {
     let palette: CompanionPalette
     let isDisconnectedPause: Bool
@@ -128,73 +111,95 @@ struct RemotePausedOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.76).ignoresSafeArea()
-            VStack(spacing: 14) {
+            Color.black.opacity(0.74).ignoresSafeArea()
+
+            VStack(spacing: 20) {
                 if isDisconnectedPause {
-                    Text("remote_disconnected_badge")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    Image(systemName: "applewatch.slash")
+                        .font(.system(size: 40, weight: .semibold))
                         .foregroundStyle(palette.accentRed)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(palette.accentRed.opacity(0.2), in: Capsule())
-                }
 
-                Text(isDisconnectedPause ? "remote_disconnected_title" : "remote_paused_title")
-                    .font(.system(size: 22, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    Text("remote_disconnected_short")
+                        .font(.system(size: 18, weight: .heavy, design: .rounded))
+                        .foregroundStyle(palette.accentRed)
 
-                if isDisconnectedPause {
-                    Text("remote_disconnected_sub")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.75))
-                        .multilineTextAlignment(.center)
-                }
+                    HStack(spacing: 28) {
+                        PhoneGlassActionIconButton(
+                            systemName: "arrow.counterclockwise",
+                            iconSize: 22,
+                            diameter: 56,
+                            style: .glass(tint: nil, iconColor: .white),
+                            accessibilityKey: "remote_restart",
+                            action: onRestart
+                        )
 
-                Button(action: onResume) {
-                    Text("remote_resume")
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: 240)
-                        .frame(height: 46)
-                        .background(palette.accentCyan, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-
-                #if DEBUG
-                if isDisconnectedPause {
-                    Button(action: onDebugContinue) {
-                        Text("remote_debug_continue")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.accentCyan)
-                            .frame(maxWidth: 240)
-                            .frame(height: 42)
-                            .background(palette.accentCyan.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        PhoneGlassActionIconButton(
+                            systemName: "xmark",
+                            iconSize: 22,
+                            diameter: 56,
+                            style: .glass(tint: palette.accentRed, iconColor: palette.accentRed),
+                            accessibilityKey: "remote_exit",
+                            action: onExit
+                        )
                     }
-                    .buttonStyle(.plain)
-                }
-                #endif
-
-                Button(action: onRestart) {
-                    Text("remote_restart")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .padding(.top, 4)
+                } else {
+                    Text("remote_paused_title")
+                        .font(.system(size: 20, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
-                        .frame(maxWidth: 240)
-                        .frame(height: 44)
-                        .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
 
-                Button(action: onExit) {
-                    Text("remote_exit")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.accentRed)
-                        .frame(maxWidth: 240)
-                        .frame(height: 44)
-                        .background(palette.accentRed.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    PhoneGlassActionIconButton(
+                        systemName: "play.fill",
+                        iconSize: 28,
+                        diameter: 72,
+                        style: .primary(tint: palette.accentGold, iconColor: .black),
+                        accessibilityKey: "remote_resume",
+                        action: onResume
+                    )
+
+                    HStack(spacing: 28) {
+                        PhoneGlassActionIconButton(
+                            systemName: "arrow.counterclockwise",
+                            iconSize: 22,
+                            diameter: 56,
+                            style: .glass(tint: nil, iconColor: .white),
+                            accessibilityKey: "remote_restart",
+                            action: onRestart
+                        )
+
+                        PhoneGlassActionIconButton(
+                            systemName: "xmark",
+                            iconSize: 22,
+                            diameter: 56,
+                            style: .glass(tint: palette.accentRed, iconColor: palette.accentRed),
+                            accessibilityKey: "remote_exit",
+                            action: onExit
+                        )
+                    }
                 }
-                .buttonStyle(.plain)
             }
-            .padding(24)
+
+            #if DEBUG
+            if isDisconnectedPause {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        PhoneGlassCircleButton(
+                            systemName: "gamecontroller.fill",
+                            iconSize: 16,
+                            diameter: 42,
+                            tint: palette.accentCyan,
+                            forceDarkSurface: true,
+                            accessibilityKey: "remote_debug_continue",
+                            action: onDebugContinue
+                        )
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 26)
+            }
+            #endif
         }
     }
 }
@@ -209,28 +214,30 @@ struct RemoteResultView: View {
     var body: some View {
         VStack(spacing: 18) {
             HStack {
-                Button(action: onExit) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                        Text("remote_back")
-                    }
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                PhoneGlassCircleButton(
+                    systemName: "chevron.left",
+                    iconSize: 15,
+                    diameter: 36,
+                    accessibilityKey: "remote_back",
+                    action: onExit
+                )
+
+                Spacer()
+
+                Text("remote_result_nav_title")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(palette.primaryText)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(palette.cardBg, in: Capsule())
-                }
-                .buttonStyle(.plain)
 
                 Spacer()
 
                 if isNewRemoteBest {
-                    Text("remote_new_best")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(palette.accentGold)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(palette.accentGold.opacity(0.18), in: Capsule())
+                    PhoneGlassCapsule {
+                        Text("remote_new_best_short")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .foregroundStyle(palette.accentGold)
+                    }
+                } else {
+                    Color.clear.frame(width: 36, height: 36)
                 }
             }
 
@@ -264,8 +271,8 @@ struct RemoteResultView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private func statBox(value: String, labelKey: LocalizedStringKey, tint: Color) -> some View {

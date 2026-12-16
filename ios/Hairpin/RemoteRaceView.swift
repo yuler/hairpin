@@ -90,7 +90,13 @@ struct RemoteRaceView: View {
     // MARK: - Live Stage (Countdown + Running + Paused Overlay)
 
     private var raceStageView: some View {
-        ZStack {
+        let darkStagePalette = CompanionPalette(isDark: true)
+
+        return ZStack {
+            // Edge-to-edge full-bleed dark asphalt background (zero white bars in Light/Dark mode).
+            Color(red: 5 / 255, green: 5 / 255, blue: 7 / 255)
+                .ignoresSafeArea()
+
             TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: phase != .running)) { timeline in
                 let _ = stepIfRunning(at: timeline.date)
                 let eng = controller.engine
@@ -101,7 +107,7 @@ struct RemoteRaceView: View {
                             context: context,
                             size: size,
                             engine: eng,
-                            palette: palette,
+                            palette: darkStagePalette,
                             isHandbrakeActive: controller.isHandbrakeActive
                         )
                     }
@@ -113,10 +119,13 @@ struct RemoteRaceView: View {
                         if useDebugControls && phase == .running {
                             debugVirtualPad(isNitroReady: eng.isNitroReady)
                         }
-                        bottomTelemetryHUD(engine: eng)
+                        if phase == .running {
+                            bottomTelemetryHUD(engine: eng)
+                        }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
                 }
             }
 
@@ -124,7 +133,7 @@ struct RemoteRaceView: View {
                 countdownOverlay
             } else if phase == .paused {
                 RemotePausedOverlay(
-                    palette: palette,
+                    palette: darkStagePalette,
                     isDisconnectedPause: isDisconnectedPause,
                     onResume: { resumeRun(notifyWatch: true) },
                     onDebugContinue: {
@@ -140,49 +149,78 @@ struct RemoteRaceView: View {
 
     private func topHUD(engine: RunEngine) -> some View {
         HStack {
-            Button {
-                pauseRun(disconnected: false, notifyWatch: true)
-            } label: {
-                Image(systemName: "pause.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Color.black.opacity(0.62), in: Circle())
-                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-            Text(String(format: "%.1fs", engine.remainingTime))
-                .font(.system(size: 20, weight: .heavy, design: .monospaced))
-                .monospacedDigit()
-                .foregroundStyle(engine.isNitroActive ? palette.accentCyan : .white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .background(Color.black.opacity(0.62), in: Capsule())
-                .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 1))
-
-            Spacer()
-
-            HStack(spacing: 6) {
-                Text(engine.score.formatted(.number.grouping(.automatic)))
-                    .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.accentGold)
-                if engine.combo > 1 {
-                    Text("x\(engine.combo)")
-                        .font(.system(size: 12, weight: .black, design: .monospaced))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(palette.accentGold, in: Capsule())
+            if phase == .countdown {
+                PhoneGlassCircleButton(
+                    systemName: "chevron.left",
+                    iconSize: 15,
+                    diameter: 38,
+                    forceDarkSurface: true,
+                    accessibilityKey: "remote_back"
+                ) {
+                    exitRemoteSession()
+                }
+            } else {
+                PhoneGlassCircleButton(
+                    systemName: "pause.fill",
+                    iconSize: 14,
+                    diameter: 38,
+                    forceDarkSurface: true,
+                    accessibilityKey: "remote_paused_title"
+                ) {
+                    pauseRun(disconnected: false, notifyWatch: true)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Color.black.opacity(0.62), in: Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 1))
+
+            Spacer()
+
+            if phase == .countdown {
+                PhoneGlassCapsule(forceDarkSurface: true) {
+                    Circle()
+                        .fill(palette.accentGreen)
+                        .frame(width: 7, height: 7)
+                    Text("remote_syncing_badge")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+            } else {
+                PhoneGlassCapsule(forceDarkSurface: true) {
+                    Text(String(format: "%.1fs", engine.remainingTime))
+                        .font(.system(size: 17, weight: .heavy, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(engine.isNitroActive ? palette.accentCyan : .white)
+                }
+            }
+
+            Spacer()
+
+            if phase == .countdown {
+                Color.clear.frame(width: 38, height: 38)
+            } else {
+                PhoneGlassCapsule(
+                    forceDarkSurface: true,
+                    strokeColor: engine.isNitroActive ? palette.accentCyan.opacity(0.75) : nil
+                ) {
+                    if engine.isNitroActive {
+                        Text("⚡ BOOST")
+                            .font(.system(size: 13, weight: .black, design: .monospaced))
+                            .foregroundStyle(palette.accentCyan)
+                    } else if controller.isHandbrakeActive {
+                        Text("BRAKE")
+                            .font(.system(size: 13, weight: .black, design: .monospaced))
+                            .foregroundStyle(palette.accentRed)
+                    } else {
+                        Text(engine.score.formatted(.number.grouping(.automatic)))
+                            .font(.system(size: 14, weight: .heavy, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.accentGold)
+                        if engine.combo > 1 {
+                            Text("x\(engine.combo)")
+                                .font(.system(size: 12, weight: .black, design: .monospaced))
+                                .foregroundStyle(palette.accentGold)
+                        }
+                    }
+                }
+            }
         }
     }
 
