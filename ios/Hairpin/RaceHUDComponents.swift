@@ -79,7 +79,11 @@ struct RaceTopHUD: View {
                 Circle()
                     .fill(inputSource == .watchRemote ? (isWatchConnected ? palette.accentGreen : palette.accentGold) : palette.accentCyan)
                     .frame(width: 7, height: 7)
-                Text(inputSource == .phoneTilt ? "重力校准中" : (inputSource == .watchRemote ? "remote_syncing_badge" : "准备发车"))
+                Text(
+                    inputSource == .phoneTilt
+                        ? "race_tilt_calibrating_badge"
+                        : (inputSource == .watchRemote ? "remote_syncing_badge" : "race_ready_badge")
+                )
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
             }
@@ -182,7 +186,7 @@ struct RaceTopHUD: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(inputSource == .phoneTilt ? palette.accentGold : palette.accentCyan)
 
-            Text(inputSource.badgeTitle)
+            Text(inputSource.badgeTitleKey)
                 .font(.system(size: 11.5, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1)
@@ -416,13 +420,13 @@ struct RaceBottomTelemetryHUD: View {
 }
 
 extension InputSource {
-    var badgeTitle: String {
+    var badgeTitleKey: LocalizedStringKey {
         switch self {
-        case .phoneTouch: return "触屏"
-        case .phoneTilt: return "重力"
-        case .watchRemote: return "Watch"
-        case .watchCrown: return "表冠"
-        case .watchRoll: return "旋腕"
+        case .phoneTouch: return "input_source_touch"
+        case .phoneTilt: return "input_source_tilt"
+        case .watchRemote: return "input_source_watch_remote"
+        case .watchCrown: return "input_source_watch_crown"
+        case .watchRoll: return "input_source_watch_roll"
         }
     }
 

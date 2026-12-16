@@ -46,10 +46,19 @@ struct CompanionPalette {
 struct CompanionTracksSection: View {
     let slots: [TrackSlot]
     let tracks: [String: DailyTouge]
-    let bestRecords: [String: SyncedBestRecord]
-    let remoteBestRecords: [String: SyncedBestRecord]
+    let personalBests: PersonalBestStore
+    let selectedInputSource: InputSource
+    let isWatchPaired: Bool
     let palette: CompanionPalette
-    let onStartRemote: (TrackSlot) -> Void
+    let onStartTrack: (TrackSlot, InputSource) -> Void
+
+    private var sourceAccent: Color {
+        switch selectedInputSource {
+        case .phoneTouch: palette.accentCyan
+        case .phoneTilt: palette.accentGold
+        case .watchRemote, .watchCrown, .watchRoll: palette.accentGreen
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -68,65 +77,77 @@ struct CompanionTracksSection: View {
 
     private func trackRow(for slot: TrackSlot) -> some View {
         let track = tracks[slot.id] ?? slot.generateTrack()
-        let record = bestRecords[slot.id]
-        let remoteRecord = remoteBestRecords[slot.id]
+        let record = personalBests.record(for: slot.id, source: selectedInputSource)
+        let previewTrace = record?.bestTrace ?? personalBests.highestRecord(for: slot.id)?.bestTrace
 
-        return HStack(spacing: 12) {
-            CompanionMiniTrackView(
-                track: track,
-                trace: record?.bestTrace,
-                isDark: palette.isDark,
-                gold: palette.accentGold,
-                green: palette.accentGreen,
-                red: palette.accentRed
-            )
-            .frame(width: 78, height: 52)
-            .background(palette.bgColor.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        return Button {
+            onStartTrack(slot, selectedInputSource)
+        } label: {
+            HStack(spacing: 12) {
+                CompanionMiniTrackView(
+                    track: track,
+                    trace: previewTrace,
+                    isDark: palette.isDark,
+                    gold: palette.accentGold,
+                    green: palette.accentGreen,
+                    red: palette.accentRed
+                )
+                .frame(width: 78, height: 52)
+                .background(palette.bgColor.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(palette.cardStroke, lineWidth: 1)
+                )
+
+                VStack(alignment: .leading, spacing: 5) {
+                    trackTitle(for: slot)
+
+                    HStack(spacing: 6) {
+                        HStack(spacing: 3) {
+                            Image(systemName: selectedInputSource.iconName)
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text(selectedInputSource.badgeTitleKey)
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                        }
+                        .foregroundStyle(sourceAccent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(sourceAccent.opacity(0.14), in: Capsule())
+
+                        Text(record.map { $0.bestScore.formatted(.number.grouping(.automatic)) } ?? "--")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(record != nil ? palette.accentGold : palette.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "play.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(sourceAccent)
+                    .frame(width: 34, height: 34)
+                    .background(sourceAccent.opacity(0.14), in: Circle())
+                    .overlay(Circle().stroke(sourceAccent.opacity(0.35), lineWidth: 1))
+            }
+            .padding(12)
+            .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(palette.cardStroke, lineWidth: 1)
             )
-
-            VStack(alignment: .leading, spacing: 3) {
-                trackTitle(for: slot)
-
-                HStack(spacing: 6) {
-                    Text(record.map { "⌚ \($0.bestScore.formatted(.number.grouping(.automatic)))" } ?? "⌚ --")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(record != nil ? palette.accentGold : palette.secondaryText)
-                        .lineLimit(1)
-
-                    Text("·")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(palette.secondaryText)
-
-                    Text(remoteRecord.map { "🎮 \($0.bestScore.formatted(.number.grouping(.automatic)))" } ?? "🎮 --")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(remoteRecord != nil ? palette.accentCyan : palette.secondaryText)
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 4) {
-                PhoneGlassCircleButton(
-                    systemName: "play",
-                    iconSize: 12,
-                    diameter: 34,
-                    tint: palette.accentCyan,
-                    accessibilityKey: "remote_track_cta"
-                ) {
-                    onStartRemote(slot)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            if isWatchPaired && selectedInputSource != .watchRemote {
+                Button {
+                    onStartTrack(slot, .watchRemote)
+                } label: {
+                    Label("mode_remote_play_title", systemImage: "applewatch")
                 }
             }
         }
-        .padding(12)
-        .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(palette.cardStroke, lineWidth: 1)
-        )
     }
 
     @ViewBuilder

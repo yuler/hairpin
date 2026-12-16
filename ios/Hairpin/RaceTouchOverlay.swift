@@ -202,7 +202,7 @@ struct TouchZoneVisualOverlay: View {
 
                     if showOnboardingHints {
                         VStack {
-                            Text("双侧同按 = 手刹")
+                            Text("touch_hint_handbrake")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.92))
                                 .padding(.horizontal, 12)
@@ -219,7 +219,7 @@ struct TouchZoneVisualOverlay: View {
                         Spacer()
                         HStack {
                             Spacer()
-                            Text("轻点/按住屏幕 = 手刹")
+                            Text("tilt_hint_handbrake")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.88))
                                 .padding(.horizontal, 11)
@@ -270,7 +270,7 @@ struct TouchZoneVisualOverlay: View {
                     Image(systemName: isLeft ? "chevron.left.2" : "chevron.right.2")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(palette.accentCyan)
-                    Text(isLeft ? "按住左转 / 短按甩尾" : "按住右转 / 短按甩尾")
+                    Text(isLeft ? "touch_hint_left_steer" : "touch_hint_right_steer")
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.92))
                         .padding(.horizontal, 10)
