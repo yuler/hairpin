@@ -7,6 +7,10 @@ xcodegen = { version = "latest", os = ["macos"] }
 # App Store Connect CLI: provisioning profiles and TestFlight uploads (scripts/ios-testflight.sh).
 "github:rorkai/App-Store-Connect-CLI" = { version = "latest", os = ["macos"], bin = "asc" }
 
+[tasks.setup]
+description = "Interactively install selected mise tools and project dependencies"
+run = "./scripts/setup.sh"
+
 [tasks.prototypes]
 description = "Pick and open a prototype layout board in the browser"
 file = "scripts/prototypes"
