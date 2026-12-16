@@ -2,13 +2,17 @@ import HairpinKit
 import SwiftUI
 
 enum WatchHomePage: Hashable {
-    case daily
+    case campaign
+    case scoreAttack
     case settings
 }
 
 struct HomeView: View {
     @Environment(\.hpTheme) private var palette
 
+    let campaignProgress: CampaignProgress
+    let continueLevel: CampaignLevel
+    let continueTrack: DailyTouge
     let dailySlot: TrackSlot
     let dailyTrack: DailyTouge
     let dailyBestRecord: TrackBestRecord?
@@ -16,24 +20,29 @@ struct HomeView: View {
     @Binding var selectedPage: WatchHomePage
     let preferences: HairpinPreferences
     let isPhoneReachable: Bool
+    let onStartCampaignLevel: (Int) -> Void
+    let onOpenCampaignPicker: () -> Void
     let onStartDaily: () -> Void
     let onSelectLanguage: (AppLanguage) -> Void
     let onSelectMode: (ControlMode) -> Void
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
-    let onOpenRemoteControl: () -> Void
+    let onOpenRemoteControl: (TrackSlot) -> Void
 
     @State private var crownSpin: Double = 0
     @State private var didTriggerCrownStart: Bool = false
 
-    private var isOnDailyPage: Bool {
-        selectedPage == .daily
+    private var isLaunchablePage: Bool {
+        selectedPage == .campaign || selectedPage == .scoreAttack
     }
 
     var body: some View {
         TabView(selection: $selectedPage) {
-            dailyStageCard
-                .tag(WatchHomePage.daily)
+            campaignHeroCard
+                .tag(WatchHomePage.campaign)
+
+            scoreAttackCard
+                .tag(WatchHomePage.scoreAttack)
 
             WatchSettingsView(
                 preferences: preferences,
@@ -48,7 +57,7 @@ struct HomeView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .automatic))
         .background(palette.background)
-        .focusable(isOnDailyPage)
+        .focusable(isLaunchablePage)
         .digitalCrownRotation(
             $crownSpin,
             from: -100,
@@ -58,10 +67,14 @@ struct HomeView: View {
             isHapticFeedbackEnabled: false
         )
         .onChange(of: crownSpin) { _, newValue in
-            guard isOnDailyPage, !didTriggerCrownStart, abs(newValue) >= 0.45 else { return }
+            guard isLaunchablePage, !didTriggerCrownStart, abs(newValue) >= 0.45 else { return }
             didTriggerCrownStart = true
             WatchHaptics.play(.driftStart)
-            onStartDaily()
+            if selectedPage == .campaign {
+                onStartCampaignLevel(continueLevel.number)
+            } else {
+                onStartDaily()
+            }
         }
         .onChange(of: selectedPage) { _, _ in
             crownSpin = 0
@@ -73,12 +86,119 @@ struct HomeView: View {
         }
     }
 
-    private var dailyStageCard: some View {
+    // MARK: - Page 1: 50-Level Campaign Hero Card (Default)
+
+    private var campaignHeroCard: some View {
+        let mode = preferences.controlMode
+        let record = campaignProgress.records[continueLevel.number]
+        let stars = record?.bestStars ?? 0
+        let levelSlot = TrackSlot.campaign(continueLevel.number)
+
+        return NavigationStack {
+            VStack(spacing: 5) {
+                // Compact level + chapter + stars row
+                HStack(spacing: 4) {
+                    Text("\(continueLevel.chapter.badgeTag) · L\(continueLevel.number)")
+                        .font(.system(size: 10.5, weight: .heavy, design: .monospaced))
+                        .foregroundStyle(palette.cyan)
+
+                    Spacer(minLength: 4)
+
+                    if let bestTime = record?.watchBestTime ?? record?.overallBestTime {
+                        Text(HPFormat.lapTime(bestTime))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.gold)
+                    } else {
+                        Text("★ \(campaignProgress.totalStars)/\(campaignProgress.maxPossibleStars)")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.gold)
+                    }
+                }
+
+                // Borderless mini-track silhouette with best trace
+                MiniTrackView(
+                    track: continueTrack,
+                    trace: record?.bestTrace,
+                    goldHighlight: stars > 0,
+                    borderless: true
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    onStartCampaignLevel(continueLevel.number)
+                }
+
+                // Primary Play Lv.N CTA + Levels Picker + Remote Control
+                HStack(spacing: 6) {
+                    Button {
+                        onStartCampaignLevel(continueLevel.number)
+                    } label: {
+                        Text("campaign_play_level \(continueLevel.number)")
+                            .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                            .foregroundStyle(palette.goldButtonInk)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 8)
+                            .background(palette.gold, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: onOpenCampaignPicker) {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(palette.primaryText)
+                            .frame(width: 30, height: 30)
+                            .modifier(WatchLiquidGlassCircleModifier(strokeColor: palette.cardStroke))
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .accessibilityLabel(Text("campaign_levels_title"))
+
+                    Button {
+                        onOpenRemoteControl(levelSlot)
+                    } label: {
+                        Image(systemName: "iphone.radiowaves.left.and.right")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(isPhoneReachable ? palette.green : palette.primaryText)
+                            .frame(width: 30, height: 30)
+                            .modifier(
+                                WatchLiquidGlassCircleModifier(
+                                    strokeColor: isPhoneReachable ? palette.green : Color.white.opacity(0.32)
+                                )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .accessibilityLabel(Text("remote_open_a11y"))
+                }
+
+                modeQuickToggleBar(mode: mode)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 2)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.background)
+            .toolbar {
+                WatchTopLeadingTitleToolbar(
+                    title: "campaign_nav_title",
+                    color: palette.primaryText
+                )
+            }
+        }
+    }
+
+    // MARK: - Page 2: 30s Score Attack (Daily Touge + S1–S4)
+
+    private var scoreAttackCard: some View {
         let mode = preferences.controlMode
 
         return NavigationStack {
             VStack(spacing: 6) {
-                // Compact metadata row below native watchOS top-left title + clock bar
                 HStack(spacing: 4) {
                     Text(dailySlot.shortTag)
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -92,7 +212,6 @@ struct HomeView: View {
                         .foregroundStyle(palette.gold)
                 }
 
-                // Borderless mini-track silhouette with golden best trace
                 MiniTrackView(
                     track: dailyTrack,
                     trace: dailyBestRecord?.bestTrace,
@@ -103,35 +222,42 @@ struct HomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onStartDaily)
 
-                // Primary cyan CTA button (mode-aware copy) + compact outlined Liquid Glass Remote Control button
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Button(action: onStartDaily) {
                         Text(mode == .crown ? "start_cta_crown" : "start_cta_roll")
-                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .font(.system(size: 11.5, weight: .heavy, design: .rounded))
                             .foregroundStyle(palette.cyanButtonInk)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                             .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 6)
                             .padding(.vertical, 8)
                             .background(palette.cyan, in: Capsule())
                     }
                     .buttonStyle(.plain)
 
-                    Button(action: onOpenRemoteControl) {
+                    Button(action: onOpenCuratedStages) {
+                        Text("S1-4")
+                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                            .foregroundStyle(palette.gold)
+                            .frame(width: 34, height: 30)
+                            .modifier(WatchLiquidGlassCircleModifier(strokeColor: palette.gold.opacity(0.45)))
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .accessibilityLabel(Text("curated_stages_title"))
+
+                    Button {
+                        onOpenRemoteControl(dailySlot)
+                    } label: {
                         Image(systemName: "iphone.radiowaves.left.and.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(isPhoneReachable ? palette.green : palette.primaryText)
-                            .frame(width: 32, height: 32)
+                            .frame(width: 30, height: 30)
                             .modifier(
                                 WatchLiquidGlassCircleModifier(
                                     strokeColor: isPhoneReachable ? palette.green : Color.white.opacity(0.32)
                                 )
-                            )
-                            .overlay(
-                                Circle()
-                                    .stroke(isPhoneReachable ? palette.green : Color.white.opacity(0.32), lineWidth: 1.4)
-                                    .allowsHitTesting(false)
                             )
                     }
                     .buttonStyle(.plain)
@@ -139,28 +265,7 @@ struct HomeView: View {
                     .accessibilityLabel(Text("remote_open_a11y"))
                 }
 
-                // Bottom mode badge + quick mode toggle
-                HStack(spacing: 8) {
-                    Text(mode == .crown ? "mode_crown_badge" : "mode_roll_badge")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(mode == .crown ? palette.cyan : palette.gold)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            (mode == .crown ? palette.cyan : palette.gold).opacity(0.18),
-                            in: Capsule()
-                        )
-
-                    Button {
-                        onSelectMode(mode.toggled)
-                    } label: {
-                        Text(mode == .crown ? "switch_to_roll" : "switch_to_crown")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .foregroundStyle(palette.dim)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.top, 1)
+                modeQuickToggleBar(mode: mode)
             }
             .padding(.horizontal, 12)
             .padding(.top, 2)
@@ -169,10 +274,34 @@ struct HomeView: View {
             .background(palette.background)
             .toolbar {
                 WatchTopLeadingTitleToolbar(
-                    title: "daily_touge_nav_title",
+                    title: "score_attack_nav_title",
                     color: palette.primaryText
                 )
             }
         }
+    }
+
+    private func modeQuickToggleBar(mode: ControlMode) -> some View {
+        HStack(spacing: 8) {
+            Text(mode == .crown ? "mode_crown_badge" : "mode_roll_badge")
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .foregroundStyle(mode == .crown ? palette.cyan : palette.gold)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    (mode == .crown ? palette.cyan : palette.gold).opacity(0.18),
+                    in: Capsule()
+                )
+
+            Button {
+                onSelectMode(mode.toggled)
+            } label: {
+                Text(mode == .crown ? "switch_to_roll" : "switch_to_crown")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(palette.dim)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 1)
     }
 }

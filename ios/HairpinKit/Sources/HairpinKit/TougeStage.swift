@@ -133,10 +133,11 @@ public enum CuratedStage: String, CaseIterable, Sendable, Equatable, Hashable, C
     }
 }
 
-/// Playable track entry on the Watch Home carousel: today's Daily Touge or a curated stage.
+/// Playable track entry: a 50-level Campaign Time Trial stage, today's Daily Touge, or a curated 30s stage.
 public enum TrackSlot: Sendable, Equatable, Hashable, Codable, Identifiable {
     case daily(DailySeed)
     case curated(CuratedStage)
+    case campaign(Int)
 
     public var id: String {
         switch self {
@@ -144,6 +145,8 @@ public enum TrackSlot: Sendable, Equatable, Hashable, Codable, Identifiable {
             return "daily-\(seed.rawValue)"
         case .curated(let stage):
             return "stage-\(stage.rawValue)"
+        case .campaign(let levelNumber):
+            return "campaign-\(levelNumber)"
         }
     }
 
@@ -151,6 +154,7 @@ public enum TrackSlot: Sendable, Equatable, Hashable, Codable, Identifiable {
         switch self {
         case .daily(let seed): return seed
         case .curated(let stage): return stage.seed
+        case .campaign(let levelNumber): return CampaignCatalog.level(levelNumber).seed
         }
     }
 
@@ -158,14 +162,16 @@ public enum TrackSlot: Sendable, Equatable, Hashable, Codable, Identifiable {
         switch self {
         case .daily: return .dailyStandard
         case .curated(let stage): return stage.profile
+        case .campaign: return .dailyStandard
         }
     }
 
-    /// Compact tag (`#MMDD` for daily, `S1`–`S4` for curated stages).
+    /// Compact tag (`#MMDD` for daily, `S1`–`S4` for curated stages, `L1`–`L50` for campaign levels).
     public var shortTag: String {
         switch self {
         case .daily(let seed): return seed.shortTag
         case .curated(let stage): return stage.badgeTag
+        case .campaign(let levelNumber): return "L\(levelNumber)"
         }
     }
 
@@ -174,13 +180,62 @@ public enum TrackSlot: Sendable, Equatable, Hashable, Codable, Identifiable {
         return false
     }
 
-    /// Default Watch Home carousel order: Daily Touge first, followed by all curated stages.
-    public static func allSlots(for date: Date, calendar: Calendar = .current) -> [TrackSlot] {
+    public var isCampaign: Bool {
+        if case .campaign = self { return true }
+        return false
+    }
+
+    public var campaignLevel: CampaignLevel? {
+        if case .campaign(let number) = self {
+            return CampaignCatalog.level(number)
+        }
+        return nil
+    }
+
+    public var runMode: RunMode {
+        isCampaign ? .timeTrial : .scoreAttack30s
+    }
+
+    /// Resolves a slot ID string back to a `TrackSlot` (supports `daily-*`, `stage-*`, `campaign-*`).
+    public static func from(slotID: String, date: Date = .now, calendar: Calendar = .current) -> TrackSlot? {
+        if slotID.hasPrefix("campaign-"), let num = Int(slotID.dropFirst("campaign-".count)),
+           (1...CampaignCatalog.totalLevels).contains(num) {
+            return .campaign(num)
+        }
+        if slotID.hasPrefix("stage-") {
+            let raw = String(slotID.dropFirst("stage-".count))
+            if let stage = CuratedStage(rawValue: raw) {
+                return .curated(stage)
+            }
+        }
+        if slotID.hasPrefix("daily-"), let raw = Int(slotID.dropFirst("daily-".count)) {
+            return .daily(DailySeed(rawValue: raw))
+        }
+        return allSlots(for: date, calendar: calendar).first { $0.id == slotID }
+    }
+
+    /// All 50 campaign slots in ascending order.
+    public static var campaignSlots: [TrackSlot] {
+        (1...CampaignCatalog.totalLevels).map(TrackSlot.campaign)
+    }
+
+    /// Score-attack 30s slots: today's Daily Touge followed by all curated stages (S1–S4).
+    public static func scoreAttackSlots(for date: Date, calendar: Calendar = .current) -> [TrackSlot] {
         let daily = TrackSlot.daily(DailySeed.forDate(date, calendar: calendar))
         return [daily] + CuratedStage.allCases.map(TrackSlot.curated)
     }
 
+    /// Default 30s slots order: Daily Touge first, followed by all curated stages (preserved for compatibility).
+    public static func allSlots(for date: Date, calendar: Calendar = .current) -> [TrackSlot] {
+        scoreAttackSlots(for: date, calendar: calendar)
+    }
+
     public func generateTrack() -> DailyTouge {
-        DailyTouge.generate(seed: seed, profile: profile)
+        switch self {
+        case .campaign(let levelNumber):
+            return CampaignCatalog.generateTrack(for: levelNumber)
+        case .daily, .curated:
+            return DailyTouge.generate(seed: seed, profile: profile)
+        }
     }
 }

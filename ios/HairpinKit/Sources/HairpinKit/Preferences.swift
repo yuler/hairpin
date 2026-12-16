@@ -187,16 +187,35 @@ public struct CompanionSyncPayload: Codable, Equatable, Sendable {
 
     public var preferences: HairpinPreferences
     public var bestRecords: [String: SyncedBestRecord]
+    public var campaignProgress: CampaignProgress
+
+    private enum CodingKeys: String, CodingKey {
+        case preferences
+        case bestRecords
+        case campaignProgress
+    }
 
     public init(
         preferences: HairpinPreferences = HairpinPreferences(),
-        bestRecords: [String: SyncedBestRecord] = [:]
+        bestRecords: [String: SyncedBestRecord] = [:],
+        campaignProgress: CampaignProgress = CampaignProgress()
     ) {
         self.preferences = preferences
         self.bestRecords = bestRecords
+        self.campaignProgress = campaignProgress
     }
 
-    /// Merges preferences via last-write-wins and track records by highest score.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.preferences = try container.decodeIfPresent(HairpinPreferences.self, forKey: .preferences)
+            ?? HairpinPreferences()
+        self.bestRecords = try container.decodeIfPresent([String: SyncedBestRecord].self, forKey: .bestRecords)
+            ?? [:]
+        self.campaignProgress = try container.decodeIfPresent(CampaignProgress.self, forKey: .campaignProgress)
+            ?? CampaignProgress()
+    }
+
+    /// Merges preferences via last-write-wins, 30s track records by highest score, and campaign progress monotonically.
     public func merging(incoming: CompanionSyncPayload) -> CompanionSyncPayload {
         let mergedPrefs = preferences.merging(incoming: incoming.preferences)
         var mergedRecords = bestRecords
@@ -210,7 +229,12 @@ public struct CompanionSyncPayload: Codable, Equatable, Sendable {
                 mergedRecords[slotID] = candidate
             }
         }
-        return CompanionSyncPayload(preferences: mergedPrefs, bestRecords: mergedRecords)
+        let mergedCampaign = campaignProgress.merging(incoming: incoming.campaignProgress)
+        return CompanionSyncPayload(
+            preferences: mergedPrefs,
+            bestRecords: mergedRecords,
+            campaignProgress: mergedCampaign
+        )
     }
 
     /// Encodes into a property-list-safe dictionary for `WCSession` application context / messages.

@@ -151,7 +151,8 @@ public enum DriftPhysics {
         input: SteeringFrame,
         dt: Double,
         track: DailyTouge,
-        config: DriftPhysicsConfig = .default
+        config: DriftPhysicsConfig = .default,
+        externalSpeedMultiplier: Double = 1.0
     ) -> PhysicsStepResult {
         let clampedDt = Math2D.clamp(dt, min: 1.0 / 240.0, max: 1.0 / 20.0)
         let steer = Math2D.clamp(input.steering, min: -1.0, max: 1.0)
@@ -224,12 +225,18 @@ public enum DriftPhysics {
         if input.handbrake {
             accel -= config.handbrakeDragFactor
         }
+        let boostMult = max(1.0, externalSpeedMultiplier)
+        let effectiveNitro = input.nitroBoost || boostMult > 1.01
         if input.nitroBoost {
             accel += config.nitroAccelBonus
+        } else if boostMult > 1.01 {
+            accel += config.nitroAccelBonus * 0.72
         }
-        let targetMaxSpeed = input.nitroBoost ? (config.maxSpeed * config.nitroSpeedMultiplier) : config.maxSpeed
-        if !input.nitroBoost && state.speed > config.maxSpeed {
-            // Smoothly bleed excess post-nitro speed back down to standard top speed.
+        let targetMaxSpeed = input.nitroBoost
+            ? (config.maxSpeed * max(config.nitroSpeedMultiplier, boostMult))
+            : (config.maxSpeed * boostMult)
+        if !effectiveNitro && state.speed > config.maxSpeed {
+            // Smoothly bleed excess post-boost speed back down to standard top speed.
             state.speed = max(config.maxSpeed, state.speed - 56.0 * clampedDt)
         } else {
             state.speed = Math2D.clamp(state.speed + accel * clampedDt, min: config.minSpeed, max: targetMaxSpeed)
@@ -246,13 +253,13 @@ public enum DriftPhysics {
         var isWallTapping = false
         var wallContact: Vec2? = nil
 
-        let maxLateral = max(4.0, track.halfWidth - config.carHalfWidth)
+        let maxLateral = max(4.0, query.halfWidth - config.carHalfWidth)
         if abs(query.lateralOffset) > maxLateral {
             didHitWall = true
             let side: Double = query.lateralOffset >= 0 ? 1.0 : -1.0
             let clampedOffset = side * (maxLateral - 1.5)
             state.position = query.centerlinePoint + query.normal * clampedOffset
-            wallContact = query.centerlinePoint + query.normal * (side * track.halfWidth)
+            wallContact = query.centerlinePoint + query.normal * (side * query.halfWidth)
 
             // Deflect velocity & heading gently inward along the track tangent.
             let tangentAngle = query.tangent.angle
@@ -274,7 +281,7 @@ public enum DriftPhysics {
             if finalSlipDeg >= 18.0 && clearanceFromCar <= config.wallTapMargin {
                 isWallTapping = true
                 let side: Double = query.lateralOffset >= 0 ? 1.0 : -1.0
-                wallContact = query.centerlinePoint + query.normal * (side * track.halfWidth)
+                wallContact = query.centerlinePoint + query.normal * (side * query.halfWidth)
             }
         }
 

@@ -20,31 +20,70 @@ enum RunStageRenderer {
             )
         }
 
-        // 1. Visible track slice around current segment index.
+        // 1. Visible track slice around current segment index (supports variable road width).
         let pts = engine.track.points
         guard pts.count >= 2 else { return }
         let idx = engine.car.trackSegmentIndex
         let startIdx = max(0, idx - 22)
         let endIdx = min(pts.count - 1, idx + 44)
 
-        var roadPath = Path()
-        roadPath.move(to: toScreen(pts[startIdx].position))
+        var roadPoly = Path()
+        var leftRail = Path()
+        var rightRail = Path()
+
+        let firstPt = pts[startIdx]
+        let firstLeft = toScreen(firstPt.position - firstPt.normal * firstPt.halfWidth)
+        let firstRight = toScreen(firstPt.position + firstPt.normal * firstPt.halfWidth)
+        roadPoly.move(to: firstLeft)
+        leftRail.move(to: firstLeft)
+        rightRail.move(to: firstRight)
+
         for i in (startIdx + 1)...endIdx {
-            roadPath.addLine(to: toScreen(pts[i].position))
+            let pt = pts[i]
+            let l = toScreen(pt.position - pt.normal * pt.halfWidth)
+            let r = toScreen(pt.position + pt.normal * pt.halfWidth)
+            roadPoly.addLine(to: l)
+            leftRail.addLine(to: l)
+            rightRail.addLine(to: r)
+        }
+        for i in stride(from: endIdx, through: startIdx, by: -1) {
+            let pt = pts[i]
+            roadPoly.addLine(to: toScreen(pt.position + pt.normal * pt.halfWidth))
+        }
+        roadPoly.closeSubpath()
+
+        context.fill(roadPoly, with: .color(palette.roadAsphalt))
+        context.stroke(leftRail, with: .color(palette.roadWall), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+        context.stroke(rightRail, with: .color(palette.roadWall), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+
+        // 1b. Optional onboarding racing guide line.
+        let guidePts = engine.track.guideLinePoints
+        if guidePts.count >= 2 {
+            let gStart = min(guidePts.count - 1, startIdx)
+            let gEnd = min(guidePts.count - 1, endIdx)
+            if gEnd > gStart {
+                var guidePath = Path()
+                guidePath.move(to: toScreen(guidePts[gStart]))
+                for i in (gStart + 1)...gEnd {
+                    guidePath.addLine(to: toScreen(guidePts[i]))
+                }
+                context.stroke(
+                    guidePath,
+                    with: .color(palette.cyan.opacity(0.32)),
+                    style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [5, 6])
+                )
+            }
         }
 
-        let fullWidth = CGFloat(engine.track.halfWidth * 2.0)
-        // High-contrast walls + asphalt interior (OLED black or daylight paper white).
-        context.stroke(
-            roadPath,
-            with: .color(palette.roadWall),
-            style: StrokeStyle(lineWidth: fullWidth + 4.0, lineCap: .round, lineJoin: .round)
-        )
-        context.stroke(
-            roadPath,
-            with: .color(palette.roadAsphalt),
-            style: StrokeStyle(lineWidth: fullWidth - 1.0, lineCap: .round, lineJoin: .round)
-        )
+        // 1c. Checkered finish gate when visible in Time Trial mode.
+        if engine.runMode == .timeTrial {
+            let finishDist = engine.track.finishDistance
+            if finishDist >= engine.lastQuery.distanceAlongTrack - 140
+                && finishDist <= engine.lastQuery.distanceAlongTrack + 360 {
+                let fp = engine.track.sample(atDistance: finishDist)
+                drawCheckeredGate(context: context, point: fp, toScreen: toScreen, palette: palette)
+            }
+        }
 
         // 2. Golden dashed inner apex lines.
         for zone in engine.track.apexZones {
@@ -122,6 +161,33 @@ enum RunStageRenderer {
             palette: palette,
             isHandbrakeActive: isHandbrakeActive
         )
+    }
+
+    private static func drawCheckeredGate(
+        context: GraphicsContext,
+        point: TrackPoint,
+        toScreen: (Vec2) -> CGPoint,
+        palette: HPThemePalette
+    ) {
+        let cells = 6
+        let fullW = point.halfWidth * 2.0
+        let cellW = fullW / Double(cells)
+        let depth = 5.0
+        for row in 0..<2 {
+            let along = (Double(row) - 0.5) * depth
+            for col in 0..<cells {
+                let lat0 = -point.halfWidth + Double(col) * cellW
+                let lat1 = lat0 + cellW
+                let a = toScreen(point.position + point.normal * lat0 + point.tangent * (along - depth * 0.5))
+                let b = toScreen(point.position + point.normal * lat1 + point.tangent * (along - depth * 0.5))
+                let c = toScreen(point.position + point.normal * lat1 + point.tangent * (along + depth * 0.5))
+                let d = toScreen(point.position + point.normal * lat0 + point.tangent * (along + depth * 0.5))
+                var quad = Path()
+                quad.move(to: a); quad.addLine(to: b); quad.addLine(to: c); quad.addLine(to: d); quad.closeSubpath()
+                let isLight = (row + col) % 2 == 0
+                context.fill(quad, with: .color(isLight ? palette.primaryText : palette.background))
+            }
+        }
     }
 
     private static func drawCornerChevrons(

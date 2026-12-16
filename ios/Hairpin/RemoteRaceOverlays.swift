@@ -209,7 +209,24 @@ struct RemoteResultView: View {
     let summary: RunSummary?
     let isNewRemoteBest: Bool
     let onExit: () -> Void
+    let onNextLevel: (() -> Void)?
     let onPlayAgain: () -> Void
+
+    init(
+        palette: CompanionPalette,
+        summary: RunSummary?,
+        isNewRemoteBest: Bool,
+        onExit: @escaping () -> Void,
+        onNextLevel: (() -> Void)? = nil,
+        onPlayAgain: @escaping () -> Void
+    ) {
+        self.palette = palette
+        self.summary = summary
+        self.isNewRemoteBest = isNewRemoteBest
+        self.onExit = onExit
+        self.onNextLevel = onNextLevel
+        self.onPlayAgain = onPlayAgain
+    }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -242,14 +259,31 @@ struct RemoteResultView: View {
             }
 
             if let summary {
-                VStack(spacing: 4) {
-                    Text(summary.score.formatted(.number.grouping(.automatic)))
-                        .font(.system(size: 46, weight: .black, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.accentGold)
-                    Text("remote_score_isolated_note")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(palette.secondaryText)
+                if summary.runMode == .timeTrial {
+                    VStack(spacing: 8) {
+                        Text(String(format: "%.2fs", summary.elapsedTime))
+                            .font(.system(size: 46, weight: .black, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.accentGold)
+
+                        HStack(spacing: 8) {
+                            ForEach(1...3, id: \.self) { idx in
+                                Image(systemName: idx <= summary.starsEarned ? "star.fill" : "star")
+                                    .font(.system(size: 22, weight: .bold))
+                                    .foregroundStyle(idx <= summary.starsEarned ? palette.accentGold : palette.secondaryText.opacity(0.4))
+                            }
+                        }
+                    }
+                } else {
+                    VStack(spacing: 4) {
+                        Text(summary.score.formatted(.number.grouping(.automatic)))
+                            .font(.system(size: 46, weight: .black, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.accentGold)
+                        Text("remote_score_isolated_note")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(palette.secondaryText)
+                    }
                 }
 
                 HStack(spacing: 12) {
@@ -261,15 +295,29 @@ struct RemoteResultView: View {
 
             Spacer()
 
-            Button(action: onPlayAgain) {
-                Text("remote_play_again")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(palette.accentCyan, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            VStack(spacing: 10) {
+                if let onNextLevel, summary?.runMode == .timeTrial {
+                    Button(action: onNextLevel) {
+                        Text("campaign_next_level")
+                            .font(.system(size: 16, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .background(palette.accentGold, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button(action: onPlayAgain) {
+                    Text("remote_play_again")
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(palette.accentCyan, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
