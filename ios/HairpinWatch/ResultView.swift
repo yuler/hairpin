@@ -9,9 +9,32 @@ struct ResultView: View {
     let summary: RunSummary
     let isNewBest: Bool
     let currentMode: ControlMode
+    let onNextLevel: (() -> Void)?
     let onRaceAgain: () -> Void
     let onBackHome: () -> Void
     let onToggleMode: () -> Void
+
+    init(
+        slot: TrackSlot,
+        track: DailyTouge,
+        summary: RunSummary,
+        isNewBest: Bool,
+        currentMode: ControlMode,
+        onNextLevel: (() -> Void)? = nil,
+        onRaceAgain: @escaping () -> Void,
+        onBackHome: @escaping () -> Void,
+        onToggleMode: @escaping () -> Void
+    ) {
+        self.slot = slot
+        self.track = track
+        self.summary = summary
+        self.isNewBest = isNewBest
+        self.currentMode = currentMode
+        self.onNextLevel = onNextLevel
+        self.onRaceAgain = onRaceAgain
+        self.onBackHome = onBackHome
+        self.onToggleMode = onToggleMode
+    }
 
     var body: some View {
         NavigationStack {
@@ -44,12 +67,31 @@ struct ResultView: View {
                         .foregroundStyle(palette.dim)
                 }
 
-                // Large tabular-nums score
-                Text(HPFormat.score(summary.score))
-                    .font(.system(size: 23, weight: .heavy, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.primaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Large tabular-nums primary metric: Lap Time + Stars (Campaign) or Score (30s)
+                if summary.runMode == .timeTrial {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(HPFormat.lapTime(summary.elapsedTime))
+                            .font(.system(size: 22, weight: .heavy, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.primaryText)
+
+                        Spacer(minLength: 2)
+
+                        HStack(spacing: 2) {
+                            ForEach(1...3, id: \.self) { idx in
+                                Image(systemName: idx <= summary.starsEarned ? "star.fill" : "star")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(idx <= summary.starsEarned ? palette.gold : palette.dim.opacity(0.45))
+                            }
+                        }
+                    }
+                } else {
+                    Text(HPFormat.score(summary.score))
+                        .font(.system(size: 23, weight: .heavy, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.primaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
 
                 // Bordered mini-track box showing this run's golden apex trace
                 MiniTrackView(
@@ -69,30 +111,55 @@ struct ResultView: View {
 
                 Spacer(minLength: 2)
 
-                // Bottom button row: wide gold Race Again CTA + ghost mode toggle (back lives in top-left Liquid Glass toolbar)
+                // Bottom button row: Next Level (Campaign) or Race Again (30s)
                 HStack(spacing: 6) {
-                    Button(action: onRaceAgain) {
-                        Text("play_again")
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                            .foregroundStyle(palette.goldButtonInk)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(palette.gold, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                    if let onNextLevel, summary.runMode == .timeTrial {
+                        Button(action: onNextLevel) {
+                            Text("campaign_next_level")
+                                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                                .foregroundStyle(palette.goldButtonInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(palette.gold, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
 
-                    Button(action: onToggleMode) {
-                        Text("↻")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.primaryText)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 8)
-                            .background(palette.ghostBackground, in: Capsule())
-                            .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
+                        Button(action: onRaceAgain) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(palette.primaryText)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 8)
+                                .background(palette.ghostBackground, in: Capsule())
+                                .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button(action: onRaceAgain) {
+                            Text("play_again")
+                                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                                .foregroundStyle(palette.goldButtonInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(palette.gold, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: onToggleMode) {
+                            Text("↻")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.primaryText)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 8)
+                                .background(palette.ghostBackground, in: Capsule())
+                                .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 12)

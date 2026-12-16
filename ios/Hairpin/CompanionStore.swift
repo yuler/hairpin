@@ -19,12 +19,14 @@ final class CompanionStore {
     private static let preferencesKey = "hairpin.ios.preferences.v1"
     private static let recordsKey = "hairpin.ios.records.v1"
     private static let remoteRecordsKey = "hairpin.ios.remoteRecords.v1"
+    private static let campaignProgressKey = "hairpin.ios.campaignProgress.v1"
     private static let remoteCameraModeKey = "hairpin.ios.remoteCameraMode.v1"
 
     private(set) var preferences: HairpinPreferences
     private(set) var bestRecords: [String: SyncedBestRecord]
     /// Best scores achieved via Watch Remote Control on iPhone (isolated from Watch-standalone scores).
     private(set) var remoteBestRecords: [String: SyncedBestRecord]
+    private(set) var campaignProgress: CampaignProgress
     private(set) var remoteCameraMode: RemoteCameraMode
 
     var theme: AppTheme { preferences.theme }
@@ -51,6 +53,13 @@ final class CompanionStore {
             self.remoteBestRecords = saved
         } else {
             self.remoteBestRecords = [:]
+        }
+
+        if let data = UserDefaults.standard.data(forKey: Self.campaignProgressKey),
+           let savedCampaign = try? JSONDecoder().decode(CampaignProgress.self, from: data) {
+            self.campaignProgress = savedCampaign
+        } else {
+            self.campaignProgress = CampaignProgress()
         }
 
         if let raw = UserDefaults.standard.string(forKey: Self.remoteCameraModeKey),
@@ -83,6 +92,31 @@ final class CompanionStore {
             persistRemoteRecords()
         }
         return isNewBest
+    }
+
+    /// Records a Remote Control Campaign Time Trial completion (shares unlocks & stars with Watch,
+    /// while isolating the iPhone Remote Control best time under `remoteBestTime`).
+    @discardableResult
+    func recordRemoteCampaignRun(
+        levelNumber: Int,
+        summary: RunSummary
+    ) -> (isNewBestTime: Bool, starsEarned: Int, unlockedNext: Bool) {
+        let outcome = campaignProgress.recordCompletion(
+            levelNumber: levelNumber,
+            elapsedTime: summary.elapsedTime,
+            trace: summary.trace,
+            ghost: summary.ghost,
+            isRemote: true
+        )
+        persistCampaignProgress()
+        return outcome
+    }
+
+    func setCosmetics(_ cosmetics: CosmeticSelection) {
+        guard preferences.cosmetics != cosmetics else { return }
+        preferences.cosmetics = cosmetics
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
     }
 
     func setTheme(_ theme: AppTheme) {
@@ -138,10 +172,24 @@ final class CompanionStore {
             bestRecords = merged.bestRecords
             persistRecords()
         }
+        if merged.campaignProgress != campaignProgress {
+            campaignProgress = merged.campaignProgress
+            persistCampaignProgress()
+        }
     }
 
     func makeSyncPayload() -> CompanionSyncPayload {
-        CompanionSyncPayload(preferences: preferences, bestRecords: bestRecords)
+        CompanionSyncPayload(
+            preferences: preferences,
+            bestRecords: bestRecords,
+            campaignProgress: campaignProgress
+        )
+    }
+
+    private func persistCampaignProgress() {
+        if let data = try? JSONEncoder().encode(campaignProgress) {
+            UserDefaults.standard.set(data, forKey: Self.campaignProgressKey)
+        }
     }
 
     private func persistPreferences() {

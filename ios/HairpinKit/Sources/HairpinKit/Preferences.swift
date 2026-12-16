@@ -55,6 +55,8 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
     public var crownSensitivityScale: Double
     /// Wrist roll full-lock angle in degrees (`[33, 29, 25, 21, 18]`, default `25.0`; smaller = more sensitive).
     public var rollMaxDegrees: Double
+    /// Active car livery & drift trail cosmetic loadout (unlocked via Campaign star milestones).
+    public var cosmetics: CosmeticSelection
     /// Unix timestamp (seconds) of the latest local edit for last-write-wins merging.
     public var updatedAt: TimeInterval
 
@@ -64,6 +66,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         case controlMode
         case crownSensitivityScale
         case rollMaxDegrees
+        case cosmetics
         case updatedAt
     }
 
@@ -73,6 +76,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         controlMode: ControlMode = .crown,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
         rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
+        cosmetics: CosmeticSelection = .default,
         updatedAt: TimeInterval = 0
     ) {
         self.theme = theme
@@ -80,6 +84,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         self.controlMode = controlMode
         self.crownSensitivityScale = Self.clampedCrownSensitivity(crownSensitivityScale)
         self.rollMaxDegrees = Self.nearestRollMaxDegrees(rollMaxDegrees)
+        self.cosmetics = cosmetics
         self.updatedAt = updatedAt
     }
 
@@ -94,6 +99,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
             ?? Self.defaultRollMaxDegrees
         self.crownSensitivityScale = Self.clampedCrownSensitivity(rawCrown)
         self.rollMaxDegrees = Self.nearestRollMaxDegrees(rawRoll)
+        self.cosmetics = try container.decodeIfPresent(CosmeticSelection.self, forKey: .cosmetics) ?? .default
         self.updatedAt = try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
     }
 
@@ -187,16 +193,35 @@ public struct CompanionSyncPayload: Codable, Equatable, Sendable {
 
     public var preferences: HairpinPreferences
     public var bestRecords: [String: SyncedBestRecord]
+    public var campaignProgress: CampaignProgress
+
+    private enum CodingKeys: String, CodingKey {
+        case preferences
+        case bestRecords
+        case campaignProgress
+    }
 
     public init(
         preferences: HairpinPreferences = HairpinPreferences(),
-        bestRecords: [String: SyncedBestRecord] = [:]
+        bestRecords: [String: SyncedBestRecord] = [:],
+        campaignProgress: CampaignProgress = CampaignProgress()
     ) {
         self.preferences = preferences
         self.bestRecords = bestRecords
+        self.campaignProgress = campaignProgress
     }
 
-    /// Merges preferences via last-write-wins and track records by highest score.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.preferences = try container.decodeIfPresent(HairpinPreferences.self, forKey: .preferences)
+            ?? HairpinPreferences()
+        self.bestRecords = try container.decodeIfPresent([String: SyncedBestRecord].self, forKey: .bestRecords)
+            ?? [:]
+        self.campaignProgress = try container.decodeIfPresent(CampaignProgress.self, forKey: .campaignProgress)
+            ?? CampaignProgress()
+    }
+
+    /// Merges preferences via last-write-wins, 30s track records by highest score, and campaign progress monotonically.
     public func merging(incoming: CompanionSyncPayload) -> CompanionSyncPayload {
         let mergedPrefs = preferences.merging(incoming: incoming.preferences)
         var mergedRecords = bestRecords
@@ -210,7 +235,12 @@ public struct CompanionSyncPayload: Codable, Equatable, Sendable {
                 mergedRecords[slotID] = candidate
             }
         }
-        return CompanionSyncPayload(preferences: mergedPrefs, bestRecords: mergedRecords)
+        let mergedCampaign = campaignProgress.merging(incoming: incoming.campaignProgress)
+        return CompanionSyncPayload(
+            preferences: mergedPrefs,
+            bestRecords: mergedRecords,
+            campaignProgress: mergedCampaign
+        )
     }
 
     /// Encodes into a property-list-safe dictionary for `WCSession` application context / messages.

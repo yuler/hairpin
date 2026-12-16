@@ -30,16 +30,38 @@ final class RemoteRaceController {
     var debugHandbrake: Bool = false
     var debugNitroQueued: Bool = false
 
-    init(track: DailyTouge, mode: ControlMode, cameraMode: RemoteCameraMode = .close) {
-        let eng = RunEngine(track: track, mode: mode)
+    init(
+        track: DailyTouge,
+        mode: ControlMode,
+        runMode: RunMode = .scoreAttack30s,
+        starThresholds: StarThresholds? = nil,
+        cameraMode: RemoteCameraMode = .close
+    ) {
+        let eng = RunEngine(
+            track: track,
+            mode: mode,
+            runMode: runMode,
+            starThresholds: starThresholds
+        )
         self.engine = eng
         self.cameraPosition = eng.car.position
         self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - eng.lastQuery.tangent.angle)
         self.cameraZoomNormalized = cameraMode == .overview ? 1.0 : 0.0
     }
 
-    func reset(track: DailyTouge, mode: ControlMode, cameraMode: RemoteCameraMode = .close) {
-        let eng = RunEngine(track: track, mode: mode)
+    func reset(
+        track: DailyTouge,
+        mode: ControlMode,
+        runMode: RunMode = .scoreAttack30s,
+        starThresholds: StarThresholds? = nil,
+        cameraMode: RemoteCameraMode = .close
+    ) {
+        let eng = RunEngine(
+            track: track,
+            mode: mode,
+            runMode: runMode,
+            starThresholds: starThresholds
+        )
         self.engine = eng
         self.cameraPosition = eng.car.position
         self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - eng.lastQuery.tangent.angle)

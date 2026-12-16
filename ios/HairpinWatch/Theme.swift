@@ -129,6 +129,10 @@ enum HPFormat {
     static func seconds(_ value: Double) -> String {
         String(format: "%.1fs", max(0, value))
     }
+
+    static func lapTime(_ value: Double) -> String {
+        String(format: "%.2fs", max(0, value))
+    }
 }
 
 struct TrackBestRecord: Codable, Equatable {
@@ -149,11 +153,13 @@ final class TrackRecordStore {
     private static let legacyModeKey = "hairpin.controlMode"
     private static let preferencesKey = "hairpin.preferences.v1"
     private static let onboardingKey = "hairpin.hasCompletedOnboarding.v1"
+    private static let campaignProgressKey = "hairpin.campaignProgress.v1"
     private static let slotBestKeyPrefix = "hairpin.trackBest."
     private static let legacyDailyBestKeyPrefix = "hairpin.dailyBest."
 
     private(set) var preferences: HairpinPreferences
     private(set) var bestRecords: [String: TrackBestRecord] = [:]
+    private(set) var campaignProgress: CampaignProgress
 
     var hasCompletedOnboarding: Bool {
         didSet {
@@ -195,6 +201,12 @@ final class TrackRecordStore {
             self.preferences = HairpinPreferences()
         }
         self.hasCompletedOnboarding = UserDefaults.standard.bool(forKey: Self.onboardingKey)
+        if let data = UserDefaults.standard.data(forKey: Self.campaignProgressKey),
+           let savedCampaign = try? JSONDecoder().decode(CampaignProgress.self, from: data) {
+            self.campaignProgress = savedCampaign
+        } else {
+            self.campaignProgress = CampaignProgress()
+        }
         reload(slots: slots)
     }
 
@@ -223,6 +235,13 @@ final class TrackRecordStore {
         let clamped = HairpinPreferences.clampedCrownSensitivity(scale)
         guard preferences.crownSensitivityScale != clamped else { return }
         preferences.crownSensitivityScale = clamped
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setCosmetics(_ cosmetics: CosmeticSelection) {
+        guard preferences.cosmetics != cosmetics else { return }
+        preferences.cosmetics = cosmetics
         preferences.updatedAt = Date().timeIntervalSince1970
         persistPreferences()
     }
@@ -260,6 +279,12 @@ final class TrackRecordStore {
                 changed = true
             }
         }
+        let mergedCampaign = campaignProgress.merging(incoming: payload.campaignProgress)
+        if mergedCampaign != campaignProgress {
+            campaignProgress = mergedCampaign
+            persistCampaignProgress()
+            changed = true
+        }
         return changed
     }
 
@@ -273,7 +298,11 @@ final class TrackRecordStore {
                 updatedAt: preferences.updatedAt
             )
         }
-        return CompanionSyncPayload(preferences: preferences, bestRecords: syncedRecords)
+        return CompanionSyncPayload(
+            preferences: preferences,
+            bestRecords: syncedRecords,
+            campaignProgress: campaignProgress
+        )
     }
 
     func reload(slots: [TrackSlot]) {
@@ -307,6 +336,29 @@ final class TrackRecordStore {
             }
         }
         return isNewBest
+    }
+
+    /// Records a completed Campaign Time Trial run and persists progress.
+    @discardableResult
+    func recordCampaignRun(
+        levelNumber: Int,
+        summary: RunSummary
+    ) -> (isNewBestTime: Bool, starsEarned: Int, unlockedNext: Bool) {
+        let outcome = campaignProgress.recordCompletion(
+            levelNumber: levelNumber,
+            elapsedTime: summary.elapsedTime,
+            trace: summary.trace,
+            ghost: summary.ghost,
+            isRemote: false
+        )
+        persistCampaignProgress()
+        return outcome
+    }
+
+    private func persistCampaignProgress() {
+        if let data = try? JSONEncoder().encode(campaignProgress) {
+            UserDefaults.standard.set(data, forKey: Self.campaignProgressKey)
+        }
     }
 
     private func persistPreferences() {

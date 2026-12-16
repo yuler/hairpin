@@ -9,8 +9,14 @@ struct CompanionHomeView: View {
     let store: CompanionStore
     let syncManager: PhoneSyncManager
 
+    private enum HomeModeTab: String, CaseIterable {
+        case campaign
+        case scoreAttack
+    }
+
     @State private var slots: [TrackSlot]
     @State private var tracks: [String: DailyTouge]
+    @State private var selectedTab: HomeModeTab = .campaign
     @State private var showSettings: Bool = false
     @State private var watchActionHintKey: LocalizedStringKey?
     @State private var hintClearTask: Task<Void, Never>?
@@ -54,16 +60,32 @@ struct CompanionHomeView: View {
                         .transition(.opacity)
                     }
 
-                    CompanionTracksSection(
-                        slots: slots,
-                        tracks: tracks,
-                        bestRecords: store.bestRecords,
-                        remoteBestRecords: store.remoteBestRecords,
-                        palette: palette,
-                        onStartRemote: { slot in
-                            activeRemoteSlot = slot
-                        }
-                    )
+                    Picker("home_mode_picker", selection: $selectedTab) {
+                        Text("campaign_nav_title").tag(HomeModeTab.campaign)
+                        Text("score_attack_nav_title").tag(HomeModeTab.scoreAttack)
+                    }
+                    .pickerStyle(.segmented)
+
+                    if selectedTab == .campaign {
+                        CompanionCampaignSection(
+                            progress: store.campaignProgress,
+                            palette: palette,
+                            onStartRemoteLevel: { levelNum in
+                                activeRemoteSlot = .campaign(levelNum)
+                            }
+                        )
+                    } else {
+                        CompanionTracksSection(
+                            slots: slots,
+                            tracks: tracks,
+                            bestRecords: store.bestRecords,
+                            remoteBestRecords: store.remoteBestRecords,
+                            palette: palette,
+                            onStartRemote: { slot in
+                                activeRemoteSlot = slot
+                            }
+                        )
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
@@ -105,6 +127,9 @@ struct CompanionHomeView: View {
                 track: tracks[slot.id] ?? slot.generateTrack(),
                 store: store,
                 syncManager: syncManager,
+                onSelectNextLevel: { nextLevel in
+                    activeRemoteSlot = .campaign(nextLevel)
+                },
                 onDismiss: {
                     activeRemoteSlot = nil
                 }
@@ -153,9 +178,7 @@ struct CompanionHomeView: View {
                 subtitleKey: "mode_remote_play_sub",
                 isPrimary: true
             ) {
-                if let daily = slots.first {
-                    activeRemoteSlot = daily
-                }
+                activeRemoteSlot = .campaign(store.campaignProgress.continueLevelNumber)
             }
         }
     }
@@ -216,9 +239,9 @@ struct CompanionHomeView: View {
             guard activeRemoteSlot == nil else { return }
             switch command {
             case .watchReady:
-                activeRemoteSlot = slots.first
+                activeRemoteSlot = .campaign(store.campaignProgress.continueLevelNumber)
             case .startCountdown(let slotID):
-                activeRemoteSlot = slots.first(where: { $0.id == slotID }) ?? slots.first
+                activeRemoteSlot = TrackSlot.from(slotID: slotID) ?? .campaign(store.campaignProgress.continueLevelNumber)
             default:
                 break
             }
@@ -236,9 +259,8 @@ struct CompanionHomeView: View {
             }
         } else if syncManager.isReachable {
             syncManager.push(store.makeSyncPayload())
-            if let daily = slots.first {
-                syncManager.sendRemoteCommand(.launchStandalone(slotID: daily.id))
-            }
+            let targetSlot = TrackSlot.campaign(store.campaignProgress.continueLevelNumber)
+            syncManager.sendRemoteCommand(.launchStandalone(slotID: targetSlot.id))
             showTransientHint("open_on_watch_ping_sent")
         } else {
             syncManager.push(store.makeSyncPayload())

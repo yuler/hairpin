@@ -44,10 +44,14 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let wallTapCount: Int
     public let nitroCount: Int
     public let mode: ControlMode
+    public let runMode: RunMode
+    public let elapsedTime: Double
+    public let starsEarned: Int
     public let trace: [TraceSample]
+    public let ghost: GhostRecording?
 
     private enum CodingKeys: String, CodingKey {
-        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, trace
+        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, runMode, elapsedTime, starsEarned, trace, ghost
     }
 
     public init(
@@ -59,7 +63,11 @@ public struct RunSummary: Sendable, Equatable, Codable {
         wallTapCount: Int,
         nitroCount: Int = 0,
         mode: ControlMode,
-        trace: [TraceSample]
+        runMode: RunMode = .scoreAttack30s,
+        elapsedTime: Double = RunEngine.runDuration,
+        starsEarned: Int = 0,
+        trace: [TraceSample],
+        ghost: GhostRecording? = nil
     ) {
         self.seed = seed
         self.score = score
@@ -69,7 +77,11 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.wallTapCount = wallTapCount
         self.nitroCount = nitroCount
         self.mode = mode
+        self.runMode = runMode
+        self.elapsedTime = elapsedTime
+        self.starsEarned = starsEarned
         self.trace = trace
+        self.ghost = ghost
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,15 +94,24 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.wallTapCount = try container.decode(Int.self, forKey: .wallTapCount)
         self.nitroCount = try container.decodeIfPresent(Int.self, forKey: .nitroCount) ?? 0
         self.mode = try container.decode(ControlMode.self, forKey: .mode)
+        self.runMode = try container.decodeIfPresent(RunMode.self, forKey: .runMode) ?? .scoreAttack30s
+        self.elapsedTime = try container.decodeIfPresent(Double.self, forKey: .elapsedTime) ?? RunEngine.runDuration
+        self.starsEarned = try container.decodeIfPresent(Int.self, forKey: .starsEarned) ?? 0
         self.trace = try container.decode([TraceSample].self, forKey: .trace)
+        self.ghost = try container.decodeIfPresent(GhostRecording.self, forKey: .ghost)
     }
 }
 
-/// Orchestrates a complete 30-second Daily Touge run: physics, scoring, combos,
-/// skid/spark ring buffers, look-ahead camera, and throttled haptics.
+/// Orchestrates a complete Daily Touge (30s) or Campaign Time Trial run: physics, scoring,
+/// combos, Apex Exit Boost, skid/spark ring buffers, look-ahead camera, and throttled haptics.
 public struct RunEngine: Sendable {
     public static let runDuration: Double = 30.0
+    public static let maxTimeTrialDuration: Double = 180.0
     public static let nitroDuration: Double = 1.5
+    public static let apexExitBoostDuration: Double = 0.65
+    public static let apexExitBoostMultiplier: Double = 1.18
+    public static let boostPadDuration: Double = 0.85
+    public static let boostPadMultiplier: Double = 1.28
     public static let nitroReadyThreshold: Double = 1.0
     public static let maxSkidSegments: Int = 110
     public static let maxSparks: Int = 24
@@ -98,6 +119,8 @@ public struct RunEngine: Sendable {
 
     public let track: DailyTouge
     public let mode: ControlMode
+    public let runMode: RunMode
+    public let starThresholds: StarThresholds?
     public let physicsConfig: DriftPhysicsConfig
 
     public private(set) var car: CarState
@@ -124,6 +147,23 @@ public struct RunEngine: Sendable {
         nitroRemaining > 0
     }
 
+    /// Remaining Apex Exit Boost duration in seconds (`> 0` right after clipping an apex).
+    public private(set) var apexExitBoostRemaining: Double = 0
+    /// Remaining on-road Boost Pad surge duration in seconds.
+    public private(set) var boostPadRemaining: Double = 0
+
+    public var isApexBoostActive: Bool {
+        apexExitBoostRemaining > 0
+    }
+
+    public var isBoostPadActive: Bool {
+        boostPadRemaining > 0
+    }
+
+    public var activeSurface: SurfaceType {
+        lastQuery.surface
+    }
+
     /// Countdown (> 0) for red HUD flash after a wall hit or spin-out.
     public private(set) var wallAlertTimer: Double = 0
     /// Countdown (> 0) for golden apex highlight feedback.
@@ -135,6 +175,7 @@ public struct RunEngine: Sendable {
     public private(set) var skidSegments: [SkidSegment] = []
     public private(set) var sparks: [SparkParticle] = []
     public private(set) var traceSamples: [TraceSample] = []
+    public private(set) var ghostFrames: [GhostFrame] = []
 
     private var hapticPlanner: HapticPlanner
     private var comboStepIndex: Int = 0
@@ -143,25 +184,36 @@ public struct RunEngine: Sendable {
     private var lastDriftSign: Double = 0
     private var timeSinceDrift: Double = 99
     private var kissedApexIDs: Set<Int> = []
+    private var triggeredBoostPadIDs: Set<Int> = []
     private var lastWallTapTime: Double = -10
     private var lastSlideHapticTime: Double = -10
     private var lastTraceSampleTime: Double = -10
+    private var lastGhostSampleTime: Double = -10
     private var previousLeftWheel: Vec2?
     private var previousRightWheel: Vec2?
     private var sparkRng: SplitMix64
 
     public var remainingTime: Double {
-        max(0, Self.runDuration - elapsedTime)
+        switch runMode {
+        case .scoreAttack30s:
+            return max(0, Self.runDuration - elapsedTime)
+        case .timeTrial:
+            return elapsedTime
+        }
     }
 
     public init(
         track: DailyTouge,
         mode: ControlMode,
+        runMode: RunMode = .scoreAttack30s,
+        starThresholds: StarThresholds? = nil,
         physicsConfig: DriftPhysicsConfig = .default,
         hapticInterval: Double = 0.095
     ) {
         self.track = track
         self.mode = mode
+        self.runMode = runMode
+        self.starThresholds = starThresholds
         self.physicsConfig = physicsConfig
         self.hapticPlanner = HapticPlanner(minInterval: hapticInterval)
         self.sparkRng = SplitMix64(seed: UInt64(bitPattern: Int64(track.seed.rawValue)) ^ 0x535041524B)
@@ -191,11 +243,18 @@ public struct RunEngine: Sendable {
     public mutating func step(input: SteeringFrame, dt: Double) -> HapticCue? {
         guard !isFinished else { return nil }
         let clampedDt = Math2D.clamp(dt, min: 1.0 / 240.0, max: 1.0 / 20.0)
-        elapsedTime = min(Self.runDuration, elapsedTime + clampedDt)
+        switch runMode {
+        case .scoreAttack30s:
+            elapsedTime = min(Self.runDuration, elapsedTime + clampedDt)
+        case .timeTrial:
+            elapsedTime = min(Self.maxTimeTrialDuration, elapsedTime + clampedDt)
+        }
         lastSteering = input.steering
 
         wallAlertTimer = max(0, wallAlertTimer - clampedDt)
         apexGlowTimer = max(0, apexGlowTimer - clampedDt)
+        apexExitBoostRemaining = max(0, apexExitBoostRemaining - clampedDt)
+        boostPadRemaining = max(0, boostPadRemaining - clampedDt)
 
         if input.nitroBoost && isNitroReady {
             nitroRemaining = Self.nitroDuration
@@ -211,15 +270,32 @@ public struct RunEngine: Sendable {
             nitroBoost: isNitroActive
         )
 
+        var externalBoost = 1.0
+        if isApexBoostActive {
+            externalBoost = max(externalBoost, Self.apexExitBoostMultiplier)
+        }
+        if isBoostPadActive {
+            externalBoost = max(externalBoost, Self.boostPadMultiplier)
+        }
         let result = DriftPhysics.step(
             state: &car,
             input: effectiveInput,
             dt: clampedDt,
             track: track,
-            config: physicsConfig
+            config: physicsConfig,
+            externalSpeedMultiplier: externalBoost
         )
         lastQuery = result.query
         isInSweetSpot = result.isInSweetSpot
+
+        // Trigger on-road Boost Pad once per pad.
+        if let pad = result.query.activeBoostPad, !triggeredBoostPadIDs.contains(pad.id) {
+            triggeredBoostPadIDs.insert(pad.id)
+            boostPadRemaining = Self.boostPadDuration
+            score += 200 * combo
+            hapticPlanner.enqueue(.nitroBoost)
+            spawnSparks(at: pad.centerPoint, normal: result.query.normal, count: 6, isGold: true)
+        }
 
         if isNitroActive {
             nitroRemaining = max(0, nitroRemaining - clampedDt)
@@ -233,8 +309,8 @@ public struct RunEngine: Sendable {
             maxSlipDegrees = slipDeg
         }
 
-        // 1. Wall hit / spin-out resets combo (forgiving: never ends the 30s run).
-        if result.didHitWall || result.didSpinOut {
+        // 1. Wall hit / obstacle hit / spin-out resets combo (forgiving: never ends the run).
+        if result.didHitWall || result.didHitObstacle || result.didSpinOut {
             resetCombo()
             wallAlertTimer = 0.75
             hapticPlanner.enqueue(.wallHit)
@@ -266,10 +342,10 @@ public struct RunEngine: Sendable {
         }
         wasDrifting = result.isDrifting
 
-        // 3. Apex Kiss detection (clip inner dashed apex zone while drifting).
+        // 3. Apex Kiss detection (clip inner dashed apex zone while drifting -> grants Apex Exit Boost).
         var kissedThisFrame = false
         if let apex = result.query.activeApex, !kissedApexIDs.contains(apex.id) {
-            let innerTargetOffset = apex.turnDirection * (track.halfWidth - 9.0)
+            let innerTargetOffset = apex.turnDirection * (result.query.halfWidth - 9.0)
             let distToInnerLine = abs(result.query.lateralOffset - innerTargetOffset)
             if distToInnerLine <= 13.0 && slipDeg >= 12.0 {
                 kissedApexIDs.insert(apex.id)
@@ -277,6 +353,7 @@ public struct RunEngine: Sendable {
                 advanceCombo()
                 score += 450 * combo
                 apexGlowTimer = 0.85
+                apexExitBoostRemaining = Self.apexExitBoostDuration
                 kissedThisFrame = true
                 hapticPlanner.enqueue(.apexKiss)
                 spawnSparks(at: apex.peakPoint, normal: result.query.normal, count: 5, isGold: true)
@@ -323,9 +400,26 @@ public struct RunEngine: Sendable {
                 isApex: apexGlowTimer > 0 || kissedThisFrame
             ))
         }
+        if runMode == .timeTrial && (elapsedTime - lastGhostSampleTime >= 0.125 || isFinished) {
+            lastGhostSampleTime = elapsedTime
+            ghostFrames.append(GhostFrame(
+                time: elapsedTime,
+                x: car.position.x,
+                y: car.position.y,
+                heading: car.carHeading
+            ))
+        }
 
-        if elapsedTime >= Self.runDuration {
-            isFinished = true
+        switch runMode {
+        case .scoreAttack30s:
+            if elapsedTime >= Self.runDuration {
+                isFinished = true
+            }
+        case .timeTrial:
+            if result.query.isPastFinish || elapsedTime >= Self.maxTimeTrialDuration {
+                isFinished = true
+                hapticPlanner.enqueue(.apexKiss)
+            }
         }
 
         return hapticPlanner.flush(at: elapsedTime)
@@ -341,7 +435,13 @@ public struct RunEngine: Sendable {
 
     /// Builds the final run summary for ResultView & persistence.
     public func makeSummary() -> RunSummary {
-        RunSummary(
+        let stars: Int
+        if runMode == .timeTrial, let thresholds = starThresholds {
+            stars = thresholds.stars(for: elapsedTime)
+        } else {
+            stars = 0
+        }
+        return RunSummary(
             seed: track.seed,
             score: score,
             maxCombo: maxCombo,
@@ -350,7 +450,11 @@ public struct RunEngine: Sendable {
             wallTapCount: wallTapCount,
             nitroCount: nitroCount,
             mode: mode,
-            trace: normalizedTraceSamples()
+            runMode: runMode,
+            elapsedTime: elapsedTime,
+            starsEarned: stars,
+            trace: normalizedTraceSamples(),
+            ghost: runMode == .timeTrial && !ghostFrames.isEmpty ? GhostRecording(frames: ghostFrames) : nil
         )
     }
 

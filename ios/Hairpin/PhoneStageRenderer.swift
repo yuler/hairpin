@@ -9,6 +9,9 @@ enum PhoneStageRenderer {
         size: CGSize,
         engine: RunEngine,
         palette: CompanionPalette,
+        chapterTheme: ChapterTheme? = nil,
+        ghostRecording: GhostRecording? = nil,
+        cosmetics: CosmeticSelection = .default,
         isHandbrakeActive: Bool,
         cameraPosition: Vec2,
         cameraWorldRotation: Double,
@@ -39,33 +42,118 @@ enum PhoneStageRenderer {
             drawNitroSpeedLines(context: context, size: size, elapsed: engine.elapsedTime, cyan: palette.accentCyan)
         }
 
-        // 2. Visible track slice around current segment index (expanded for Overview mode).
+        // 2. Visible track slice around current segment index (supports variable road width).
         let pts = engine.track.points
         guard pts.count >= 2 else { return }
         let idx = engine.car.trackSegmentIndex
         let startIdx = max(0, idx - 54)
         let endIdx = min(pts.count - 1, idx + 128)
 
-        var roadPath = Path()
-        roadPath.move(to: toScreen(pts[startIdx].position))
+        let roadWallColor = chapterTheme.map {
+            Color(red: $0.rail.r, green: $0.rail.g, blue: $0.rail.b, opacity: $0.rail.a)
+        } ?? (palette.isDark ? Color.white.opacity(0.84) : Color(red: 17 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.78))
+        let roadAsphaltColor = chapterTheme.map {
+            Color(red: $0.asphalt.r, green: $0.asphalt.g, blue: $0.asphalt.b, opacity: $0.asphalt.a)
+        } ?? (palette.isDark ? Color(red: 7 / 255, green: 7 / 255, blue: 10 / 255) : Color(red: 239 / 255, green: 239 / 255, blue: 234 / 255))
+
+        var roadPoly = Path()
+        var leftRail = Path()
+        var rightRail = Path()
+
+        let firstPt = pts[startIdx]
+        let firstL = toScreen(firstPt.position - firstPt.normal * firstPt.halfWidth)
+        let firstR = toScreen(firstPt.position + firstPt.normal * firstPt.halfWidth)
+        roadPoly.move(to: firstL)
+        leftRail.move(to: firstL)
+        rightRail.move(to: firstR)
+
         for i in (startIdx + 1)...endIdx {
-            roadPath.addLine(to: toScreen(pts[i].position))
+            let pt = pts[i]
+            let l = toScreen(pt.position - pt.normal * pt.halfWidth)
+            let r = toScreen(pt.position + pt.normal * pt.halfWidth)
+            roadPoly.addLine(to: l)
+            leftRail.addLine(to: l)
+            rightRail.addLine(to: r)
+        }
+        for i in stride(from: endIdx, through: startIdx, by: -1) {
+            let pt = pts[i]
+            roadPoly.addLine(to: toScreen(pt.position + pt.normal * pt.halfWidth))
+        }
+        roadPoly.closeSubpath()
+
+        context.fill(roadPoly, with: .color(roadAsphaltColor))
+
+        // 2a. Surface grip zones (wet / gravel / ice).
+        for i in startIdx..<endIdx {
+            let pt0 = pts[i]
+            guard pt0.surface != .asphalt else { continue }
+            let pt1 = pts[i + 1]
+            let tint: Color = switch pt0.surface {
+            case .asphalt: .clear
+            case .wet: Color(red: 0.16, green: 0.56, blue: 0.96).opacity(0.24)
+            case .gravel: Color(red: 0.78, green: 0.62, blue: 0.38).opacity(0.26)
+            case .ice: Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.30)
+            }
+            var quad = Path()
+            quad.move(to: toScreen(pt0.position - pt0.normal * pt0.halfWidth))
+            quad.addLine(to: toScreen(pt1.position - pt1.normal * pt1.halfWidth))
+            quad.addLine(to: toScreen(pt1.position + pt1.normal * pt1.halfWidth))
+            quad.addLine(to: toScreen(pt0.position + pt0.normal * pt0.halfWidth))
+            quad.closeSubpath()
+            context.fill(quad, with: .color(tint))
         }
 
-        let fullWidth = CGFloat(engine.track.halfWidth * 2.0) * scale
-        let roadWallColor = palette.isDark ? Color.white.opacity(0.84) : Color(red: 17 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.78)
-        let roadAsphaltColor = palette.isDark ? Color(red: 7 / 255, green: 7 / 255, blue: 10 / 255) : Color(red: 239 / 255, green: 239 / 255, blue: 234 / 255)
+        context.stroke(leftRail, with: .color(roadWallColor), style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round))
+        context.stroke(rightRail, with: .color(roadWallColor), style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round))
 
-        context.stroke(
-            roadPath,
-            with: .color(roadWallColor),
-            style: StrokeStyle(lineWidth: fullWidth + 4.5 * scale, lineCap: .round, lineJoin: .round)
-        )
-        context.stroke(
-            roadPath,
-            with: .color(roadAsphaltColor),
-            style: StrokeStyle(lineWidth: fullWidth - 1.0, lineCap: .round, lineJoin: .round)
-        )
+        // 2a-ii. Boost Pads & Road Obstacles.
+        for pad in engine.track.boostPads {
+            guard abs(pad.distance - engine.lastQuery.distanceAlongTrack) <= 460 else { continue }
+            drawBoostPad(context: context, pad: pad, scale: scale, toScreen: toScreen, color: palette.accentCyan)
+        }
+        for obs in engine.track.obstacles {
+            guard abs(obs.distance - engine.lastQuery.distanceAlongTrack) <= 460 else { continue }
+            let p = toScreen(obs.position)
+            let r = CGFloat(obs.radius) * scale
+            context.fill(
+                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                with: .color(palette.accentRed)
+            )
+            context.stroke(
+                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                with: .color(palette.accentGold),
+                lineWidth: 1.8 * scale
+            )
+        }
+
+        // 2b. Optional onboarding racing guide line.
+        let guidePts = engine.track.guideLinePoints
+        if guidePts.count >= 2 {
+            let gStart = min(guidePts.count - 1, startIdx)
+            let gEnd = min(guidePts.count - 1, endIdx)
+            if gEnd > gStart {
+                var guidePath = Path()
+                guidePath.move(to: toScreen(guidePts[gStart]))
+                for i in (gStart + 1)...gEnd {
+                    guidePath.addLine(to: toScreen(guidePts[i]))
+                }
+                context.stroke(
+                    guidePath,
+                    with: .color(palette.accentCyan.opacity(0.32)),
+                    style: StrokeStyle(lineWidth: 1.8 * scale, lineCap: .round, dash: [6 * scale, 7 * scale])
+                )
+            }
+        }
+
+        // 2c. Checkered finish gate in Time Trial mode.
+        if engine.runMode == .timeTrial {
+            let finishDist = engine.track.finishDistance
+            if finishDist >= engine.lastQuery.distanceAlongTrack - 220
+                && finishDist <= engine.lastQuery.distanceAlongTrack + 520 {
+                let fp = engine.track.sample(atDistance: finishDist)
+                drawCheckeredGate(context: context, point: fp, toScreen: toScreen)
+            }
+        }
 
         // 3. Golden dashed inner apex zones.
         for zone in engine.track.apexZones {
@@ -96,7 +184,10 @@ enum PhoneStageRenderer {
             drawCornerChevrons(context: context, size: size, turnDirection: warning.turnDirection, color: palette.accentCyan)
         }
 
-        // 5. Skid marks.
+        // 5. Skid marks (tinted by equipped TrailStyle).
+        let trailBase = cosmetics.trail == .classic
+            ? (palette.isDark ? Color.white : Color.black)
+            : Color(red: cosmetics.trail.primaryColor.r, green: cosmetics.trail.primaryColor.g, blue: cosmetics.trail.primaryColor.b)
         let skidCount = engine.skidSegments.count
         for (i, seg) in engine.skidSegments.enumerated() {
             let ageAlpha = Double(i + 1) / Double(max(1, skidCount))
@@ -106,7 +197,7 @@ enum PhoneStageRenderer {
             } else {
                 switch seg.color {
                 case .normal:
-                    color = (palette.isDark ? Color.white : Color.black).opacity(0.16 + 0.34 * ageAlpha)
+                    color = trailBase.opacity((cosmetics.trail == .classic ? 0.16 : 0.30) + 0.42 * ageAlpha)
                 case .apexGold:
                     color = palette.accentGold.opacity(0.32 + 0.58 * ageAlpha)
                 case .wallRed:
@@ -134,12 +225,27 @@ enum PhoneStageRenderer {
             )
         }
 
-        // 7. Player car with brake lights & Nitro exhaust flame (rotated into camera space).
+        // 6b. Personal Best Ghost Car.
+        if let ghost = ghostRecording, let frame = ghost.sample(at: engine.elapsedTime) {
+            drawGhostCar(
+                context: context,
+                center: toScreen(frame.position),
+                heading: frame.heading + cameraWorldRotation,
+                scale: scale,
+                tint: palette.accentCyan
+            )
+        }
+
+        // 7. Player car with equipped CarLivery, brake lights & Nitro exhaust flame.
+        let liveryColor: Color = cosmetics.livery == .stock
+            ? (palette.isDark ? Color.white : Color(red: 24 / 255, green: 24 / 255, blue: 28 / 255))
+            : Color(red: cosmetics.livery.primaryColor.r, green: cosmetics.livery.primaryColor.g, blue: cosmetics.livery.primaryColor.b)
         drawCar(
             context: context,
             center: toScreen(engine.car.position),
             heading: engine.car.carHeading + cameraWorldRotation,
             scale: scale,
+            liveryColor: liveryColor,
             palette: palette,
             isHandbrakeActive: isHandbrakeActive,
             isNitroActive: engine.isNitroActive,
@@ -147,11 +253,75 @@ enum PhoneStageRenderer {
         )
     }
 
+    private static func drawGhostCar(
+        context: GraphicsContext,
+        center: CGPoint,
+        heading: Double,
+        scale: CGFloat,
+        tint: Color
+    ) {
+        var ctx = context
+        ctx.translateBy(x: center.x, y: center.y)
+        ctx.rotate(by: Angle(radians: heading + .pi / 2))
+        let w = 12.0 * scale
+        let h = 21.0 * scale
+        let path = Path(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerRadius: 3.2 * scale)
+        ctx.fill(path, with: .color(tint.opacity(0.22)))
+        ctx.stroke(path, with: .color(tint.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5 * scale, dash: [4 * scale, 3 * scale]))
+    }
+
+    private static func drawBoostPad(
+        context: GraphicsContext,
+        pad: BoostPad,
+        scale: CGFloat,
+        toScreen: (Vec2) -> CGPoint,
+        color: Color
+    ) {
+        let norm = pad.tangent.rightNormal
+        let halfW = pad.width * 0.45
+        for step in [-9.0, 0.0, 9.0] {
+            let base = pad.centerPoint + pad.tangent * step
+            let left = toScreen(base - norm * halfW - pad.tangent * 4.0)
+            let tip = toScreen(base + pad.tangent * 5.0)
+            let right = toScreen(base + norm * halfW - pad.tangent * 4.0)
+            var chev = Path()
+            chev.move(to: left); chev.addLine(to: tip); chev.addLine(to: right)
+            context.stroke(chev, with: .color(color.opacity(0.92)), style: StrokeStyle(lineWidth: 2.4 * scale, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    private static func drawCheckeredGate(
+        context: GraphicsContext,
+        point: TrackPoint,
+        toScreen: (Vec2) -> CGPoint
+    ) {
+        let cells = 8
+        let fullW = point.halfWidth * 2.0
+        let cellW = fullW / Double(cells)
+        let depth = 5.5
+        for row in 0..<2 {
+            let along = (Double(row) - 0.5) * depth
+            for col in 0..<cells {
+                let lat0 = -point.halfWidth + Double(col) * cellW
+                let lat1 = lat0 + cellW
+                let a = toScreen(point.position + point.normal * lat0 + point.tangent * (along - depth * 0.5))
+                let b = toScreen(point.position + point.normal * lat1 + point.tangent * (along - depth * 0.5))
+                let c = toScreen(point.position + point.normal * lat1 + point.tangent * (along + depth * 0.5))
+                let d = toScreen(point.position + point.normal * lat0 + point.tangent * (along + depth * 0.5))
+                var quad = Path()
+                quad.move(to: a); quad.addLine(to: b); quad.addLine(to: c); quad.addLine(to: d); quad.closeSubpath()
+                let isLight = (row + col) % 2 == 0
+                context.fill(quad, with: .color(isLight ? Color.white : Color.black))
+            }
+        }
+    }
+
     private static func drawCar(
         context: GraphicsContext,
         center: CGPoint,
         heading: Double,
         scale: CGFloat,
+        liveryColor: Color,
         palette: CompanionPalette,
         isHandbrakeActive: Bool,
         isNitroActive: Bool,
@@ -184,7 +354,7 @@ enum PhoneStageRenderer {
         let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 3.2 * scale)
         let bodyFill: Color = isNitroActive
             ? palette.accentCyan
-            : (isInSweetSpot ? palette.accentGold : (palette.isDark ? Color.white : Color(red: 24 / 255, green: 24 / 255, blue: 28 / 255)))
+            : (isInSweetSpot ? palette.accentGold : liveryColor)
         ctx.fill(bodyPath, with: .color(bodyFill))
 
         let windshield = CGRect(x: -w * 0.33, y: -h * 0.28, width: w * 0.66, height: h * 0.28)

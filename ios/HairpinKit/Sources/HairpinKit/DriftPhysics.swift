@@ -140,8 +140,29 @@ public struct PhysicsStepResult: Sendable, Equatable {
     public let isInSweetSpot: Bool
     public let didSpinOut: Bool
     public let didHitWall: Bool
+    public let didHitObstacle: Bool
     public let isWallTapping: Bool
     public let wallContactPoint: Vec2?
+
+    public init(
+        query: TrackQuery,
+        isDrifting: Bool,
+        isInSweetSpot: Bool,
+        didSpinOut: Bool,
+        didHitWall: Bool,
+        didHitObstacle: Bool = false,
+        isWallTapping: Bool,
+        wallContactPoint: Vec2?
+    ) {
+        self.query = query
+        self.isDrifting = isDrifting
+        self.isInSweetSpot = isInSweetSpot
+        self.didSpinOut = didSpinOut
+        self.didHitWall = didHitWall
+        self.didHitObstacle = didHitObstacle
+        self.isWallTapping = isWallTapping
+        self.wallContactPoint = wallContactPoint
+    }
 }
 
 public enum DriftPhysics {
@@ -151,7 +172,8 @@ public enum DriftPhysics {
         input: SteeringFrame,
         dt: Double,
         track: DailyTouge,
-        config: DriftPhysicsConfig = .default
+        config: DriftPhysicsConfig = .default,
+        externalSpeedMultiplier: Double = 1.0
     ) -> PhysicsStepResult {
         let clampedDt = Math2D.clamp(dt, min: 1.0 / 240.0, max: 1.0 / 20.0)
         let steer = Math2D.clamp(input.steering, min: -1.0, max: 1.0)
@@ -159,22 +181,29 @@ public enum DriftPhysics {
         let wasInSweetSpot = currentSlipDeg >= config.sweetSpotMinDegrees
             && currentSlipDeg <= config.sweetSpotMaxDegrees
 
-        // 1. Update dynamic rear-tire grip.
-        var targetGrip = 1.0
+        // Sample current road surface for grip & drag modulation (Phase 2).
+        let currentQuery = track.query(point: state.position, hintIndex: state.trackSegmentIndex)
+        let surface = currentQuery.surface
+        let surfaceGrip = surface.gripMultiplier
+        let surfaceDrag = surface.dragMultiplier
+
+        // 1. Update dynamic rear-tire grip (modulated by road surface: wet / gravel / ice).
+        var targetGrip = 1.0 * surfaceGrip
+        let effectiveMinGrip = max(0.14, config.minDriftGrip * surfaceGrip)
         if input.handbrake {
-            targetGrip = config.minDriftGrip
+            targetGrip = effectiveMinGrip
         } else if abs(input.flickImpulse) > 0.1 {
-            targetGrip = config.minDriftGrip + 0.08
+            targetGrip = effectiveMinGrip + 0.08 * surfaceGrip
         } else if abs(steer) > 0.55 || currentSlipDeg >= 16.0 {
             let slipFactor = Math2D.clamp(currentSlipDeg / 48.0, min: 0, max: 1)
-            targetGrip = Math2D.lerp(0.62, config.minDriftGrip + 0.10, t: slipFactor)
+            targetGrip = Math2D.lerp(0.62 * surfaceGrip, effectiveMinGrip + 0.10 * surfaceGrip, t: slipFactor)
         }
 
-        let gripRate = targetGrip < state.grip ? config.gripRecoveryRate * 2.6 : config.gripRecoveryRate
+        let gripRate = targetGrip < state.grip ? config.gripRecoveryRate * 2.6 : (config.gripRecoveryRate * surfaceGrip)
         state.grip = Math2D.clamp(
             state.grip + (targetGrip - state.grip) * min(1.0, gripRate * clampedDt),
-            min: config.minDriftGrip,
-            max: 1.0
+            min: effectiveMinGrip,
+            max: max(effectiveMinGrip, surfaceGrip)
         )
 
         // 2. Compute yaw rate with 20°-55° sweet-spot assist.
@@ -217,19 +246,28 @@ public enum DriftPhysics {
             state.grip = max(state.grip, 0.65)
         }
 
-        // 5. Global auto-throttle + natural drift drag + Nitro boost.
+        // 5. Global auto-throttle + natural drift drag + surface drag + Nitro/Boost.
         let slipNorm = Math2D.clamp(abs(Math2D.radiansToDegrees(state.slipAngle)) / 60.0, min: 0, max: 1)
         var accel = config.accelRate * (1.0 - 0.55 * slipNorm)
-        accel -= slipNorm * slipNorm * config.driftDragFactor
+        accel -= slipNorm * slipNorm * config.driftDragFactor * surfaceDrag
+        if surfaceDrag > 1.01 {
+            accel -= (surfaceDrag - 1.0) * 65.0
+        }
         if input.handbrake {
             accel -= config.handbrakeDragFactor
         }
+        let boostMult = max(1.0, externalSpeedMultiplier)
+        let effectiveNitro = input.nitroBoost || boostMult > 1.01
         if input.nitroBoost {
             accel += config.nitroAccelBonus
+        } else if boostMult > 1.01 {
+            accel += config.nitroAccelBonus * 0.72
         }
-        let targetMaxSpeed = input.nitroBoost ? (config.maxSpeed * config.nitroSpeedMultiplier) : config.maxSpeed
-        if !input.nitroBoost && state.speed > config.maxSpeed {
-            // Smoothly bleed excess post-nitro speed back down to standard top speed.
+        let targetMaxSpeed = input.nitroBoost
+            ? (config.maxSpeed * max(config.nitroSpeedMultiplier, boostMult))
+            : (config.maxSpeed * boostMult)
+        if !effectiveNitro && state.speed > config.maxSpeed {
+            // Smoothly bleed excess post-boost speed back down to standard top speed.
             state.speed = max(config.maxSpeed, state.speed - 56.0 * clampedDt)
         } else {
             state.speed = Math2D.clamp(state.speed + accel * clampedDt, min: config.minSpeed, max: targetMaxSpeed)
@@ -243,16 +281,35 @@ public enum DriftPhysics {
         state.trackSegmentIndex = query.segmentIndex
 
         var didHitWall = false
+        var didHitObstacle = false
         var isWallTapping = false
         var wallContact: Vec2? = nil
 
-        let maxLateral = max(4.0, track.halfWidth - config.carHalfWidth)
+        // 6b. Check road barrier / cone obstacle collision.
+        for obs in track.obstacles {
+            guard abs(obs.distance - query.distanceAlongTrack) <= obs.radius + 14.0 else { continue }
+            let delta = state.position - obs.position
+            let minDist = obs.radius + config.carHalfWidth
+            let distSq = delta.lengthSquared
+            if distSq < minDist * minDist {
+                didHitObstacle = true
+                let pushDir = distSq > 1e-6 ? (delta / distSq.squareRoot()) : (query.normal * (obs.lateralOffset >= 0 ? -1.0 : 1.0))
+                state.position = obs.position + pushDir * (minDist + 2.0)
+                state.speed = max(config.minSpeed, state.speed * 0.65)
+                wallContact = obs.position
+                query = track.query(point: state.position, hintIndex: state.trackSegmentIndex)
+                state.trackSegmentIndex = query.segmentIndex
+                break
+            }
+        }
+
+        let maxLateral = max(4.0, query.halfWidth - config.carHalfWidth)
         if abs(query.lateralOffset) > maxLateral {
             didHitWall = true
             let side: Double = query.lateralOffset >= 0 ? 1.0 : -1.0
             let clampedOffset = side * (maxLateral - 1.5)
             state.position = query.centerlinePoint + query.normal * clampedOffset
-            wallContact = query.centerlinePoint + query.normal * (side * track.halfWidth)
+            wallContact = query.centerlinePoint + query.normal * (side * query.halfWidth)
 
             // Deflect velocity & heading gently inward along the track tangent.
             let tangentAngle = query.tangent.angle
@@ -274,7 +331,7 @@ public enum DriftPhysics {
             if finalSlipDeg >= 18.0 && clearanceFromCar <= config.wallTapMargin {
                 isWallTapping = true
                 let side: Double = query.lateralOffset >= 0 ? 1.0 : -1.0
-                wallContact = query.centerlinePoint + query.normal * (side * track.halfWidth)
+                wallContact = query.centerlinePoint + query.normal * (side * query.halfWidth)
             }
         }
 
@@ -289,6 +346,7 @@ public enum DriftPhysics {
             isInSweetSpot: isInSweetSpot,
             didSpinOut: didSpinOut,
             didHitWall: didHitWall,
+            didHitObstacle: didHitObstacle,
             isWallTapping: isWallTapping,
             wallContactPoint: wallContact
         )

@@ -36,6 +36,26 @@ public struct TrackPoint: Sendable, Equatable {
     public let normal: Vec2
     public let distance: Double
     public let curvature: Double
+    public let halfWidth: Double
+    public let surface: SurfaceType
+
+    public init(
+        position: Vec2,
+        tangent: Vec2,
+        normal: Vec2,
+        distance: Double,
+        curvature: Double,
+        halfWidth: Double = DailyTouge.defaultHalfWidth,
+        surface: SurfaceType = .asphalt
+    ) {
+        self.position = position
+        self.tangent = tangent
+        self.normal = normal
+        self.distance = distance
+        self.curvature = curvature
+        self.halfWidth = halfWidth
+        self.surface = surface
+    }
 }
 
 /// Inner apex clipping zone along a hairpin or tight S-curve.
@@ -72,19 +92,28 @@ public struct TrackQuery: Sendable, Equatable {
     /// Positive when inside the road, <= 0 when touching/past a guardrail.
     public let wallClearance: Double
     public let halfWidth: Double
+    public let surface: SurfaceType
     public let progress: Double
+    public let isPastFinish: Bool
     public let activeApex: ApexZone?
     public let upcomingWarning: CornerWarning?
+    public let activeBoostPad: BoostPad?
 }
 
-/// Deterministic daily seeded 30-second mountain pass (hairpins + S-curves).
+/// Deterministic daily seeded 30-second mountain pass or segment-built campaign stage.
 public struct DailyTouge: Sendable, Equatable {
     public let seed: DailySeed
     public let halfWidth: Double
     public let points: [TrackPoint]
     public let totalLength: Double
+    /// Arc distance of the checkered finish line (`<= totalLength`, leaving smooth post-finish runoff).
+    public let finishDistance: Double
     public let apexZones: [ApexZone]
     public let cornerWarnings: [CornerWarning]
+    public let boostPads: [BoostPad]
+    public let obstacles: [TrackObstacle]
+    /// Optional racing guide line shown on early onboarding levels.
+    public let guideLinePoints: [Vec2]
 
     public static let defaultHalfWidth: Double = 32.0
     public static let nominalSpeed: Double = 112.0
@@ -93,15 +122,24 @@ public struct DailyTouge: Sendable, Equatable {
         seed: DailySeed,
         halfWidth: Double = DailyTouge.defaultHalfWidth,
         points: [TrackPoint],
+        finishDistance: Double? = nil,
         apexZones: [ApexZone],
-        cornerWarnings: [CornerWarning]
+        cornerWarnings: [CornerWarning],
+        boostPads: [BoostPad] = [],
+        obstacles: [TrackObstacle] = [],
+        guideLinePoints: [Vec2] = []
     ) {
         self.seed = seed
         self.halfWidth = halfWidth
         self.points = points
-        self.totalLength = points.last?.distance ?? 0
+        let total = points.last?.distance ?? 0
+        self.totalLength = total
+        self.finishDistance = finishDistance ?? (total * 0.86)
         self.apexZones = apexZones
         self.cornerWarnings = cornerWarnings
+        self.boostPads = boostPads
+        self.obstacles = obstacles
+        self.guideLinePoints = guideLinePoints
     }
 
     /// Generates a ~30s continuous mountain pass (~4,200 world units including runoff) from `seed` and `profile`.
@@ -156,12 +194,12 @@ public struct DailyTouge: Sendable, Equatable {
         // Sample Catmull-Rom spline into evenly spaced polyline vertices.
         let rawSamples = sampleCatmullRom(controls: controls, subdivisionsPerSpan: 14)
         let resampled = resampleUniform(rawSamples, spacing: 10.0)
-        let trackPoints = buildTrackPoints(from: resampled)
+        let trackPoints = buildTrackPoints(from: resampled, defaultHalfWidth: halfWidth)
 
         // Extract apex zones and 0.5s pre-corner chevron triggers from curvature peaks.
         let (apexZones, warnings) = extractApexZonesAndWarnings(
             points: trackPoints,
-            halfWidth: halfWidth
+            defaultHalfWidth: halfWidth
         )
 
         return DailyTouge(
@@ -185,9 +223,12 @@ public struct DailyTouge: Sendable, Equatable {
                 distanceAlongTrack: 0,
                 wallClearance: halfWidth,
                 halfWidth: halfWidth,
+                surface: .asphalt,
                 progress: 0,
+                isPastFinish: false,
                 activeApex: nil,
-                upcomingWarning: nil
+                upcomingWarning: nil,
+                activeBoostPad: nil
             )
         }
 
@@ -226,8 +267,11 @@ public struct DailyTouge: Sendable, Equatable {
         let projectedCenter = p.position + p.tangent * along
         let lateral = (point - projectedCenter).dot(p.normal)
         let distanceAlong = Math2D.clamp(p.distance + along, min: 0, max: totalLength)
-        let clearance = halfWidth - abs(lateral)
-        let progress = totalLength > 0 ? Math2D.clamp(distanceAlong / totalLength, min: 0, max: 1) : 0
+        let localHalfWidth = p.halfWidth
+        let clearance = localHalfWidth - abs(lateral)
+        let denom = max(1e-3, finishDistance > 0 ? finishDistance : totalLength)
+        let progress = Math2D.clamp(distanceAlong / denom, min: 0, max: 1)
+        let isPastFinish = finishDistance > 0 && distanceAlong >= finishDistance
 
         let activeApex = apexZones.first { zone in
             distanceAlong >= zone.startDistance && distanceAlong <= zone.endDistance
@@ -235,6 +279,12 @@ public struct DailyTouge: Sendable, Equatable {
 
         let upcomingWarning = cornerWarnings.first { warning in
             distanceAlong >= warning.triggerDistance && distanceAlong <= warning.cornerDistance
+        }
+
+        let activeBoostPad = boostPads.first { pad in
+            distanceAlong >= pad.distance - pad.length * 0.5
+                && distanceAlong <= pad.distance + pad.length * 0.5
+                && abs(lateral - pad.lateralOffset) <= pad.width * 0.5 + 7.0
         }
 
         return TrackQuery(
@@ -245,10 +295,13 @@ public struct DailyTouge: Sendable, Equatable {
             lateralOffset: lateral,
             distanceAlongTrack: distanceAlong,
             wallClearance: clearance,
-            halfWidth: halfWidth,
+            halfWidth: localHalfWidth,
+            surface: p.surface,
             progress: progress,
+            isPastFinish: isPastFinish,
             activeApex: activeApex,
-            upcomingWarning: upcomingWarning
+            upcomingWarning: upcomingWarning,
+            activeBoostPad: activeBoostPad
         )
     }
 
@@ -283,15 +336,18 @@ public struct DailyTouge: Sendable, Equatable {
         let tan = Math2D.lerp(a.tangent, b.tangent, t: t).normalized
         let norm = tan.rightNormal
         let curv = Math2D.lerp(a.curvature, b.curvature, t: t)
-        return TrackPoint(position: pos, tangent: tan, normal: norm, distance: d, curvature: curv)
+        let hw = Math2D.lerp(a.halfWidth, b.halfWidth, t: t)
+        let surf = t < 0.5 ? a.surface : b.surface
+        return TrackPoint(position: pos, tangent: tan, normal: norm, distance: d, curvature: curv, halfWidth: hw, surface: surf)
     }
 
     /// Returns normalized `[0, 1] x [0, 1]` points for rendering the Home/Result mini-track silhouette.
     /// Oriented left-to-right horizontally so it fits the wide watch preview box.
     public func normalizedMiniPoints(count: Int = 64) -> [Vec2] {
         guard points.count >= 2, count >= 2 else { return [] }
-        // Use the playable 30s section (first ~85% of the track, excluding extra runoff).
-        let maxIdx = max(1, Int(Double(points.count - 1) * 0.84))
+        // Use the playable section up to finishDistance (excluding post-finish runoff).
+        let finishRatio = totalLength > 0 ? Math2D.clamp(finishDistance / totalLength, min: 0.5, max: 1.0) : 0.84
+        let maxIdx = max(1, Int(Double(points.count - 1) * finishRatio))
         var raw: [Vec2] = []
         raw.reserveCapacity(count)
         for i in 0..<count {
@@ -389,7 +445,12 @@ public struct DailyTouge: Sendable, Equatable {
         return output
     }
 
-    private static func buildTrackPoints(from positions: [Vec2]) -> [TrackPoint] {
+    internal static func buildTrackPoints(
+        from positions: [Vec2],
+        defaultHalfWidth: Double = DailyTouge.defaultHalfWidth,
+        halfWidths: [Double]? = nil,
+        surfaces: [SurfaceType]? = nil
+    ) -> [TrackPoint] {
         guard positions.count >= 2 else { return [] }
         var distances: [Double] = [0]
         distances.reserveCapacity(positions.count)
@@ -414,20 +475,25 @@ public struct DailyTouge: Sendable, Equatable {
             let dAngle = Math2D.normalizeAngle(tNext.angle - tPrev.angle)
             let dDist = max(1e-3, distances[min(positions.count - 1, i + 1)] - distances[max(0, i - 1)])
             let curvature = dAngle / dDist
+            let hw = (halfWidths != nil && i < halfWidths!.count) ? halfWidths![i] : defaultHalfWidth
+            let surf = (surfaces != nil && i < surfaces!.count) ? surfaces![i] : .asphalt
             result.append(TrackPoint(
                 position: positions[i],
                 tangent: tangents[i],
                 normal: tangents[i].rightNormal,
                 distance: distances[i],
-                curvature: curvature
+                curvature: curvature,
+                halfWidth: hw,
+                surface: surf
             ))
         }
         return result
     }
 
-    private static func extractApexZonesAndWarnings(
+    internal static func extractApexZonesAndWarnings(
         points: [TrackPoint],
-        halfWidth: Double
+        defaultHalfWidth: Double,
+        maxDistance: Double? = nil
     ) -> ([ApexZone], [CornerWarning]) {
         let curvatureThreshold = 0.0055
         let minCornerSeparation = 110.0
@@ -454,7 +520,8 @@ public struct DailyTouge: Sendable, Equatable {
                 }
 
                 let peak = points[peakIndex]
-                if peak.distance - lastPeakDist >= minCornerSeparation && peak.distance > 120 {
+                let withinFinish = maxDistance.map { peak.distance <= $0 - 50 } ?? true
+                if withinFinish && peak.distance - lastPeakDist >= minCornerSeparation && peak.distance > 120 {
                     // Positive curvature in screen coords (+X right, +Y down) means turning right (+1).
                     let turnDir: Double = peak.curvature >= 0 ? 1.0 : -1.0
                     let startIdx = max(0, peakIndex - 4)
@@ -463,11 +530,13 @@ public struct DailyTouge: Sendable, Equatable {
                     var innerArc: [Vec2] = []
                     for k in startIdx...endIdx {
                         let pt = points[k]
-                        let innerPos = pt.position + pt.normal * (turnDir * (halfWidth - 6.0))
+                        let hw = pt.halfWidth > 0 ? pt.halfWidth : defaultHalfWidth
+                        let innerPos = pt.position + pt.normal * (turnDir * (hw - 6.0))
                         innerArc.append(innerPos)
                     }
 
-                    let peakInner = peak.position + peak.normal * (turnDir * (halfWidth - 6.0))
+                    let peakHW = peak.halfWidth > 0 ? peak.halfWidth : defaultHalfWidth
+                    let peakInner = peak.position + peak.normal * (turnDir * (peakHW - 6.0))
                     let zone = ApexZone(
                         id: nextID,
                         turnDirection: turnDir,

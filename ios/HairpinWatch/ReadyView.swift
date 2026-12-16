@@ -7,6 +7,7 @@ struct ReadyView: View {
     let mode: ControlMode
     let rollMaxDegrees: Double
     let rollMonitor: WristRollMonitor
+    let slot: TrackSlot
     let onBack: () -> Void
     let onLaunch: (Double) -> Void
 
@@ -20,12 +21,14 @@ struct ReadyView: View {
         mode: ControlMode,
         rollMaxDegrees: Double,
         rollMonitor: WristRollMonitor,
+        slot: TrackSlot,
         onBack: @escaping () -> Void,
         onLaunch: @escaping (Double) -> Void
     ) {
         self.mode = mode
         self.rollMaxDegrees = rollMaxDegrees
         self.rollMonitor = rollMonitor
+        self.slot = slot
         self.onBack = onBack
         self.onLaunch = onLaunch
         self._rollFilter = State(initialValue: RollSteeringFilter(maxRollDegrees: rollMaxDegrees))
@@ -40,11 +43,11 @@ struct ReadyView: View {
             VStack(spacing: 0) {
                 // Compact mode / duration bar below native watchOS top bar
                 HStack {
-                    Text(mode == .crown ? "mode_crown" : "mode_roll")
+                    Text(slot.isCampaign ? slot.shortTag : (mode == .crown ? "mode_crown" : "mode_roll"))
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(mode == .crown ? palette.cyan : palette.gold)
                     Spacer()
-                    Text(mode == .crown ? "30.0s" : "±\(rollDegreesInt)°")
+                    Text(slot.isCampaign ? "TIME TRIAL" : (mode == .crown ? "30.0s" : "±\(rollDegreesInt)°"))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.dim)
@@ -93,25 +96,41 @@ struct ReadyView: View {
                 .monospacedDigit()
                 .foregroundStyle(palette.gold)
 
-            Text(mode == .crown ? "crown_hint" : "roll_instant_hint")
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(mode == .crown ? palette.cyanLight : palette.gold)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background((mode == .crown ? palette.cyan : palette.gold).opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke((mode == .crown ? palette.cyan : palette.gold).opacity(0.35), lineWidth: 1)
-                )
+            if let hintKey = slot.campaignLevel?.hintKey {
+                Text(LocalizedStringKey(hintKey))
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.cyanLight)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(palette.cyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(palette.cyan.opacity(0.40), lineWidth: 1)
+                    )
+            } else {
+                Text(mode == .crown ? "crown_hint" : "roll_instant_hint")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(mode == .crown ? palette.cyanLight : palette.gold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background((mode == .crown ? palette.cyan : palette.gold).opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke((mode == .crown ? palette.cyan : palette.gold).opacity(0.35), lineWidth: 1)
+                    )
 
-            Text(mode == .crown ? "crown_sub" : "roll_instant_sub")
-                .font(.system(size: 9.5, weight: .regular, design: .rounded))
-                .foregroundStyle(palette.sub)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
+                Text(mode == .crown ? "crown_sub" : "roll_instant_sub")
+                    .font(.system(size: 9.5, weight: .regular, design: .rounded))
+                    .foregroundStyle(palette.sub)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+            }
 
             Spacer(minLength: 6)
         }

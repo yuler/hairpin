@@ -16,11 +16,18 @@ final class RunSimulationController {
     init(
         track: DailyTouge,
         mode: ControlMode,
+        runMode: RunMode = .scoreAttack30s,
+        starThresholds: StarThresholds? = nil,
         neutralRoll: Double,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
         rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees
     ) {
-        self.engine = RunEngine(track: track, mode: mode)
+        self.engine = RunEngine(
+            track: track,
+            mode: mode,
+            runMode: runMode,
+            starThresholds: starThresholds
+        )
         self.crownFilter = CrownSteeringFilter(sensitivityScale: crownSensitivityScale)
         self.rollFilter = RollSteeringFilter(maxRollDegrees: rollMaxDegrees)
         if mode == .roll {
@@ -93,6 +100,9 @@ struct RunView: View {
 
     let track: DailyTouge
     let mode: ControlMode
+    let chapterTheme: ChapterTheme?
+    let ghostRecording: GhostRecording?
+    let cosmetics: CosmeticSelection
     let neutralRoll: Double
     let rollMonitor: WristRollMonitor
     let onRestart: () -> Void
@@ -110,6 +120,11 @@ struct RunView: View {
     init(
         track: DailyTouge,
         mode: ControlMode,
+        runMode: RunMode = .scoreAttack30s,
+        starThresholds: StarThresholds? = nil,
+        chapterTheme: ChapterTheme? = nil,
+        ghostRecording: GhostRecording? = nil,
+        cosmetics: CosmeticSelection = .default,
         neutralRoll: Double,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
         rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
@@ -120,6 +135,9 @@ struct RunView: View {
     ) {
         self.track = track
         self.mode = mode
+        self.chapterTheme = chapterTheme
+        self.ghostRecording = ghostRecording
+        self.cosmetics = cosmetics
         self.neutralRoll = neutralRoll
         self.rollMonitor = rollMonitor
         self.onRestart = onRestart
@@ -129,6 +147,8 @@ struct RunView: View {
             initialValue: RunSimulationController(
                 track: track,
                 mode: mode,
+                runMode: runMode,
+                starThresholds: starThresholds,
                 neutralRoll: neutralRoll,
                 crownSensitivityScale: crownSensitivityScale,
                 rollMaxDegrees: rollMaxDegrees
@@ -155,6 +175,9 @@ struct RunView: View {
                             size: size,
                             engine: eng,
                             palette: palette,
+                            chapterTheme: chapterTheme,
+                            ghostRecording: ghostRecording,
+                            cosmetics: cosmetics,
                             isHandbrakeActive: controller.handbrakeActive
                         )
                     }
@@ -331,14 +354,25 @@ struct RunView: View {
 
     private func topHudBar(engine: RunEngine, isWallAlert: Bool) -> some View {
         HStack {
-            Text(HPFormat.seconds(engine.remainingTime))
-                .foregroundStyle(palette.cyan)
-            Spacer()
-            Text(HPFormat.score(engine.score))
-                .foregroundStyle(palette.primaryText)
-            Spacer()
-            Text("x\(engine.combo)")
-                .foregroundStyle(isWallAlert ? palette.red : palette.gold)
+            if engine.runMode == .timeTrial {
+                Text(HPFormat.lapTime(engine.elapsedTime))
+                    .foregroundStyle(engine.isApexBoostActive || engine.isNitroActive ? palette.cyan : palette.primaryText)
+                Spacer()
+                Text("\(Int((engine.lastQuery.progress * 100.0).rounded()))%")
+                    .foregroundStyle(palette.gold)
+                Spacer()
+                Text(engine.isApexBoostActive ? "APEX+" : "x\(engine.combo)")
+                    .foregroundStyle(isWallAlert ? palette.red : (engine.isApexBoostActive ? palette.cyan : palette.gold))
+            } else {
+                Text(HPFormat.seconds(engine.remainingTime))
+                    .foregroundStyle(palette.cyan)
+                Spacer()
+                Text(HPFormat.score(engine.score))
+                    .foregroundStyle(palette.primaryText)
+                Spacer()
+                Text("x\(engine.combo)")
+                    .foregroundStyle(isWallAlert ? palette.red : palette.gold)
+            }
         }
         .font(.system(size: 10, weight: .bold, design: .monospaced))
         .monospacedDigit()

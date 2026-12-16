@@ -4,6 +4,7 @@ import SwiftUI
 private enum AppScreen {
     case onboarding
     case home
+    case campaignPicker
     case curatedStages
     case ready
     case running(neutralRoll: Double)
@@ -12,7 +13,9 @@ private enum AppScreen {
 }
 
 private enum LaunchOrigin {
-    case dailyHome
+    case campaignHome
+    case campaignPicker
+    case scoreAttackHome
     case curatedStages
 }
 
@@ -20,24 +23,27 @@ struct RootView: View {
     @State private var screen: AppScreen
     @State private var slots: [TrackSlot]
     @State private var tracks: [String: DailyTouge]
-    @State private var selectedSlotID: String
-    @State private var homePage: WatchHomePage = .daily
-    @State private var launchOrigin: LaunchOrigin = .dailyHome
+    @State private var activeSlot: TrackSlot
+    @State private var homePage: WatchHomePage = .campaign
+    @State private var launchOrigin: LaunchOrigin = .campaignHome
     @State private var onboardingStartsAtPractice: Bool = false
     @State private var store: TrackRecordStore
     @State private var rollMonitor = WristRollMonitor()
     @State private var syncManager = WatchSyncManager()
 
     init() {
-        let initialSlots = TrackSlot.allSlots(for: .now)
+        let initialSlots = TrackSlot.scoreAttackSlots(for: .now)
         var initialTracks: [String: DailyTouge] = [:]
         for slot in initialSlots {
             initialTracks[slot.id] = slot.generateTrack()
         }
         let initialStore = TrackRecordStore(slots: initialSlots)
+        let continueSlot = TrackSlot.campaign(initialStore.campaignProgress.continueLevelNumber)
+        initialTracks[continueSlot.id] = continueSlot.generateTrack()
+
         self._slots = State(initialValue: initialSlots)
         self._tracks = State(initialValue: initialTracks)
-        self._selectedSlotID = State(initialValue: initialSlots[0].id)
+        self._activeSlot = State(initialValue: continueSlot)
         self._store = State(initialValue: initialStore)
         self._screen = State(initialValue: initialStore.hasCompletedOnboarding ? .home : .onboarding)
     }
@@ -50,12 +56,12 @@ struct RootView: View {
         Array(slots.dropFirst())
     }
 
-    private var activeSlot: TrackSlot {
-        slots.first { $0.id == selectedSlotID } ?? slots[0]
+    private var continueLevel: CampaignLevel {
+        CampaignCatalog.level(store.campaignProgress.continueLevelNumber)
     }
 
-    private var activeTrack: DailyTouge {
-        tracks[activeSlot.id] ?? activeSlot.generateTrack()
+    private func track(for slot: TrackSlot) -> DailyTouge {
+        tracks[slot.id] ?? slot.generateTrack()
     }
 
     var body: some View {
@@ -100,24 +106,34 @@ struct RootView: View {
                         },
                         onComplete: {
                             store.hasCompletedOnboarding = true
-                            homePage = onboardingStartsAtPractice ? .settings : .daily
+                            homePage = onboardingStartsAtPractice ? .settings : .campaign
                             screen = .home
                         }
                     )
 
                 case .home:
+                    let continueSlot = TrackSlot.campaign(continueLevel.number)
                     HomeView(
+                        campaignProgress: store.campaignProgress,
+                        continueLevel: continueLevel,
+                        continueTrack: track(for: continueSlot),
                         dailySlot: dailySlot,
-                        dailyTrack: tracks[dailySlot.id] ?? dailySlot.generateTrack(),
+                        dailyTrack: track(for: dailySlot),
                         dailyBestRecord: store.bestRecords[dailySlot.id],
                         curatedStageCount: curatedSlots.count,
                         selectedPage: $homePage,
                         preferences: store.preferences,
                         isPhoneReachable: syncManager.isReachable,
+                        onStartCampaignLevel: { levelNum in
+                            launchCampaignLevel(levelNum, origin: .campaignHome)
+                        },
+                        onOpenCampaignPicker: {
+                            screen = .campaignPicker
+                        },
                         onStartDaily: {
                             refreshDailyTrackIfNeeded()
-                            selectedSlotID = dailySlot.id
-                            launchOrigin = .dailyHome
+                            activeSlot = dailySlot
+                            launchOrigin = .scoreAttackHome
                             screen = .ready
                         },
                         onSelectLanguage: { language in
@@ -128,6 +144,10 @@ struct RootView: View {
                             store.setControlMode(mode)
                             syncManager.push(store.makeSyncPayload())
                         },
+                        onSelectCosmetics: { cosmetics in
+                            store.setCosmetics(cosmetics)
+                            syncManager.push(store.makeSyncPayload())
+                        },
                         onOpenOnboarding: {
                             onboardingStartsAtPractice = true
                             screen = .onboarding
@@ -135,8 +155,21 @@ struct RootView: View {
                         onOpenCuratedStages: {
                             screen = .curatedStages
                         },
-                        onOpenRemoteControl: {
-                            screen = .remoteControl(initialSlotID: dailySlot.id)
+                        onOpenRemoteControl: { slot in
+                            screen = .remoteControl(initialSlotID: slot.id)
+                        }
+                    )
+
+                case .campaignPicker:
+                    CampaignPickerView(
+                        progress: store.campaignProgress,
+                        initialChapter: continueLevel.chapter,
+                        onSelectLevel: { levelNum in
+                            launchCampaignLevel(levelNum, origin: .campaignPicker)
+                        },
+                        onBack: {
+                            homePage = .campaign
+                            screen = .home
                         }
                     )
 
@@ -146,12 +179,12 @@ struct RootView: View {
                         tracks: tracks,
                         bestRecords: store.bestRecords,
                         onSelectStage: { slot in
-                            selectedSlotID = slot.id
+                            activeSlot = slot
                             launchOrigin = .curatedStages
                             screen = .ready
                         },
                         onBack: {
-                            homePage = .settings
+                            homePage = .scoreAttack
                             screen = .home
                         }
                     )
@@ -161,6 +194,7 @@ struct RootView: View {
                         mode: store.controlMode,
                         rollMaxDegrees: store.rollMaxDegrees,
                         rollMonitor: rollMonitor,
+                        slot: activeSlot,
                         onBack: returnToLaunchOrigin,
                         onLaunch: { neutralRoll in
                             screen = .running(neutralRoll: neutralRoll)
@@ -169,8 +203,13 @@ struct RootView: View {
 
                 case .running(let neutralRoll):
                     RunView(
-                        track: activeTrack,
+                        track: track(for: activeSlot),
                         mode: store.controlMode,
+                        runMode: activeSlot.runMode,
+                        starThresholds: activeSlot.campaignLevel?.starThresholds,
+                        chapterTheme: activeSlot.campaignLevel.map { ChapterTheme.theme(for: $0.chapter) },
+                        ghostRecording: activeSlot.campaignLevel.flatMap { store.campaignProgress.records[$0.number]?.bestGhost },
+                        cosmetics: store.preferences.cosmetics,
                         neutralRoll: neutralRoll,
                         crownSensitivityScale: store.crownSensitivityScale,
                         rollMaxDegrees: store.rollMaxDegrees,
@@ -181,21 +220,45 @@ struct RootView: View {
                         },
                         onExit: returnToLaunchOrigin,
                         onFinish: { summary in
-                            let isNewBest = store.record(summary: summary, for: activeSlot)
-                            if isNewBest {
+                            let isNewBest: Bool
+                            if case .campaign(let levelNum) = activeSlot {
+                                let outcome = store.recordCampaignRun(levelNumber: levelNum, summary: summary)
+                                isNewBest = outcome.isNewBestTime
                                 syncManager.push(store.makeSyncPayload())
+                                // Pre-cache next level track for snappy "Next Level" transition.
+                                if levelNum < CampaignCatalog.totalLevels {
+                                    let nextSlot = TrackSlot.campaign(levelNum + 1)
+                                    tracks[nextSlot.id] = nextSlot.generateTrack()
+                                }
+                            } else {
+                                isNewBest = store.record(summary: summary, for: activeSlot)
+                                if isNewBest {
+                                    syncManager.push(store.makeSyncPayload())
+                                }
                             }
                             screen = .result(summary: summary, isNewBest: isNewBest)
                         }
                     )
 
                 case .result(let summary, let isNewBest):
+                    let nextAction: (() -> Void)? = {
+                        guard case .campaign(let levelNum) = activeSlot,
+                              levelNum < CampaignCatalog.totalLevels,
+                              store.campaignProgress.isUnlocked(levelNum + 1) else {
+                            return nil
+                        }
+                        return {
+                            launchCampaignLevel(levelNum + 1, origin: launchOrigin)
+                        }
+                    }()
+
                     ResultView(
                         slot: activeSlot,
-                        track: activeTrack,
+                        track: track(for: activeSlot),
                         summary: summary,
                         isNewBest: isNewBest,
                         currentMode: store.controlMode,
+                        onNextLevel: nextAction,
                         onRaceAgain: {
                             refreshDailyTrackIfNeeded()
                             screen = .ready
@@ -240,6 +303,16 @@ struct RootView: View {
         }
     }
 
+    private func launchCampaignLevel(_ levelNumber: Int, origin: LaunchOrigin) {
+        let slot = TrackSlot.campaign(levelNumber)
+        if tracks[slot.id] == nil {
+            tracks[slot.id] = slot.generateTrack()
+        }
+        activeSlot = slot
+        launchOrigin = origin
+        screen = .ready
+    }
+
     private func attachIdleRemoteCommandHandler() {
         syncManager.setRemoteCommandHandler { command in
             switch command {
@@ -248,8 +321,12 @@ struct RootView: View {
                 screen = .remoteControl(initialSlotID: slotID)
             case .launchStandalone(let slotID):
                 refreshDailyTrackIfNeeded()
-                selectedSlotID = slots.first(where: { $0.id == slotID })?.id ?? dailySlot.id
-                launchOrigin = .dailyHome
+                let resolved = TrackSlot.from(slotID: slotID) ?? TrackSlot.campaign(continueLevel.number)
+                if tracks[resolved.id] == nil {
+                    tracks[resolved.id] = resolved.generateTrack()
+                }
+                activeSlot = resolved
+                launchOrigin = resolved.isCampaign ? .campaignHome : .scoreAttackHome
                 WatchHaptics.play(.driftStart)
                 screen = .ready
             case .startCountdown(let slotID):
@@ -263,11 +340,21 @@ struct RootView: View {
     private func returnToLaunchOrigin() {
         refreshDailyTrackIfNeeded()
         switch launchOrigin {
+        case .campaignHome:
+            homePage = .campaign
+            let nextSlot = TrackSlot.campaign(continueLevel.number)
+            if tracks[nextSlot.id] == nil {
+                tracks[nextSlot.id] = nextSlot.generateTrack()
+            }
+            activeSlot = nextSlot
+            screen = .home
+        case .campaignPicker:
+            screen = .campaignPicker
         case .curatedStages:
             screen = .curatedStages
-        case .dailyHome:
-            homePage = .daily
-            selectedSlotID = dailySlot.id
+        case .scoreAttackHome:
+            homePage = .scoreAttack
+            activeSlot = dailySlot
             screen = .home
         }
     }
@@ -277,12 +364,12 @@ struct RootView: View {
         let todaySlot = TrackSlot.daily(today)
         guard let first = slots.first, first != todaySlot else { return }
 
-        let wasOnDaily = (selectedSlotID == first.id)
+        let wasOnDaily = (activeSlot.id == first.id)
         tracks.removeValue(forKey: first.id)
         slots[0] = todaySlot
         tracks[todaySlot.id] = todaySlot.generateTrack()
         if wasOnDaily {
-            selectedSlotID = todaySlot.id
+            activeSlot = todaySlot
         }
         store.reload(slots: slots)
     }

@@ -9,6 +9,7 @@ struct RemoteRaceView: View {
     let track: DailyTouge
     let store: CompanionStore
     let syncManager: PhoneSyncManager
+    let onSelectNextLevel: ((Int) -> Void)?
     let onDismiss: () -> Void
 
     @State private var phase: RemoteSessionPhase = .lobby
@@ -26,17 +27,21 @@ struct RemoteRaceView: View {
         track: DailyTouge,
         store: CompanionStore,
         syncManager: PhoneSyncManager,
+        onSelectNextLevel: ((Int) -> Void)? = nil,
         onDismiss: @escaping () -> Void
     ) {
         self.slot = slot
         self.track = track
         self.store = store
         self.syncManager = syncManager
+        self.onSelectNextLevel = onSelectNextLevel
         self.onDismiss = onDismiss
         self._controller = State(
             initialValue: RemoteRaceController(
                 track: track,
                 mode: store.controlMode,
+                runMode: slot.runMode,
+                starThresholds: slot.campaignLevel?.starThresholds,
                 cameraMode: store.remoteCameraMode
             )
         )
@@ -69,11 +74,21 @@ struct RemoteRaceView: View {
             case .countdown, .running, .paused:
                 raceStageView
             case .finished:
+                let nextLevelAction: (() -> Void)? = {
+                    guard case .campaign(let num) = slot,
+                          num < CampaignCatalog.totalLevels,
+                          store.campaignProgress.isUnlocked(num + 1),
+                          let onSelectNextLevel else {
+                        return nil
+                    }
+                    return { onSelectNextLevel(num + 1) }
+                }()
                 RemoteResultView(
                     palette: palette,
                     summary: finalSummary,
                     isNewRemoteBest: isNewRemoteBest,
                     onExit: exitRemoteSession,
+                    onNextLevel: nextLevelAction,
                     onPlayAgain: {
                         restartRun(notifyWatch: !useDebugControls)
                     }
@@ -114,6 +129,9 @@ struct RemoteRaceView: View {
                             size: size,
                             engine: eng,
                             palette: darkStagePalette,
+                            chapterTheme: slot.campaignLevel.map { ChapterTheme.theme(for: $0.chapter) },
+                            ghostRecording: slot.campaignLevel.flatMap { store.campaignProgress.records[$0.number]?.bestGhost },
+                            cosmetics: store.preferences.cosmetics,
                             isHandbrakeActive: controller.isHandbrakeActive,
                             cameraPosition: controller.cameraPosition,
                             cameraWorldRotation: controller.cameraWorldRotation,
@@ -217,10 +235,17 @@ struct RemoteRaceView: View {
                 }
             } else {
                 PhoneGlassCapsule(forceDarkSurface: true) {
-                    Text(String(format: "%.1fs", engine.remainingTime))
-                        .font(.system(size: 17, weight: .heavy, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(engine.isNitroActive ? palette.accentCyan : .white)
+                    if engine.runMode == .timeTrial {
+                        Text(String(format: "%.2fs", engine.elapsedTime))
+                            .font(.system(size: 17, weight: .heavy, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(engine.isNitroActive || engine.isApexBoostActive ? palette.accentCyan : .white)
+                    } else {
+                        Text(String(format: "%.1fs", engine.remainingTime))
+                            .font(.system(size: 17, weight: .heavy, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(engine.isNitroActive ? palette.accentCyan : .white)
+                    }
                 }
             }
 
@@ -237,10 +262,19 @@ struct RemoteRaceView: View {
                         Text("⚡ BOOST")
                             .font(.system(size: 13, weight: .black, design: .monospaced))
                             .foregroundStyle(palette.accentCyan)
+                    } else if engine.isApexBoostActive {
+                        Text("APEX+")
+                            .font(.system(size: 13, weight: .black, design: .monospaced))
+                            .foregroundStyle(palette.accentCyan)
                     } else if controller.isHandbrakeActive {
                         Text("BRAKE")
                             .font(.system(size: 13, weight: .black, design: .monospaced))
                             .foregroundStyle(palette.accentRed)
+                    } else if engine.runMode == .timeTrial {
+                        Text("\(Int((engine.lastQuery.progress * 100.0).rounded()))%")
+                            .font(.system(size: 14, weight: .heavy, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.accentGold)
                     } else {
                         Text(engine.score.formatted(.number.grouping(.automatic)))
                             .font(.system(size: 14, weight: .heavy, design: .monospaced))
@@ -462,7 +496,14 @@ struct RemoteRaceView: View {
                 pauseRun(disconnected: true, notifyWatch: false)
             },
             onFinish: { summary in
-                let newBest = store.recordRemoteRun(slotID: slot.id, summary: summary)
+                let newBest: Bool
+                if case .campaign(let levelNum) = slot {
+                    let outcome = store.recordRemoteCampaignRun(levelNumber: levelNum, summary: summary)
+                    newBest = outcome.isNewBestTime
+                    syncManager.push(store.makeSyncPayload())
+                } else {
+                    newBest = store.recordRemoteRun(slotID: slot.id, summary: summary)
+                }
                 finalSummary = summary
                 isNewRemoteBest = newBest
                 phase = .finished
@@ -482,7 +523,13 @@ struct RemoteRaceView: View {
 
     private func startCountdown(notifyWatch: Bool) {
         countdownTask?.cancel()
-        controller.reset(track: track, mode: store.controlMode, cameraMode: store.remoteCameraMode)
+        controller.reset(
+            track: track,
+            mode: store.controlMode,
+            runMode: slot.runMode,
+            starThresholds: slot.campaignLevel?.starThresholds,
+            cameraMode: store.remoteCameraMode
+        )
         finalSummary = nil
         isNewRemoteBest = false
         isDisconnectedPause = false
