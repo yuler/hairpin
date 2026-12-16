@@ -22,6 +22,7 @@ struct RootView: View {
     @State private var selectedSlotID: String
     @State private var homePage: WatchHomePage = .daily
     @State private var launchOrigin: LaunchOrigin = .dailyHome
+    @State private var onboardingStartsAtPractice: Bool = false
     @State private var store: TrackRecordStore
     @State private var rollMonitor = WristRollMonitor()
     @State private var syncManager = WatchSyncManager()
@@ -56,11 +57,6 @@ struct RootView: View {
         tracks[activeSlot.id] ?? activeSlot.generateTrack()
     }
 
-    private var isShowingCuratedStages: Bool {
-        if case .curatedStages = screen { return true }
-        return false
-    }
-
     var body: some View {
         // Apple Watch permanently stays pure OLED dark per watchOS HIG.
         let palette = HPThemePalette.dark
@@ -73,13 +69,37 @@ struct RootView: View {
                 case .onboarding:
                     OnboardingView(
                         initialMode: store.controlMode,
+                        crownSensitivityScale: store.crownSensitivityScale,
+                        rollMaxDegrees: store.rollMaxDegrees,
+                        startAtPractice: onboardingStartsAtPractice,
                         rollMonitor: rollMonitor,
                         onSelectMode: { mode in
                             store.setControlMode(mode)
                             syncManager.push(store.makeSyncPayload())
                         },
+                        onStepCrownSensitivity: { delta in
+                            let next = HairpinPreferences.steppedCrownSensitivity(
+                                from: store.crownSensitivityScale,
+                                by: delta
+                            )
+                            store.setCrownSensitivityScale(next)
+                            syncManager.push(store.makeSyncPayload())
+                        },
+                        onStepRollSensitivity: { delta in
+                            let next = HairpinPreferences.steppedRollMaxDegrees(
+                                from: store.rollMaxDegrees,
+                                by: delta
+                            )
+                            store.setRollMaxDegrees(next)
+                            syncManager.push(store.makeSyncPayload())
+                        },
+                        onBack: {
+                            homePage = .settings
+                            screen = .home
+                        },
                         onComplete: {
                             store.hasCompletedOnboarding = true
+                            homePage = onboardingStartsAtPractice ? .settings : .daily
                             screen = .home
                         }
                     )
@@ -108,6 +128,7 @@ struct RootView: View {
                             syncManager.push(store.makeSyncPayload())
                         },
                         onOpenOnboarding: {
+                            onboardingStartsAtPractice = true
                             screen = .onboarding
                         },
                         onOpenCuratedStages: {
@@ -134,25 +155,9 @@ struct RootView: View {
                 case .ready:
                     ReadyView(
                         mode: store.controlMode,
-                        crownSensitivityScale: store.crownSensitivityScale,
                         rollMaxDegrees: store.rollMaxDegrees,
                         rollMonitor: rollMonitor,
-                        onStepCrownSensitivity: { delta in
-                            let next = HairpinPreferences.steppedCrownSensitivity(
-                                from: store.crownSensitivityScale,
-                                by: delta
-                            )
-                            store.setCrownSensitivityScale(next)
-                            syncManager.push(store.makeSyncPayload())
-                        },
-                        onStepRollSensitivity: { delta in
-                            let next = HairpinPreferences.steppedRollMaxDegrees(
-                                from: store.rollMaxDegrees,
-                                by: delta
-                            )
-                            store.setRollMaxDegrees(next)
-                            syncManager.push(store.makeSyncPayload())
-                        },
+                        onBack: returnToLaunchOrigin,
                         onLaunch: { neutralRoll in
                             screen = .running(neutralRoll: neutralRoll)
                         }
@@ -166,6 +171,11 @@ struct RootView: View {
                         crownSensitivityScale: store.crownSensitivityScale,
                         rollMaxDegrees: store.rollMaxDegrees,
                         rollMonitor: rollMonitor,
+                        onRestart: {
+                            refreshDailyTrackIfNeeded()
+                            screen = .ready
+                        },
+                        onExit: returnToLaunchOrigin,
                         onFinish: { summary in
                             let isNewBest = store.record(summary: summary, for: activeSlot)
                             if isNewBest {
@@ -186,17 +196,7 @@ struct RootView: View {
                             refreshDailyTrackIfNeeded()
                             screen = .ready
                         },
-                        onBackHome: {
-                            refreshDailyTrackIfNeeded()
-                            switch launchOrigin {
-                            case .curatedStages:
-                                screen = .curatedStages
-                            case .dailyHome:
-                                homePage = .daily
-                                selectedSlotID = dailySlot.id
-                                screen = .home
-                            }
-                        },
+                        onBackHome: returnToLaunchOrigin,
                         onToggleMode: {
                             store.setControlMode(store.controlMode.toggled)
                             syncManager.push(store.makeSyncPayload())
@@ -205,7 +205,6 @@ struct RootView: View {
                 }
             }
         }
-        .toolbar(isShowingCuratedStages ? .visible : .hidden, for: .navigationBar)
         .environment(\.hpTheme, palette)
         .environment(\.locale, store.language.resolvedLocale)
         .preferredColorScheme(.dark)
@@ -219,6 +218,18 @@ struct RootView: View {
                 }
             )
             syncManager.push(store.makeSyncPayload())
+        }
+    }
+
+    private func returnToLaunchOrigin() {
+        refreshDailyTrackIfNeeded()
+        switch launchOrigin {
+        case .curatedStages:
+            screen = .curatedStages
+        case .dailyHome:
+            homePage = .daily
+            selectedSlotID = dailySlot.id
+            screen = .home
         }
     }
 

@@ -1,0 +1,130 @@
+/* Watch unified top-bar title, onboarding & calibration, and pause overlay styles */
+.w-nav-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.w-nav-step {
+  font-size: 10px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+/* Liquid Glass circular pause icon inside .w-glass-back */
+.w-glass-back.pause svg {
+  transform: none;
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Onboarding mode choice cards */
+.w-ob-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.w-ob-card.active-cyan {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.6);
+}
+.w-ob-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+}
+.w-ob-card-sub {
+  font-size: 8px;
+  line-height: 1.25;
+  color: #a1a1aa;
+}
+
+/* Onboarding live steering check badges */
+.w-ob-checks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.w-ob-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #141417;
+  font-size: 8px;
+  font-weight: 700;
+  color: #71717a;
+}
+.w-ob-check i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #3f3f46;
+}
+.w-ob-check.ok {
+  color: #30d158;
+}
+.w-ob-check.ok i {
+  background: #30d158;
+}
+
+/* Compact gauge inside onboarding practice */
+.w-ob-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.w-ob-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 7.5px;
+  color: #71717a;
+}
+
+/* In-run pause overlay */
+.w-pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+}
+.w-pause-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.w-pause-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.w-pause-subrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.w-btn.danger-ghost {
+  background: rgba(255, 69, 58, 0.14);
+  color: #ff6961;
+  border: 1px solid rgba(255, 69, 58, 0.35);
+}

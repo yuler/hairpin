@@ -13,11 +13,17 @@ struct OnboardingView: View {
     @Environment(\.hpTheme) private var palette
 
     let initialMode: ControlMode
+    let crownSensitivityScale: Double
+    let rollMaxDegrees: Double
+    let startAtPractice: Bool
     let rollMonitor: WristRollMonitor
     let onSelectMode: (ControlMode) -> Void
+    let onStepCrownSensitivity: (Int) -> Void
+    let onStepRollSensitivity: (Int) -> Void
+    let onBack: () -> Void
     let onComplete: () -> Void
 
-    @State private var step: Step = .chooseMode
+    @State private var step: Step
     @State private var selectedMode: ControlMode
     @State private var crownValue: Double = 0
     @State private var practiceState = OnboardingPracticeState()
@@ -25,50 +31,75 @@ struct OnboardingView: View {
 
     init(
         initialMode: ControlMode,
+        crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
+        rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
+        startAtPractice: Bool = false,
         rollMonitor: WristRollMonitor,
         onSelectMode: @escaping (ControlMode) -> Void,
+        onStepCrownSensitivity: @escaping (Int) -> Void,
+        onStepRollSensitivity: @escaping (Int) -> Void,
+        onBack: @escaping () -> Void,
         onComplete: @escaping () -> Void
     ) {
         self.initialMode = initialMode
+        self.crownSensitivityScale = crownSensitivityScale
+        self.rollMaxDegrees = rollMaxDegrees
+        self.startAtPractice = startAtPractice
         self.rollMonitor = rollMonitor
         self.onSelectMode = onSelectMode
+        self.onStepCrownSensitivity = onStepCrownSensitivity
+        self.onStepRollSensitivity = onStepRollSensitivity
+        self.onBack = onBack
         self.onComplete = onComplete
+        self._step = State(initialValue: startAtPractice ? .practice : .chooseMode)
         self._selectedMode = State(initialValue: initialMode)
     }
 
+    private var rollDegreesInt: Int {
+        Int(rollMaxDegrees.rounded())
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Compact top bar with step indicator & Skip
-            HStack {
-                Text(step == .chooseMode ? "1/2" : "2/2")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(palette.cyan)
-
-                Spacer()
-
-                Button(action: finishGuide) {
-                    Text("onboarding_skip")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(palette.dim)
+        NavigationStack {
+            Group {
+                if step == .chooseMode {
+                    chooseModeStep
+                } else {
+                    practiceStep
                 }
-                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
-            .padding(.bottom, 5)
-            .background(palette.barBackground)
-            .overlay(alignment: .bottom) {
-                Rectangle().fill(palette.hairline).frame(height: 1)
-            }
-
-            if step == .chooseMode {
-                chooseModeStep
-            } else {
-                practiceStep
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.background)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if startAtPractice {
+                        Button {
+                            WatchHaptics.play(.slideTexture)
+                            rollMonitor.stop()
+                            onBack()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 13, weight: .bold))
+                        }
+                        .accessibilityLabel(Text("nav_back"))
+                    } else if step == .practice {
+                        Button {
+                            WatchHaptics.play(.slideTexture)
+                            rollMonitor.stop()
+                            step = .chooseMode
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 13, weight: .bold))
+                        }
+                        .accessibilityLabel(Text("nav_back"))
+                    } else {
+                        Text("1/2")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(palette.cyan)
+                    }
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(palette.background)
         .onDisappear {
             rollMonitor.stop()
         }
@@ -78,11 +109,19 @@ struct OnboardingView: View {
 
     private var chooseModeStep: some View {
         VStack(spacing: 7) {
-            Text("onboarding_choose_title")
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundStyle(palette.primaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
+            HStack {
+                Text("onboarding_choose_title")
+                    .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+                Spacer()
+                Button(action: finishGuide) {
+                    Text("onboarding_skip")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(palette.dim)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 2)
 
             modeChoiceCard(
                 mode: .crown,
@@ -103,7 +142,11 @@ struct OnboardingView: View {
             Button {
                 WatchHaptics.play(.driftStart)
                 onSelectMode(selectedMode)
-                practiceState.reset(for: selectedMode)
+                practiceState.reset(
+                    for: selectedMode,
+                    crownSensitivityScale: crownSensitivityScale,
+                    rollMaxDegrees: rollMaxDegrees
+                )
                 step = .practice
             } label: {
                 Text("onboarding_next")
@@ -189,7 +232,11 @@ struct OnboardingView: View {
                         selectedMode = next
                         onSelectMode(next)
                         crownValue = 0
-                        practiceState.reset(for: next)
+                        practiceState.reset(
+                            for: next,
+                            crownSensitivityScale: crownSensitivityScale,
+                            rollMaxDegrees: rollMaxDegrees
+                        )
                         if next == .roll {
                             isCrownFocused = false
                             rollMonitor.start()
@@ -236,11 +283,13 @@ struct OnboardingView: View {
                         checkBadge(label: "onboarding_flick_tag", active: practiceState.testedFlick)
                     }
 
-                    Text(selectedMode == .crown ? "onboarding_crown_try" : "onboarding_roll_try")
-                        .font(.system(size: 9, weight: .regular, design: .rounded))
-                        .foregroundStyle(palette.sub)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
+                    WatchSensitivityControlBar(
+                        mode: selectedMode,
+                        crownSensitivityScale: crownSensitivityScale,
+                        rollMaxDegrees: rollMaxDegrees,
+                        onStepCrownSensitivity: onStepCrownSensitivity,
+                        onStepRollSensitivity: onStepRollSensitivity
+                    )
                 }
 
                 Spacer(minLength: 2)
@@ -249,7 +298,11 @@ struct OnboardingView: View {
                     if selectedMode == .roll && practiceState.isRollCalibrated {
                         Button {
                             WatchHaptics.play(.slideTexture)
-                            practiceState.reset(for: .roll)
+                            practiceState.reset(
+                                for: .roll,
+                                crownSensitivityScale: crownSensitivityScale,
+                                rollMaxDegrees: rollMaxDegrees
+                            )
                         } label: {
                             Image(systemName: "arrow.counterclockwise")
                                 .font(.system(size: 11, weight: .bold))
@@ -288,14 +341,26 @@ struct OnboardingView: View {
         )
         .onAppear {
             crownValue = 0
-            practiceState.reset(for: selectedMode)
+            practiceState.reset(
+                for: selectedMode,
+                crownSensitivityScale: crownSensitivityScale,
+                rollMaxDegrees: rollMaxDegrees
+            )
             if selectedMode == .roll {
                 rollMonitor.start()
             } else {
                 isCrownFocused = true
             }
         }
+        .onChange(of: crownSensitivityScale) { _, newScale in
+            practiceState.updateSensitivity(crownSensitivityScale: newScale, rollMaxDegrees: rollMaxDegrees)
+        }
+        .onChange(of: rollMaxDegrees) { _, newDegrees in
+            practiceState.updateSensitivity(crownSensitivityScale: crownSensitivityScale, rollMaxDegrees: newDegrees)
+        }
     }
+
+    // Sensitivity control moved to sibling file: WatchSensitivityControlBar.swift
 
     private func liveSteeringGauge(steering: Double, flickFlash: Bool) -> some View {
         VStack(spacing: 4) {
@@ -326,11 +391,11 @@ struct OnboardingView: View {
             .frame(height: 16)
 
             HStack {
-                Text(selectedMode == .roll ? "-25°" : "L")
+                Text(selectedMode == .roll ? "-\(rollDegreesInt)°" : "L")
                 Spacer()
                 Text(selectedMode == .roll ? "0°" : "C")
                 Spacer()
-                Text(selectedMode == .roll ? "+25°" : "R")
+                Text(selectedMode == .roll ? "+\(rollDegreesInt)°" : "R")
             }
             .font(.system(size: 8, weight: .semibold, design: .monospaced))
             .foregroundStyle(palette.dim)
@@ -356,102 +421,5 @@ struct OnboardingView: View {
         WatchHaptics.play(.apexKiss)
         onComplete()
     }
-}
-
-/// Holds mutable 30fps sandbox filter state outside SwiftUI's `@Observable` graph.
-@MainActor
-private final class OnboardingPracticeState {
-    var crownFilter = CrownSteeringFilter()
-    var rollFilter = RollSteeringFilter()
-    var lastDate: Date?
-    var lastCrownValue: Double = 0
-    var calibrationElapsed: Double = 0
-    var isRollCalibrated: Bool = false
-    var calibrationProgress: Double = 0
-    var steering: Double = 0
-    var testedLeft: Bool = false
-    var testedRight: Bool = false
-    var testedFlick: Bool = false
-    var flickFlashTimer: Double = 0
-    var hapticCooldown: Double = 0
-
-    func reset(for mode: ControlMode) {
-        crownFilter = CrownSteeringFilter()
-        rollFilter = RollSteeringFilter()
-        rollFilter.resetCalibration()
-        lastDate = nil
-        lastCrownValue = 0
-        calibrationElapsed = 0
-        isRollCalibrated = (mode == .crown)
-        calibrationProgress = 0
-        steering = 0
-        testedLeft = false
-        testedRight = false
-        testedFlick = false
-        flickFlashTimer = 0
-        hapticCooldown = 0
-    }
-
-    func advance(
-        to now: Date,
-        mode: ControlMode,
-        crownValue: Double,
-        rollRadians: Double,
-        rollAvailable: Bool
-    ) {
-        let dt: Double
-        if let prev = lastDate {
-            dt = Math2D.clamp(now.timeIntervalSince(prev), min: 1.0 / 120.0, max: 1.0 / 20.0)
-        } else {
-            dt = 1.0 / 30.0
-        }
-        lastDate = now
-        flickFlashTimer = max(0, flickFlashTimer - dt)
-        hapticCooldown = max(0, hapticCooldown - dt)
-
-        switch mode {
-        case .crown:
-            let delta = crownValue - lastCrownValue
-            lastCrownValue = crownValue
-            let frame = crownFilter.update(crownDelta: delta, dt: dt, handbrake: false)
-            applyFeedback(frame: frame)
-
-        case .roll:
-            if !isRollCalibrated {
-                _ = rollFilter.updateCalibration(rollRadians: rollRadians, dt: dt)
-                calibrationElapsed += dt
-                calibrationProgress = rollAvailable ? rollFilter.calibrationProgress : min(1.0, calibrationElapsed / 1.0)
-                if rollFilter.isCalibrated || (!rollAvailable && calibrationElapsed >= 1.0) {
-                    isRollCalibrated = true
-                    WatchHaptics.play(.apexKiss)
-                }
-                return
-            }
-            let frame = rollFilter.update(rollRadians: rollRadians, dt: dt)
-            applyFeedback(frame: frame)
-        }
-    }
-
-    private func applyFeedback(frame: SteeringFrame) {
-        steering = frame.steering
-        if frame.steering <= -0.35 && !testedLeft {
-            testedLeft = true
-            playThrottled(.slideTexture)
-        }
-        if frame.steering >= 0.35 && !testedRight {
-            testedRight = true
-            playThrottled(.slideTexture)
-        }
-        if abs(frame.flickImpulse) > 0.15 {
-            testedFlick = true
-            flickFlashTimer = 0.45
-            playThrottled(.driftStart)
-        }
-    }
-
-    private func playThrottled(_ cue: HapticCue) {
-        guard hapticCooldown <= 0 else { return }
-        hapticCooldown = 0.14
-        WatchHaptics.play(cue)
-    }
+    // 30fps sandbox state moved to sibling file: OnboardingPracticeState.swift
 }
