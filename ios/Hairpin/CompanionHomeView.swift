@@ -73,29 +73,26 @@ struct CompanionHomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Text("Hairpin")
-                        .font(.system(size: 24, weight: .heavy, design: .rounded))
-                        .foregroundStyle(palette.primaryText)
+                    plainNavTitle
+                }
+                ToolbarItem(placement: .principal) {
+                    PhoneGlassCapsule(strokeColor: syncManager.isReachable ? palette.accentGreen.opacity(0.5) : nil) {
+                        Circle()
+                            .fill(statusTint)
+                            .frame(width: 7, height: 7)
+                        Text("Watch")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.primaryText)
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 8) {
-                        PhoneGlassCapsule {
-                            Circle()
-                                .fill(statusTint)
-                                .frame(width: 7, height: 7)
-                            Text("Watch")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(palette.primaryText)
-                        }
-
-                        PhoneGlassCircleButton(
-                            systemName: "gearshape.fill",
-                            iconSize: 15,
-                            diameter: 36,
-                            accessibilityKey: "settings_nav_title"
-                        ) {
-                            showSettings = true
-                        }
+                    PhoneGlassCircleButton(
+                        systemName: "gearshape",
+                        iconSize: 15,
+                        diameter: 36,
+                        accessibilityKey: "settings_nav_title"
+                    ) {
+                        showSettings = true
                     }
                 }
             }
@@ -104,9 +101,7 @@ struct CompanionHomeView: View {
             }
         }
         .tint(palette.accentCyan)
-        .fullScreenCover(item: $activeRemoteSlot, onDismiss: {
-            attachIdleRemoteHandler()
-        }) { slot in
+        .fullScreenCover(item: $activeRemoteSlot) { slot in
             RemoteRaceView(
                 slot: slot,
                 track: tracks[slot.id] ?? slot.generateTrack(),
@@ -124,6 +119,19 @@ struct CompanionHomeView: View {
         }
     }
 
+    @ViewBuilder
+    private var plainNavTitle: some View {
+        let label = Text("Hairpin")
+            .font(.system(size: 22, weight: .heavy, design: .rounded))
+            .foregroundStyle(palette.primaryText)
+            .fixedSize(horizontal: true, vertical: false)
+        if #available(iOS 26.0, *) {
+            label.sharedBackgroundVisibility(.hidden)
+        } else {
+            label
+        }
+    }
+
     // MARK: - Two Mode Cards (Button + Icon)
 
     private var modeCardsGrid: some View {
@@ -137,7 +145,7 @@ struct CompanionHomeView: View {
             )
 
             modeCard(
-                systemImage: "gamecontroller.fill",
+                systemImage: "gamecontroller",
                 titleKey: "mode_remote_play_title",
                 subtitleKey: "mode_remote_play_sub",
                 isPrimary: true
@@ -159,12 +167,16 @@ struct CompanionHomeView: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(isPrimary ? palette.accentCyan : palette.primaryText.opacity(0.08))
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(.ultraThinMaterial)
                         .frame(width: 44, height: 44)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(isPrimary ? palette.accentCyan : palette.primaryText.opacity(0.24), lineWidth: 1.5)
+                        )
                     Image(systemName: systemImage)
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(isPrimary ? Color.white : palette.primaryText)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(isPrimary ? palette.accentCyan : palette.primaryText)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -181,19 +193,10 @@ struct CompanionHomeView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
-            .background(
-                isPrimary
-                    ? LinearGradient(
-                        colors: [palette.accentCyan.opacity(palette.isDark ? 0.24 : 0.14), palette.cardBg],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    : LinearGradient(colors: [palette.cardBg, palette.cardBg], startPoint: .top, endPoint: .bottom),
-                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-            )
+            .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(isPrimary ? palette.accentCyan.opacity(0.48) : palette.cardStroke, lineWidth: 1)
+                    .stroke(isPrimary ? palette.accentCyan.opacity(0.55) : palette.cardStroke, lineWidth: 1.2)
             )
         }
         .buttonStyle(.plain)
@@ -202,26 +205,21 @@ struct CompanionHomeView: View {
     // MARK: - Watch Launch & Remote Handshake
 
     private var statusTint: Color {
-        if syncManager.isReachable { return palette.accentGreen }
-        if syncManager.isPaired && syncManager.isWatchAppInstalled { return palette.accentCyan }
-        return palette.secondaryText
+        syncManager.isReachable ? palette.accentGreen : palette.secondaryText
     }
 
     private func attachIdleRemoteHandler() {
-        syncManager.setRemoteHandlers(
-            onPacket: nil,
-            onCommand: { command in
-                guard activeRemoteSlot == nil else { return }
-                switch command {
-                case .watchReady:
-                    activeRemoteSlot = slots.first
-                case .startCountdown(let slotID):
-                    activeRemoteSlot = slots.first(where: { $0.id == slotID }) ?? slots.first
-                default:
-                    break
-                }
+        syncManager.setIdleRemoteCommandHandler { command in
+            guard activeRemoteSlot == nil else { return }
+            switch command {
+            case .watchReady:
+                activeRemoteSlot = slots.first
+            case .startCountdown(let slotID):
+                activeRemoteSlot = slots.first(where: { $0.id == slotID }) ?? slots.first
+            default:
+                break
             }
-        )
+        }
     }
 
     private func handleOpenOnWatchTap() {
@@ -235,11 +233,10 @@ struct CompanionHomeView: View {
             }
         } else if syncManager.isReachable {
             syncManager.push(store.makeSyncPayload())
-            if syncManager.sendPing() {
-                showTransientHint("open_on_watch_ping_sent")
-            } else {
-                showTransientHint("open_on_watch_standby_hint")
+            if let daily = slots.first {
+                syncManager.sendRemoteCommand(.launchStandalone(slotID: daily.id))
             }
+            showTransientHint("open_on_watch_ping_sent")
         } else {
             syncManager.push(store.makeSyncPayload())
             showTransientHint("open_on_watch_standby_hint")

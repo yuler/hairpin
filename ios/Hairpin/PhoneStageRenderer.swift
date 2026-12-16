@@ -2,23 +2,35 @@ import HairpinKit
 import SwiftUI
 
 /// Pure 60fps portrait-first Canvas renderer for the iPhone Remote Control race stage.
+/// Supports smooth track-up rotation and continuous zoom interpolation between Close and Overview modes.
 enum PhoneStageRenderer {
     static func drawStage(
         context: GraphicsContext,
         size: CGSize,
         engine: RunEngine,
         palette: CompanionPalette,
-        isHandbrakeActive: Bool
+        isHandbrakeActive: Bool,
+        cameraPosition: Vec2,
+        cameraWorldRotation: Double,
+        cameraZoomNormalized: Double
     ) {
-        let scale = max(1.35, min(size.width / 195.0, 2.15))
-        let logicalHeight = Double(size.height / scale)
-        let cam = engine.cameraCenter(viewportHeight: logicalHeight)
-        let screenCenter = CGPoint(x: size.width * 0.5, y: size.height * 0.56)
+        let closeScale = max(1.55, min(size.width / 195.0, 2.05))
+        let overviewScale = max(0.92, min(size.width / 335.0, 1.22))
+        let scale = CGFloat(Math2D.lerp(Double(closeScale), Double(overviewScale), t: cameraZoomNormalized))
+        let anchorYRatio = CGFloat(Math2D.lerp(0.62, 0.56, t: cameraZoomNormalized))
+        let screenAnchor = CGPoint(x: size.width * 0.5, y: size.height * anchorYRatio)
+
+        let cosR = cos(cameraWorldRotation)
+        let sinR = sin(cameraWorldRotation)
 
         func toScreen(_ world: Vec2) -> CGPoint {
-            CGPoint(
-                x: screenCenter.x + CGFloat(world.x - cam.x) * scale,
-                y: screenCenter.y + CGFloat(world.y - cam.y) * scale
+            let dx = world.x - cameraPosition.x
+            let dy = world.y - cameraPosition.y
+            let rx = dx * cosR - dy * sinR
+            let ry = dx * sinR + dy * cosR
+            return CGPoint(
+                x: screenAnchor.x + CGFloat(rx) * scale,
+                y: screenAnchor.y + CGFloat(ry) * scale
             )
         }
 
@@ -27,12 +39,12 @@ enum PhoneStageRenderer {
             drawNitroSpeedLines(context: context, size: size, elapsed: engine.elapsedTime, cyan: palette.accentCyan)
         }
 
-        // 2. Visible track slice around current segment index (expanded look-ahead for iPhone).
+        // 2. Visible track slice around current segment index (expanded for Overview mode).
         let pts = engine.track.points
         guard pts.count >= 2 else { return }
         let idx = engine.car.trackSegmentIndex
-        let startIdx = max(0, idx - 34)
-        let endIdx = min(pts.count - 1, idx + 76)
+        let startIdx = max(0, idx - 54)
+        let endIdx = min(pts.count - 1, idx + 128)
 
         var roadPath = Path()
         roadPath.move(to: toScreen(pts[startIdx].position))
@@ -122,11 +134,11 @@ enum PhoneStageRenderer {
             )
         }
 
-        // 7. Player car with brake lights & Nitro exhaust flame.
+        // 7. Player car with brake lights & Nitro exhaust flame (rotated into camera space).
         drawCar(
             context: context,
             center: toScreen(engine.car.position),
-            heading: engine.car.carHeading,
+            heading: engine.car.carHeading + cameraWorldRotation,
             scale: scale,
             palette: palette,
             isHandbrakeActive: isHandbrakeActive,

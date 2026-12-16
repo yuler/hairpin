@@ -149,10 +149,10 @@ struct RemotePausedOverlay: View {
                         .foregroundStyle(.white)
 
                     PhoneGlassActionIconButton(
-                        systemName: "play.fill",
+                        systemName: "play",
                         iconSize: 28,
                         diameter: 72,
-                        style: .primary(tint: palette.accentGold, iconColor: .black),
+                        style: .primary(tint: palette.accentGold, iconColor: palette.accentGold),
                         accessibilityKey: "remote_resume",
                         action: onResume
                     )
@@ -186,7 +186,7 @@ struct RemotePausedOverlay: View {
                     HStack {
                         Spacer()
                         PhoneGlassCircleButton(
-                            systemName: "gamecontroller.fill",
+                            systemName: "gamecontroller",
                             iconSize: 16,
                             diameter: 42,
                             tint: palette.accentCyan,

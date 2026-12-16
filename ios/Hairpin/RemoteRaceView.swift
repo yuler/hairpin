@@ -33,7 +33,13 @@ struct RemoteRaceView: View {
         self.store = store
         self.syncManager = syncManager
         self.onDismiss = onDismiss
-        self._controller = State(initialValue: RemoteRaceController(track: track, mode: store.controlMode))
+        self._controller = State(
+            initialValue: RemoteRaceController(
+                track: track,
+                mode: store.controlMode,
+                cameraMode: store.remoteCameraMode
+            )
+        )
     }
 
     private var palette: CompanionPalette { CompanionPalette(isDark: store.theme == .dark) }
@@ -83,7 +89,7 @@ struct RemoteRaceView: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             countdownTask?.cancel()
-            syncManager.setRemoteHandlers(onPacket: nil, onCommand: nil)
+            syncManager.setActiveRemoteHandlers(onPacket: nil, onCommand: nil)
         }
     }
 
@@ -108,7 +114,10 @@ struct RemoteRaceView: View {
                             size: size,
                             engine: eng,
                             palette: darkStagePalette,
-                            isHandbrakeActive: controller.isHandbrakeActive
+                            isHandbrakeActive: controller.isHandbrakeActive,
+                            cameraPosition: controller.cameraPosition,
+                            cameraWorldRotation: controller.cameraWorldRotation,
+                            cameraZoomNormalized: controller.cameraZoomNormalized
                         )
                     }
                     .ignoresSafeArea()
@@ -160,14 +169,29 @@ struct RemoteRaceView: View {
                     exitRemoteSession()
                 }
             } else {
-                PhoneGlassCircleButton(
-                    systemName: "pause.fill",
-                    iconSize: 14,
-                    diameter: 38,
-                    forceDarkSurface: true,
-                    accessibilityKey: "remote_paused_title"
-                ) {
-                    pauseRun(disconnected: false, notifyWatch: true)
+                HStack(spacing: 8) {
+                    PhoneGlassCircleButton(
+                        systemName: "pause",
+                        iconSize: 14,
+                        diameter: 38,
+                        forceDarkSurface: true,
+                        accessibilityKey: "remote_paused_title"
+                    ) {
+                        pauseRun(disconnected: false, notifyWatch: true)
+                    }
+
+                    PhoneGlassCircleButton(
+                        systemName: store.remoteCameraMode == .close
+                            ? "arrow.up.left.and.arrow.down.right"
+                            : "arrow.down.right.and.arrow.up.left",
+                        iconSize: 13,
+                        diameter: 38,
+                        tint: store.remoteCameraMode == .overview ? palette.accentGold : nil,
+                        forceDarkSurface: true,
+                        accessibilityKey: "settings_camera_mode"
+                    ) {
+                        store.setRemoteCameraMode(store.remoteCameraMode.toggled)
+                    }
                 }
             }
 
@@ -338,7 +362,7 @@ struct RemoteRaceView: View {
     // MARK: - Actions & Sync
 
     private func attachRemoteHandlers() {
-        syncManager.setRemoteHandlers(
+        syncManager.setActiveRemoteHandlers(
             onPacket: { packet in
                 controller.ingestWatchPacket(packet)
                 if phase == .paused && isDisconnectedPause {
@@ -383,6 +407,7 @@ struct RemoteRaceView: View {
         guard phase == .running else { return }
         controller.advance(
             to: date,
+            cameraMode: store.remoteCameraMode,
             useDebugControls: useDebugControls,
             transport: syncManager,
             onDisconnect: {
@@ -409,7 +434,7 @@ struct RemoteRaceView: View {
 
     private func startCountdown(notifyWatch: Bool) {
         countdownTask?.cancel()
-        controller.reset(track: track, mode: store.controlMode)
+        controller.reset(track: track, mode: store.controlMode, cameraMode: store.remoteCameraMode)
         finalSummary = nil
         isNewRemoteBest = false
         isDisconnectedPause = false

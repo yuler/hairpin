@@ -15,6 +15,7 @@ struct WatchTopLeadingTitleToolbar: ToolbarContent {
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+                .offset(y: -3)
         }
     }
 }
@@ -62,77 +63,46 @@ struct WatchGlassIconButton: View {
     @ViewBuilder
     private var watchOS26Button: some View {
         let innerFrame = max(24, diameter - 16)
-        switch style {
-        case .prominent(let tint, let iconColor):
-            Button(action: action) {
-                Image(systemName: systemName)
-                    .font(.system(size: iconSize, weight: .bold))
-                    .foregroundStyle(iconColor)
-                    .frame(width: innerFrame, height: innerFrame)
-            }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.circle)
-            .tint(tint)
-            .accessibilityLabel(Text(accessibilityKey))
-
-        case .glass(let tint, let iconColor, _):
-            let button = Button(action: action) {
-                Image(systemName: systemName)
-                    .font(.system(size: iconSize, weight: .bold))
-                    .foregroundStyle(iconColor)
-                    .frame(width: innerFrame, height: innerFrame)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel(Text(accessibilityKey))
-
-            if let tint {
-                button.tint(tint)
-            } else {
-                button
-            }
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundStyle(outlineIconColor)
+                .frame(width: innerFrame, height: innerFrame)
         }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .overlay(
+            Circle()
+                .stroke(outlineStrokeColor, lineWidth: 1.6)
+                .allowsHitTesting(false)
+        )
+        .accessibilityLabel(Text(accessibilityKey))
     }
 
     private var legacyButton: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: iconSize, weight: .bold))
-                .foregroundStyle(legacyIconColor)
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundStyle(outlineIconColor)
                 .frame(width: diameter, height: diameter)
-                .background(legacyBackground, in: Circle())
-                .overlay(Circle().stroke(legacyStroke, lineWidth: 1))
+                .background(Color.white.opacity(0.07), in: Circle())
+                .overlay(Circle().stroke(outlineStrokeColor, lineWidth: 1.6))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(accessibilityKey))
     }
 
-    private var legacyIconColor: Color {
+    private var outlineIconColor: Color {
         switch style {
-        case .prominent(_, let iconColor): iconColor
+        case .prominent(let tint, _): tint
         case .glass(_, let iconColor, _): iconColor
         }
     }
 
-    private var legacyBackground: AnyShapeStyle {
+    private var outlineStrokeColor: Color {
         switch style {
-        case .prominent(let tint, _):
-            AnyShapeStyle(tint)
-        case .glass(let tint, _, _):
-            if let tint {
-                AnyShapeStyle(tint.opacity(0.18))
-            } else {
-                AnyShapeStyle(.ultraThinMaterial)
-            }
-        }
-    }
-
-    private var legacyStroke: Color {
-        switch style {
-        case .prominent:
-            .clear
-        case .glass(let tint, _, let strokeColor):
-            tint?.opacity(0.45) ?? strokeColor
+        case .prominent(let tint, _): tint
+        case .glass(let tint, _, let strokeColor): tint ?? strokeColor
         }
     }
 }

@@ -115,15 +115,18 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button(action: onOpenRemoteControl) {
-                        Image(systemName: "iphone.radiowaves.left.and.right")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(isPhoneReachable ? palette.green : palette.primaryText)
-                            .frame(width: 34, height: 32)
-                            .background(Color.white.opacity(0.14), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("remote_open_a11y"))
+                    WatchGlassIconButton(
+                        systemName: "iphone.radiowaves.left.and.right",
+                        iconSize: 12,
+                        diameter: 34,
+                        style: .glass(
+                            tint: isPhoneReachable ? palette.green : nil,
+                            iconColor: isPhoneReachable ? palette.green : palette.primaryText,
+                            strokeColor: Color.white.opacity(0.28)
+                        ),
+                        accessibilityKey: "remote_open_a11y",
+                        action: onOpenRemoteControl
+                    )
                 }
 
                 // Bottom mode badge + quick mode toggle

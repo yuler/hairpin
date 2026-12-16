@@ -164,7 +164,10 @@
           <span class="p-mono" style="font-size:10px">5G · 100%</span>
         </div>
         <div class="p-navbar">
-          <span class="lg-circle dark" aria-label="暂停">${ICONS.pause}</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="lg-circle dark" aria-label="暂停">${ICONS.pause}</span>
+            <span class="lg-circle dark" aria-label="切换近距/鸟瞰镜头">${ICONS.camera}</span>
+          </div>
           ${centerHtml}
           ${rightHtml}
           ${pinHtml || ''}

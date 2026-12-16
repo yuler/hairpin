@@ -17,8 +17,9 @@ final class PhoneSyncManager: NSObject, WCSessionDelegate, RemoteControlTranspor
     var isRemoteReachable: Bool { isReachable }
 
     private var onReceivePayload: (@MainActor (CompanionSyncPayload) -> Void)?
-    private var onReceiveRemotePacket: (@MainActor (RemoteControlPacket) -> Void)?
-    private var onReceiveRemoteCommand: (@MainActor (RemoteControlCommand) -> Void)?
+    private var onReceiveIdleRemoteCommand: (@MainActor (RemoteControlCommand) -> Void)?
+    private var onReceiveActiveRemotePacket: (@MainActor (RemoteControlPacket) -> Void)?
+    private var onReceiveActiveRemoteCommand: (@MainActor (RemoteControlCommand) -> Void)?
     private var isActivated: Bool = false
 
     func activate(onReceivePayload: @escaping @MainActor (CompanionSyncPayload) -> Void) {
@@ -30,12 +31,18 @@ final class PhoneSyncManager: NSObject, WCSessionDelegate, RemoteControlTranspor
         session.activate()
     }
 
-    func setRemoteHandlers(
+    /// Persistent idle handler owned by `CompanionHomeView` (never cleared when a race cover dismisses).
+    func setIdleRemoteCommandHandler(_ handler: (@MainActor (RemoteControlCommand) -> Void)?) {
+        self.onReceiveIdleRemoteCommand = handler
+    }
+
+    /// Active session handlers owned by `RemoteRaceView` while presented.
+    func setActiveRemoteHandlers(
         onPacket: (@MainActor (RemoteControlPacket) -> Void)?,
         onCommand: (@MainActor (RemoteControlCommand) -> Void)?
     ) {
-        self.onReceiveRemotePacket = onPacket
-        self.onReceiveRemoteCommand = onCommand
+        self.onReceiveActiveRemotePacket = onPacket
+        self.onReceiveActiveRemoteCommand = onCommand
     }
 
     func sendControlPacket(_ packet: RemoteControlPacket) {
@@ -147,7 +154,12 @@ final class PhoneSyncManager: NSObject, WCSessionDelegate, RemoteControlTranspor
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         if let command = RemoteControlCommand.decode(fromMessage: message) {
             Task { @MainActor [weak self] in
-                self?.onReceiveRemoteCommand?(command)
+                guard let self else { return }
+                if let activeHandler = self.onReceiveActiveRemoteCommand {
+                    activeHandler(command)
+                } else {
+                    self.onReceiveIdleRemoteCommand?(command)
+                }
             }
         }
         if let payload = CompanionSyncPayload.decode(fromContext: message) {
@@ -160,7 +172,7 @@ final class PhoneSyncManager: NSObject, WCSessionDelegate, RemoteControlTranspor
     nonisolated func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
         guard let packet = RemoteControlPacket.decodeBinary(messageData) else { return }
         Task { @MainActor [weak self] in
-            self?.onReceiveRemotePacket?(packet)
+            self?.onReceiveActiveRemotePacket?(packet)
         }
     }
 

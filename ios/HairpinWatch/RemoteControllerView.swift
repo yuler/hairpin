@@ -323,10 +323,10 @@ struct RemoteControllerView: View {
                 .foregroundStyle(.white.opacity(0.92))
 
             WatchGlassIconButton(
-                systemName: "play.fill",
+                systemName: "play",
                 iconSize: 18,
                 diameter: 46,
-                style: .prominent(tint: palette.gold, iconColor: palette.goldButtonInk),
+                style: .prominent(tint: palette.gold, iconColor: palette.gold),
                 accessibilityKey: "remote_resume"
             ) {
                 phase = .running
@@ -480,7 +480,7 @@ struct RemoteControllerView: View {
             case .finish(let score, let maxCombo, let nitroCount, let isNewBest):
                 finishResult = (score, maxCombo, nitroCount, isNewBest)
                 phase = .finished
-            case .watchReady:
+            case .watchReady, .launchStandalone:
                 break
             }
         }

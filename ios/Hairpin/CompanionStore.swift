@@ -2,6 +2,16 @@ import Foundation
 import HairpinKit
 import Observation
 
+/// Camera zoom preset for iPhone Remote Control racing.
+enum RemoteCameraMode: String, Codable, CaseIterable, Sendable {
+    case close
+    case overview
+
+    var toggled: RemoteCameraMode {
+        self == .close ? .overview : .close
+    }
+}
+
 /// Local persistence for iPhone Companion preferences and Watch-synced best track records.
 @MainActor
 @Observable
@@ -9,11 +19,13 @@ final class CompanionStore {
     private static let preferencesKey = "hairpin.ios.preferences.v1"
     private static let recordsKey = "hairpin.ios.records.v1"
     private static let remoteRecordsKey = "hairpin.ios.remoteRecords.v1"
+    private static let remoteCameraModeKey = "hairpin.ios.remoteCameraMode.v1"
 
     private(set) var preferences: HairpinPreferences
     private(set) var bestRecords: [String: SyncedBestRecord]
     /// Best scores achieved via Watch Remote Control on iPhone (isolated from Watch-standalone scores).
     private(set) var remoteBestRecords: [String: SyncedBestRecord]
+    private(set) var remoteCameraMode: RemoteCameraMode
 
     var theme: AppTheme { preferences.theme }
     var language: AppLanguage { preferences.language }
@@ -40,6 +52,19 @@ final class CompanionStore {
         } else {
             self.remoteBestRecords = [:]
         }
+
+        if let raw = UserDefaults.standard.string(forKey: Self.remoteCameraModeKey),
+           let savedMode = RemoteCameraMode(rawValue: raw) {
+            self.remoteCameraMode = savedMode
+        } else {
+            self.remoteCameraMode = .close
+        }
+    }
+
+    func setRemoteCameraMode(_ mode: RemoteCameraMode) {
+        guard remoteCameraMode != mode else { return }
+        remoteCameraMode = mode
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.remoteCameraModeKey)
     }
 
     /// Saves a Remote Control run score into `remoteBestRecords` (isolated from Watch-standalone scores).

@@ -111,7 +111,7 @@ struct CompanionTracksSection: View {
 
             VStack(alignment: .trailing, spacing: 4) {
                 PhoneGlassCircleButton(
-                    systemName: "play.fill",
+                    systemName: "play",
                     iconSize: 12,
                     diameter: 34,
                     tint: palette.accentCyan,

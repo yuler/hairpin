@@ -161,6 +161,8 @@ public enum RemoteControlCommand: Codable, Equatable, Sendable {
 
     /// iPhone -> Watch: invites or switches Watch into the RC controller lobby.
     case openLobby(slotID: String, trackTag: String)
+    /// iPhone -> Watch: directly enters Watch standalone 3-2-1 Ready screen when Watch is in foreground.
+    case launchStandalone(slotID: String)
     /// Watch -> iPhone: confirms Watch RC controller is active and ready.
     case watchReady(mode: ControlMode)
     /// Either -> Peer: begins synchronized 3-2-1 countdown.

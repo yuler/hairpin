@@ -28,25 +28,6 @@ struct WatchSettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 7) {
-                    // Compact iPhone sync indicator (title lives in native watchOS top-left nav bar)
-                    HStack {
-                        Spacer(minLength: 4)
-
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(isPhoneReachable ? palette.green : palette.dim)
-                                .frame(width: 5.5, height: 5.5)
-                            Text(isPhoneReachable ? "sync_live" : "sync_standby")
-                                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                                .foregroundStyle(isPhoneReachable ? palette.green : palette.dim)
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2.5)
-                        .background(palette.statBackground, in: Capsule())
-                        .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
-                    }
-
                 // 1. Language: single-line label left + [🌐][🇨🇳][🇺🇸] right
                 settingCardRow(title: "settings_language") {
                     compactSegmentContainer {
@@ -104,8 +85,8 @@ struct WatchSettingsView: View {
                             accent: palette.gold,
                             accessibilityKey: "mode_roll_short"
                         ) {
-                            WristRollIcon(lineWidth: 1.8)
-                                .frame(width: 14, height: 14)
+                            WristRollIcon(lineWidth: 2.0)
+                                .frame(width: 17, height: 17)
                         } action: {
                             onSelectMode(.roll)
                         }
@@ -129,6 +110,26 @@ struct WatchSettingsView: View {
                     trailingText: "\(curatedStageCount)",
                     action: onOpenCuratedStages
                 )
+
+                // Footer iPhone sync status pill (keeps top aligned cleanly under the Settings title)
+                HStack {
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(isPhoneReachable ? palette.green : palette.dim)
+                            .frame(width: 5.5, height: 5.5)
+                        Text(isPhoneReachable ? "sync_live" : "sync_standby")
+                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .foregroundStyle(isPhoneReachable ? palette.green : palette.dim)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(palette.statBackground, in: Capsule())
+                    .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
+                    Spacer()
+                }
+                .padding(.top, 2)
             }
             .padding(.horizontal, 10)
             .padding(.top, 2)

@@ -192,8 +192,8 @@ struct CompanionSettingsView: View {
                     }
 
                     customIconTextSegmentButton(title: "mode_roll_short", isSelected: store.controlMode == .roll, accent: palette.accentGold) {
-                        WristRollIcon(lineWidth: 1.8)
-                            .frame(width: 14, height: 14)
+                        WristRollIcon(lineWidth: 2.0)
+                            .frame(width: 18, height: 18)
                     } action: {
                         store.setControlMode(.roll)
                         syncManager.push(store.makeSyncPayload())
@@ -222,6 +222,27 @@ struct CompanionSettingsView: View {
 
                     stepperButton("plus") {
                         stepSensitivity(by: 1)
+                    }
+                }
+            }
+
+            Divider().overlay(palette.cardStroke)
+
+            // iPhone Remote Race Camera Mode (Close vs Overview)
+            settingRow(title: "settings_camera_mode") {
+                inlineSegmented {
+                    customIconTextSegmentButton(title: "camera_close_short", isSelected: store.remoteCameraMode == .close, accent: palette.accentCyan) {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left")
+                            .font(.system(size: 11, weight: .semibold))
+                    } action: {
+                        store.setRemoteCameraMode(.close)
+                    }
+
+                    customIconTextSegmentButton(title: "camera_overview_short", isSelected: store.remoteCameraMode == .overview, accent: palette.accentGold) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 11, weight: .semibold))
+                    } action: {
+                        store.setRemoteCameraMode(.overview)
                     }
                 }
             }

@@ -22,6 +22,7 @@
     moon: '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
     sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
     globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    camera: '<svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
     crown: '<svg viewBox="0 0 24 24"><rect x="9" y="5" width="6" height="14" rx="2"/><path d="M18 9v6"/></svg>',
     wrist: '<svg viewBox="0 0 24 24" style="width:17px;height:17px"><rect x="6" y="5" width="12" height="14" rx="3" transform="rotate(-12 12 12)"/><path d="M2 10a10 10 0 0 1 2.5-5M22 14a10 10 0 0 1-2.5 5"/></svg>',
   }

@@ -246,6 +246,12 @@ struct RootView: View {
             case .openLobby(let slotID, _):
                 WatchHaptics.play(.driftStart)
                 screen = .remoteControl(initialSlotID: slotID)
+            case .launchStandalone(let slotID):
+                refreshDailyTrackIfNeeded()
+                selectedSlotID = slots.first(where: { $0.id == slotID })?.id ?? dailySlot.id
+                launchOrigin = .dailyHome
+                WatchHaptics.play(.driftStart)
+                screen = .ready
             case .startCountdown(let slotID):
                 screen = .remoteControl(initialSlotID: slotID)
             default:

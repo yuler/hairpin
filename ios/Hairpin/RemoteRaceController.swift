@@ -20,17 +20,30 @@ final class RemoteRaceController {
     var isHandbrakeActive: Bool = false
     var didReportFinish: Bool = false
 
+    // Smooth track-up camera state (eliminates sudden tangent jumps and keeps car centered).
+    var cameraPosition: Vec2
+    var cameraWorldRotation: Double
+    var cameraZoomNormalized: Double
+
     // DEBUG virtual fallback state (when no Watch is connected).
     var debugSteer: Double = 0
     var debugHandbrake: Bool = false
     var debugNitroQueued: Bool = false
 
-    init(track: DailyTouge, mode: ControlMode) {
-        self.engine = RunEngine(track: track, mode: mode)
+    init(track: DailyTouge, mode: ControlMode, cameraMode: RemoteCameraMode = .close) {
+        let eng = RunEngine(track: track, mode: mode)
+        self.engine = eng
+        self.cameraPosition = eng.car.position
+        self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - eng.lastQuery.tangent.angle)
+        self.cameraZoomNormalized = cameraMode == .overview ? 1.0 : 0.0
     }
 
-    func reset(track: DailyTouge, mode: ControlMode) {
-        self.engine = RunEngine(track: track, mode: mode)
+    func reset(track: DailyTouge, mode: ControlMode, cameraMode: RemoteCameraMode = .close) {
+        let eng = RunEngine(track: track, mode: mode)
+        self.engine = eng
+        self.cameraPosition = eng.car.position
+        self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - eng.lastQuery.tangent.angle)
+        self.cameraZoomNormalized = cameraMode == .overview ? 1.0 : 0.0
         self.lastFrameDate = nil
         self.lastTelemetrySentAt = .distantPast
         self.lastPacketReceivedAt = nil
@@ -64,6 +77,7 @@ final class RemoteRaceController {
 
     func advance(
         to now: Date,
+        cameraMode: RemoteCameraMode,
         useDebugControls: Bool,
         transport: any RemoteControlTransport,
         onDisconnect: @escaping @MainActor () -> Void,
@@ -125,6 +139,17 @@ final class RemoteRaceController {
         if let cue = engine.step(input: input, dt: dt) {
             transport.sendRemoteCommand(.haptic(cue))
         }
+
+        // Smooth track-up camera follow: rotate smoothly along upcoming track tangent (never jerky on drifts)
+        // and keep the car anchored cleanly in the center-lower sweet spot.
+        let aheadSample = engine.track.sample(atDistance: engine.lastQuery.distanceAlongTrack + 52.0)
+        let blendedTangent = Math2D.lerp(engine.lastQuery.tangent, aheadSample.tangent, t: 0.45).normalized
+        let targetRotation = Math2D.normalizeAngle(-.pi / 2.0 - blendedTangent.angle)
+        let rotDelta = Math2D.normalizeAngle(targetRotation - cameraWorldRotation)
+        cameraWorldRotation = Math2D.normalizeAngle(cameraWorldRotation + rotDelta * min(1.0, 5.2 * dt))
+        cameraPosition = Math2D.lerp(cameraPosition, engine.car.position, t: min(1.0, 14.0 * dt))
+        let targetZoom: Double = cameraMode == .overview ? 1.0 : 0.0
+        cameraZoomNormalized += (targetZoom - cameraZoomNormalized) * min(1.0, 6.5 * dt)
 
         // Stream ~10Hz telemetry back to Watch RC dashboard.
         if !useDebugControls && now.timeIntervalSince(lastTelemetrySentAt) >= 0.10 {
