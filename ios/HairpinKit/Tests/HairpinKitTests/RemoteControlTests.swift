@@ -71,10 +71,7 @@ struct RemoteControlTests {
         #expect(engine.isNitroReady)
         #expect(engine.nitroCount == 0)
 
-        // Fork an unboosted baseline from the exact same pre-nitro state.
-        var baselineEngine = engine
-
-        // Trigger Nitro Boost on straight steering.
+        // Trigger Nitro Boost and verify activation state + throttled haptic cue.
         var sawNitroCue = false
         if let cue = engine.step(
             input: SteeringFrame(steering: 0, flickImpulse: 0, handbrake: false, nitroBoost: true),
@@ -82,37 +79,38 @@ struct RemoteControlTests {
         ), cue == .nitroBoost {
             sawNitroCue = true
         }
-        baselineEngine.step(
-            input: SteeringFrame(steering: 0, flickImpulse: 0, handbrake: false, nitroBoost: false),
-            dt: dt
-        )
         #expect(engine.isNitroActive)
         #expect(engine.nitroCount == 1)
         #expect(engine.nitroCharge == 0)
 
-        // Advance briefly while Nitro is active and verify Nitro accelerates faster than baseline.
         for _ in 0..<15 {
             if let cue = engine.step(input: SteeringFrame(steering: 0), dt: dt), cue == .nitroBoost {
                 sawNitroCue = true
             }
-            baselineEngine.step(input: SteeringFrame(steering: 0), dt: dt)
         }
         #expect(sawNitroCue)
-        #expect(engine.car.speed > baselineEngine.car.speed)
 
-        // Verify DriftPhysics allows exceeding standard maxSpeed during active Nitro.
-        var straightState = CarState(
+        // Verify DriftPhysics accelerates faster and exceeds standard maxSpeed during active Nitro on straight track.
+        var boostedState = CarState(
             position: track.points[0].position,
             carHeading: track.points[0].tangent.angle,
             velocityAngle: track.points[0].tangent.angle,
             speed: DriftPhysicsConfig.default.maxSpeed
         )
+        var normalState = boostedState
         _ = DriftPhysics.step(
-            state: &straightState,
+            state: &boostedState,
             input: SteeringFrame(steering: 0, nitroBoost: true),
             dt: dt,
             track: track
         )
-        #expect(straightState.speed > DriftPhysicsConfig.default.maxSpeed)
+        _ = DriftPhysics.step(
+            state: &normalState,
+            input: SteeringFrame(steering: 0, nitroBoost: false),
+            dt: dt,
+            track: track
+        )
+        #expect(boostedState.speed > DriftPhysicsConfig.default.maxSpeed)
+        #expect(boostedState.speed > normalState.speed)
     }
 }
