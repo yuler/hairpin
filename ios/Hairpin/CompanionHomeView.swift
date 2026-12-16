@@ -12,6 +12,7 @@ struct CompanionHomeView: View {
     @State private var showThemeTip: Bool = false
     @State private var watchActionHintKey: LocalizedStringKey?
     @State private var hintClearTask: Task<Void, Never>?
+    @State private var activeRemoteSlot: TrackSlot?
 
     init(store: CompanionStore, syncManager: PhoneSyncManager) {
         self.store = store
@@ -51,7 +52,11 @@ struct CompanionHomeView: View {
                         slots: slots,
                         tracks: tracks,
                         bestRecords: store.bestRecords,
-                        palette: palette
+                        remoteBestRecords: store.remoteBestRecords,
+                        palette: palette,
+                        onStartRemote: { slot in
+                            activeRemoteSlot = slot
+                        }
                     )
                 }
                 .padding(.horizontal, 16)
@@ -62,6 +67,41 @@ struct CompanionHomeView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(accentCyan)
+        .fullScreenCover(item: $activeRemoteSlot, onDismiss: {
+            attachIdleRemoteHandler()
+        }) { slot in
+            RemoteRaceView(
+                slot: slot,
+                track: tracks[slot.id] ?? slot.generateTrack(),
+                store: store,
+                syncManager: syncManager,
+                onDismiss: {
+                    activeRemoteSlot = nil
+                }
+            )
+            .environment(\.locale, store.language.resolvedLocale)
+            .preferredColorScheme(store.theme == .dark ? .dark : .light)
+        }
+        .onAppear {
+            attachIdleRemoteHandler()
+        }
+    }
+
+    private func attachIdleRemoteHandler() {
+        syncManager.setRemoteHandlers(
+            onPacket: nil,
+            onCommand: { command in
+                guard activeRemoteSlot == nil else { return }
+                switch command {
+                case .watchReady:
+                    activeRemoteSlot = slots.first
+                case .startCountdown(let slotID):
+                    activeRemoteSlot = slots.first(where: { $0.id == slotID }) ?? slots.first
+                default:
+                    break
+                }
+            }
+        )
     }
 
     // MARK: - Watch Connection Status & Smart Launch/Ping CTA
@@ -109,6 +149,25 @@ struct CompanionHomeView: View {
             }
 
             Divider().overlay(cardStroke)
+
+            Button {
+                if let daily = slots.first {
+                    activeRemoteSlot = daily
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "gamecontroller.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("remote_play_primary_cta")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 42)
+                .background(accentCyan, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
 
             Button(action: handleOpenOnWatchTap) {
                 HStack(spacing: 8) {

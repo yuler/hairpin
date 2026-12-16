@@ -8,9 +8,12 @@ import Observation
 final class CompanionStore {
     private static let preferencesKey = "hairpin.ios.preferences.v1"
     private static let recordsKey = "hairpin.ios.records.v1"
+    private static let remoteRecordsKey = "hairpin.ios.remoteRecords.v1"
 
     private(set) var preferences: HairpinPreferences
     private(set) var bestRecords: [String: SyncedBestRecord]
+    /// Best scores achieved via Watch Remote Control on iPhone (isolated from Watch-standalone scores).
+    private(set) var remoteBestRecords: [String: SyncedBestRecord]
 
     var theme: AppTheme { preferences.theme }
     var language: AppLanguage { preferences.language }
@@ -30,6 +33,31 @@ final class CompanionStore {
         } else {
             self.bestRecords = [:]
         }
+
+        if let data = UserDefaults.standard.data(forKey: Self.remoteRecordsKey),
+           let saved = try? JSONDecoder().decode([String: SyncedBestRecord].self, from: data) {
+            self.remoteBestRecords = saved
+        } else {
+            self.remoteBestRecords = [:]
+        }
+    }
+
+    /// Saves a Remote Control run score into `remoteBestRecords` (isolated from Watch-standalone scores).
+    /// Returns `true` when this run beats the previous remote best for `slotID`.
+    @discardableResult
+    func recordRemoteRun(slotID: String, summary: RunSummary) -> Bool {
+        let previous = remoteBestRecords[slotID]?.bestScore ?? 0
+        let isNewBest = summary.score > previous
+        if isNewBest {
+            remoteBestRecords[slotID] = SyncedBestRecord(
+                slotID: slotID,
+                bestScore: summary.score,
+                bestTrace: summary.trace,
+                updatedAt: Date().timeIntervalSince1970
+            )
+            persistRemoteRecords()
+        }
+        return isNewBest
     }
 
     func setTheme(_ theme: AppTheme) {
@@ -78,6 +106,12 @@ final class CompanionStore {
     private func persistRecords() {
         if let data = try? JSONEncoder().encode(bestRecords) {
             UserDefaults.standard.set(data, forKey: Self.recordsKey)
+        }
+    }
+
+    private func persistRemoteRecords() {
+        if let data = try? JSONEncoder().encode(remoteBestRecords) {
+            UserDefaults.standard.set(data, forKey: Self.remoteRecordsKey)
         }
     }
 }

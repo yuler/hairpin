@@ -7,14 +7,18 @@ import WatchConnectivity
 /// Pushes theme/language/control preferences to Apple Watch and receives synced best records.
 @MainActor
 @Observable
-final class PhoneSyncManager: NSObject, WCSessionDelegate {
+final class PhoneSyncManager: NSObject, WCSessionDelegate, RemoteControlTransport {
     private(set) var isSupported: Bool = WCSession.isSupported()
     private(set) var isPaired: Bool = false
     private(set) var isWatchAppInstalled: Bool = false
     private(set) var isReachable: Bool = false
     private(set) var lastSyncedAt: Date?
 
+    var isRemoteReachable: Bool { isReachable }
+
     private var onReceivePayload: (@MainActor (CompanionSyncPayload) -> Void)?
+    private var onReceiveRemotePacket: (@MainActor (RemoteControlPacket) -> Void)?
+    private var onReceiveRemoteCommand: (@MainActor (RemoteControlCommand) -> Void)?
     private var isActivated: Bool = false
 
     func activate(onReceivePayload: @escaping @MainActor (CompanionSyncPayload) -> Void) {
@@ -24,6 +28,30 @@ final class PhoneSyncManager: NSObject, WCSessionDelegate {
         let session = WCSession.default
         session.delegate = self
         session.activate()
+    }
+
+    func setRemoteHandlers(
+        onPacket: (@MainActor (RemoteControlPacket) -> Void)?,
+        onCommand: (@MainActor (RemoteControlCommand) -> Void)?
+    ) {
+        self.onReceiveRemotePacket = onPacket
+        self.onReceiveRemoteCommand = onCommand
+    }
+
+    func sendControlPacket(_ packet: RemoteControlPacket) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        session.sendMessageData(packet.encodeBinary(), replyHandler: nil, errorHandler: nil)
+    }
+
+    func sendRemoteCommand(_ command: RemoteControlCommand) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated,
+              session.isReachable,
+              let message = command.encodeToMessage() else { return }
+        session.sendMessage(message, replyHandler: nil, errorHandler: nil)
     }
 
     func push(_ payload: CompanionSyncPayload) {
@@ -117,9 +145,22 @@ final class PhoneSyncManager: NSObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        guard let payload = CompanionSyncPayload.decode(fromContext: message) else { return }
+        if let command = RemoteControlCommand.decode(fromMessage: message) {
+            Task { @MainActor [weak self] in
+                self?.onReceiveRemoteCommand?(command)
+            }
+        }
+        if let payload = CompanionSyncPayload.decode(fromContext: message) {
+            Task { @MainActor [weak self] in
+                self?.handleIncoming(payload)
+            }
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
+        guard let packet = RemoteControlPacket.decodeBinary(messageData) else { return }
         Task { @MainActor [weak self] in
-            self?.handleIncoming(payload)
+            self?.onReceiveRemotePacket?(packet)
         }
     }
 

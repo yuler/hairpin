@@ -1,12 +1,13 @@
 import Foundation
 
 /// Semantic haptic cues emitted by the simulation and mapped to `WKHapticType` on watchOS.
-/// Priority order: `wallHit > apexKiss > driftStart > slideTexture`.
-public enum HapticCue: Int, Sendable, Equatable, Comparable {
+/// Priority order: `nitroBoost > wallHit > apexKiss > driftStart > slideTexture`.
+public enum HapticCue: Int, Sendable, Equatable, Comparable, Codable {
     case slideTexture = 1
     case driftStart = 2
     case apexKiss = 3
     case wallHit = 4
+    case nitroBoost = 5
 
     public static func < (lhs: HapticCue, rhs: HapticCue) -> Bool {
         lhs.rawValue < rhs.rawValue

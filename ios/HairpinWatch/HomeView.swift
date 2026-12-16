@@ -21,6 +21,7 @@ struct HomeView: View {
     let onSelectMode: (ControlMode) -> Void
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
+    let onOpenRemoteControl: () -> Void
 
     @State private var crownSpin: Double = 0
     @State private var didTriggerCrownStart: Bool = false
@@ -102,16 +103,28 @@ struct HomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onStartDaily)
 
-                // Primary cyan CTA button
-                Button(action: onStartDaily) {
-                    Text("start_cta")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(palette.cyanButtonInk)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(palette.cyan, in: Capsule())
+                // Primary cyan CTA button + compact Remote Control launch pill
+                HStack(spacing: 6) {
+                    Button(action: onStartDaily) {
+                        Text("start_cta")
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .foregroundStyle(palette.cyanButtonInk)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(palette.cyan, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: onOpenRemoteControl) {
+                        Image(systemName: "iphone.radiowaves.left.and.right")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(isPhoneReachable ? palette.green : palette.primaryText)
+                            .frame(width: 34, height: 32)
+                            .background(Color.white.opacity(0.14), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("remote_open_a11y"))
                 }
-                .buttonStyle(.plain)
 
                 // Bottom mode badge + quick mode toggle
                 HStack(spacing: 8) {

@@ -41,6 +41,8 @@ enum WatchHaptics {
     static func play(_ cue: HapticCue) {
         let device = WKInterfaceDevice.current()
         switch cue {
+        case .nitroBoost:
+            device.play(.directionUp)
         case .wallHit:
             device.play(.failure)
         case .apexKiss:

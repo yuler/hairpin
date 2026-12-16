@@ -22,6 +22,8 @@ public struct DriftPhysicsConfig: Sendable, Equatable {
     public var carHalfWidth: Double
     public var wallTapMargin: Double
     public var wallBounceSpeedRetention: Double
+    public var nitroSpeedMultiplier: Double
+    public var nitroAccelBonus: Double
 
     public static let `default` = DriftPhysicsConfig(
         maxSpeed: 126.0,
@@ -41,7 +43,9 @@ public struct DriftPhysicsConfig: Sendable, Equatable {
         sweetSpotCounterDamping: 1.15,
         carHalfWidth: 7.0,
         wallTapMargin: 4.5,
-        wallBounceSpeedRetention: 0.68
+        wallBounceSpeedRetention: 0.68,
+        nitroSpeedMultiplier: 1.32,
+        nitroAccelBonus: 88.0
     )
 
     public init(
@@ -62,7 +66,9 @@ public struct DriftPhysicsConfig: Sendable, Equatable {
         sweetSpotCounterDamping: Double,
         carHalfWidth: Double,
         wallTapMargin: Double,
-        wallBounceSpeedRetention: Double
+        wallBounceSpeedRetention: Double,
+        nitroSpeedMultiplier: Double = 1.32,
+        nitroAccelBonus: Double = 88.0
     ) {
         self.maxSpeed = maxSpeed
         self.minSpeed = minSpeed
@@ -82,6 +88,8 @@ public struct DriftPhysicsConfig: Sendable, Equatable {
         self.carHalfWidth = carHalfWidth
         self.wallTapMargin = wallTapMargin
         self.wallBounceSpeedRetention = wallBounceSpeedRetention
+        self.nitroSpeedMultiplier = nitroSpeedMultiplier
+        self.nitroAccelBonus = nitroAccelBonus
     }
 }
 
@@ -209,14 +217,23 @@ public enum DriftPhysics {
             state.grip = max(state.grip, 0.65)
         }
 
-        // 5. Global auto-throttle + natural drift drag.
+        // 5. Global auto-throttle + natural drift drag + Nitro boost.
         let slipNorm = Math2D.clamp(abs(Math2D.radiansToDegrees(state.slipAngle)) / 60.0, min: 0, max: 1)
         var accel = config.accelRate * (1.0 - 0.55 * slipNorm)
         accel -= slipNorm * slipNorm * config.driftDragFactor
         if input.handbrake {
             accel -= config.handbrakeDragFactor
         }
-        state.speed = Math2D.clamp(state.speed + accel * clampedDt, min: config.minSpeed, max: config.maxSpeed)
+        if input.nitroBoost {
+            accel += config.nitroAccelBonus
+        }
+        let targetMaxSpeed = input.nitroBoost ? (config.maxSpeed * config.nitroSpeedMultiplier) : config.maxSpeed
+        if !input.nitroBoost && state.speed > config.maxSpeed {
+            // Smoothly bleed excess post-nitro speed back down to standard top speed.
+            state.speed = max(config.maxSpeed, state.speed - 56.0 * clampedDt)
+        } else {
+            state.speed = Math2D.clamp(state.speed + accel * clampedDt, min: config.minSpeed, max: targetMaxSpeed)
+        }
 
         // 6. Integrate position and resolve forgiving guardrail collision.
         let velocity = Vec2.fromAngle(state.velocityAngle, length: state.speed)

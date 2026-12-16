@@ -8,6 +8,7 @@ private enum AppScreen {
     case ready
     case running(neutralRoll: Double)
     case result(summary: RunSummary, isNewBest: Bool)
+    case remoteControl(initialSlotID: String)
 }
 
 private enum LaunchOrigin {
@@ -133,6 +134,9 @@ struct RootView: View {
                         },
                         onOpenCuratedStages: {
                             screen = .curatedStages
+                        },
+                        onOpenRemoteControl: {
+                            screen = .remoteControl(initialSlotID: dailySlot.id)
                         }
                     )
 
@@ -202,6 +206,20 @@ struct RootView: View {
                             syncManager.push(store.makeSyncPayload())
                         }
                     )
+
+                case .remoteControl(let initialSlotID):
+                    RemoteControllerView(
+                        initialSlotID: initialSlotID,
+                        mode: store.controlMode,
+                        crownSensitivityScale: store.crownSensitivityScale,
+                        rollMaxDegrees: store.rollMaxDegrees,
+                        rollMonitor: rollMonitor,
+                        syncManager: syncManager,
+                        onExit: {
+                            attachIdleRemoteCommandHandler()
+                            screen = .home
+                        }
+                    )
                 }
             }
         }
@@ -217,7 +235,22 @@ struct RootView: View {
                     WatchHaptics.play(.driftStart)
                 }
             )
+            attachIdleRemoteCommandHandler()
             syncManager.push(store.makeSyncPayload())
+        }
+    }
+
+    private func attachIdleRemoteCommandHandler() {
+        syncManager.setRemoteCommandHandler { command in
+            switch command {
+            case .openLobby(let slotID, _):
+                WatchHaptics.play(.driftStart)
+                screen = .remoteControl(initialSlotID: slotID)
+            case .startCountdown(let slotID):
+                screen = .remoteControl(initialSlotID: slotID)
+            default:
+                break
+            }
         }
     }
 

@@ -15,11 +15,19 @@ public struct SteeringFrame: Sendable, Equatable {
     /// Signed drift-initiation flick impulse (`-1` left flick, `0` none, `+1` right flick).
     public let flickImpulse: Double
     public let handbrake: Bool
+    /// Requests or maintains Nitro Boost when charged/active.
+    public let nitroBoost: Bool
 
-    public init(steering: Double, flickImpulse: Double = 0, handbrake: Bool = false) {
+    public init(
+        steering: Double,
+        flickImpulse: Double = 0,
+        handbrake: Bool = false,
+        nitroBoost: Bool = false
+    ) {
         self.steering = steering
         self.flickImpulse = flickImpulse
         self.handbrake = handbrake
+        self.nitroBoost = nitroBoost
     }
 }
 
