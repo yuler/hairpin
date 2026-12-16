@@ -1,118 +1,66 @@
-// Thin manifest wiring window.ROWS and window.VARIANTS from window.SCREENS.
+// Thin manifest: 3 Rows (Desktop / Tablet / iPhone) × 2 Columns (Style A vs Style B)
 (function () {
   window.ROWS = [
     {
-      id: 'hero',
+      id: 'desktop',
       no: '01',
-      group: 'Landing Page',
-      title: 'Header + Hero',
+      title: 'Desktop · 整页长卷',
       notes: [
-        '首屏核心目标：说明目前仅支持 iOS / Apple Watch（TestFlight 开发中），提供下载主 CTA 与 Quick Reaction Demo 次 CTA。',
-        '右侧/下方放置 Video Demo 占位区，待真机录屏就绪后直接替换。',
-        '顶栏常驻 Sticky：Desktop/Tablet 显示锚点 + 语言 + Light/Dark + TestFlight；iPhone 端收纳进汉堡菜单。',
+        '1280px+ 完整一拉到底：Header（无下载按钮）→ Hero（左双 CTA + 右内嵌 Reaction Demo）→ Bento Features → Testimonials → FAQ → 3 列 Footer。',
+        '左右并排对比 Style A（极简画廊 Bento）与 Style B（赛道仪表盘网格）。',
       ],
     },
     {
-      id: 'features',
+      id: 'tablet',
       no: '02',
-      group: 'Landing Page',
-      title: 'Features',
+      title: 'Tablet · 整页长卷',
       notes: [
-        '4 张核心特性占位卡（30s 每日山道 / 表冠 & 旋腕 / Taptic 路感 / OLED 极简视野）。',
-        'Desktop & Tablet 2×2 网格；iPhone 自动折叠为单列左图右文卡片，降低滚动高度。',
+        'iPad 竖屏（820px）：保留顶栏锚点与语言/主题，Hero 上下堆叠，Bento 瓦块与评价收束为 2 列，Footer 保持 3 列。',
       ],
     },
     {
-      id: 'social-footer',
+      id: 'phone',
       no: '03',
-      group: 'Landing Page',
-      title: 'Testimonials + FAQ + Footer',
+      title: 'iPhone · 整页长卷',
       notes: [
-        '早期 TestFlight 玩家评价占位（Desktop 3 列 / Tablet 2 列 / iPhone 横滑卡片 + 圆点）。',
-        'FAQ 手风琴列表，默认展开第一条 TestFlight 安装说明，其余点击展开/收起。',
-        'Footer 包含 Product / Legal（Privacy, Terms, Support）/ Others（GitHub, X, Email）及版权栏。',
-      ],
-    },
-    {
-      id: 'interactions',
-      no: '04',
-      group: 'Overlays & Subpages',
-      title: 'Key Interactions',
-      states: [
-        {
-          id: 'interactions-demo',
-          label: 'Quick Reaction Demo Modal',
-          notes: ['由 Hero 次 CTA 触发的轻量化试玩弹窗，仅用占位块标出 Ready → Go! → Result + TestFlight 转化流。'],
-        },
-        {
-          id: 'interactions-nav',
-          label: 'Language / Mobile Menu',
-          notes: ['Desktop/Tablet 为顶栏语言下拉 + 主题切换；iPhone 为全屏导航抽屉（含锚点、语言、主题、下载）。'],
-        },
-      ],
-    },
-    {
-      id: 'subpages',
-      no: '05',
-      group: 'Overlays & Subpages',
-      title: 'Legal & Support Subpage',
-      notes: [
-        'Privacy Policy / Terms of Service / Support 共用同一套文档阅读与联系占位模板。',
-        'Desktop 左侧 Sticky TOC；Tablet / iPhone 折叠为顶部章节选择器。',
+        '移动端（390px）：顶栏仅留 Logo + ☰ 抽屉，Hero 双 CTA 全宽堆叠 + 下方内嵌 Reaction Demo。',
+        'Features 采用「1 大 + 2 半宽 + 1 宽」错落 Bento 瓦块，Footer 严格一行两列。',
       ],
     },
   ]
 
-  function wire(variantId) {
-    const map = {}
-    for (const row of window.ROWS) {
-      if (row.states && row.states.length) {
-        for (const st of row.states) {
-          map[st.id] = () => window.SCREENS[st.id](variantId)
-        }
-      } else {
-        map[row.id] = () => window.SCREENS[row.id](variantId)
-      }
-    }
-    return map
-  }
-
   window.VARIANTS = [
     {
-      name: 'A · Desktop',
-      concept: '常规宽屏 Landing Page（1280px+）：左右分栏 Hero、2×2 Bento Features、3 列评价与 4 列 Footer。',
+      name: 'A · Editorial Bento（极简画廊风）',
+      concept: '留白充裕、柔和圆角卡片与 12 栏错落 Bento 瓦块（7+5 / 5+7），偏 Apple 产品页的轻盈质感。',
       traits: [
-        'Sticky 顶栏完整展开锚点、语言下拉、Light/Dark 与 TestFlight 按钮',
-        'Hero 左文右视频 2 列结构，Quick Reaction Demo 以居中 Modal 弹出',
-        'Legal/Support 子页带左侧 Sticky 目录',
+        '大圆角卡片 + 宽裕呼吸感留白，视觉重心柔和',
+        'Features 采用 7+5 / 5+7 交错 Bento 瓦块（移动端 1 大 + 2 小 + 1 宽）',
+        'FAQ 居中收窄阅读宽度，Footer 浅底分区清晰',
       ],
-      cls: 'col-desktop',
-      meta: 'Desktop · 1280px+',
-      screens: wire('desktop'),
+      cls: 'col-style-a',
+      meta: 'Style A · Editorial Bento',
+      screens: {
+        desktop: () => window.SCREENS['style-a-desktop'](),
+        tablet: () => window.SCREENS['style-a-tablet'](),
+        phone: () => window.SCREENS['style-a-phone'](),
+      },
     },
     {
-      name: 'B · Tablet',
-      concept: '平板竖屏适配（iPad 768–1024px）：保留完整顶栏，Hero 转为上下堆叠，网格收束为 2 列。',
+      name: 'B · Telemetry Grid（赛道仪表盘风）',
+      concept: '1px 细线硬朗分割、等宽编号 01–04 与无缝拼接 Bento 网格，呼应 Hairpin 漂移遥测与极简街机气质。',
       traits: [
-        '顶栏收紧间距但保留锚点与全局控件',
-        'Hero 上方文案 + 双 CTA，下方全宽 16:9 Video Demo 占位',
-        'Features 与 Testimonials 采用 2 列网格，子页目录收起至顶部',
+        '1px 细线硬朗区块边界 + 等宽序号（01–04），秩序感极强',
+        'Features 采用左跨两行主瓦块 + 右上宽瓦块 + 右下两小块无缝拼接',
+        'Hero 右侧 Reaction Demo 呈现硬朗仪表盘质感，Footer 紧凑三列/两列',
       ],
-      cls: 'col-tablet',
-      meta: 'iPad Portrait · 820px',
-      screens: wire('tablet'),
-    },
-    {
-      name: 'C · iPhone',
-      concept: '移动端单列精简版（390px）：顶栏仅留下载 + 汉堡菜单，卡片紧凑堆叠，Demo 使用底部弹窗。',
-      traits: [
-        '顶栏锚点与语言/主题全部收入全屏导航抽屉（04b）',
-        'Hero 双 CTA 变为全宽上下堆叠按钮，Features 转为左图右文单列',
-        'Testimonials 支持单卡横滑 + 分页点，Quick Reaction Demo 采用底部 Sheet 形态',
-      ],
-      cls: 'col-phone',
-      meta: 'iPhone · 390px',
-      screens: wire('phone'),
+      cls: 'col-style-b',
+      meta: 'Style B · Telemetry Grid',
+      screens: {
+        desktop: () => window.SCREENS['style-b-desktop'](),
+        tablet: () => window.SCREENS['style-b-tablet'](),
+        phone: () => window.SCREENS['style-b-phone'](),
+      },
     },
   ]
 })()
