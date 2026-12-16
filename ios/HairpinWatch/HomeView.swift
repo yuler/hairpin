@@ -103,30 +103,40 @@ struct HomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onStartDaily)
 
-                // Primary cyan CTA button + compact Remote Control launch pill
+                // Primary cyan CTA button + compact 32×32 outlined Liquid Glass Remote Control pill
                 HStack(spacing: 6) {
                     Button(action: onStartDaily) {
                         Text("start_cta")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .foregroundStyle(palette.cyanButtonInk)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
                             .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 8)
                             .background(palette.cyan, in: Capsule())
                     }
                     .buttonStyle(.plain)
 
-                    WatchGlassIconButton(
-                        systemName: "iphone.radiowaves.left.and.right",
-                        iconSize: 12,
-                        diameter: 34,
-                        style: .glass(
-                            tint: isPhoneReachable ? palette.green : nil,
-                            iconColor: isPhoneReachable ? palette.green : palette.primaryText,
-                            strokeColor: Color.white.opacity(0.28)
-                        ),
-                        accessibilityKey: "remote_open_a11y",
-                        action: onOpenRemoteControl
-                    )
+                    Button(action: onOpenRemoteControl) {
+                        Image(systemName: "iphone.radiowaves.left.and.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(isPhoneReachable ? palette.green : palette.primaryText)
+                            .frame(width: 32, height: 32)
+                            .modifier(
+                                WatchLiquidGlassCircleModifier(
+                                    strokeColor: isPhoneReachable ? palette.green : Color.white.opacity(0.32)
+                                )
+                            )
+                            .overlay(
+                                Circle()
+                                    .stroke(isPhoneReachable ? palette.green : Color.white.opacity(0.32), lineWidth: 1.4)
+                                    .allowsHitTesting(false)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .accessibilityLabel(Text("remote_open_a11y"))
                 }
 
                 // Bottom mode badge + quick mode toggle

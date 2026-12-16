@@ -3,8 +3,6 @@ import SwiftUI
 
 /// Standalone Settings screen managing both iPhone and Apple Watch preferences (1:1 from 03-remote-control B01b).
 struct CompanionSettingsView: View {
-    @Environment(\.dismiss) private var dismiss
-
     let store: CompanionStore
     let syncManager: PhoneSyncManager
 
@@ -25,19 +23,6 @@ struct CompanionSettingsView: View {
         .background(palette.bgColor.ignoresSafeArea())
         .navigationTitle(Text("settings_nav_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                PhoneGlassCircleButton(
-                    systemName: "chevron.left",
-                    iconSize: 15,
-                    diameter: 36,
-                    accessibilityKey: "remote_back"
-                ) {
-                    dismiss()
-                }
-            }
-        }
     }
 
     // MARK: - Watch Connection Status & Sync

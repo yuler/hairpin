@@ -77,26 +77,23 @@ struct RemoteControllerView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if phase == .running {
-                        WatchGlassIconButton(
-                            systemName: "pause.fill",
-                            iconSize: 12,
-                            diameter: 32,
-                            style: .glass(tint: nil, iconColor: .white, strokeColor: Color.white.opacity(0.24)),
-                            accessibilityKey: "pause_button_a11y"
-                        ) {
+                        Button {
                             phase = .paused
                             syncManager.sendRemoteCommand(.pause)
+                        } label: {
+                            Image(systemName: "pause.fill")
+                                .font(.system(size: 12, weight: .bold))
                         }
+                        .accessibilityLabel(Text("pause_button_a11y"))
                     } else {
-                        WatchGlassIconButton(
-                            systemName: "chevron.left",
-                            iconSize: 12,
-                            diameter: 32,
-                            style: .glass(tint: nil, iconColor: .white, strokeColor: Color.white.opacity(0.24)),
-                            accessibilityKey: "remote_exit_a11y"
-                        ) {
+                        Button {
+                            WatchHaptics.play(.slideTexture)
                             exitRemote()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 13, weight: .bold))
                         }
+                        .accessibilityLabel(Text("remote_exit_a11y"))
                     }
                 }
             }
