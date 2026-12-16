@@ -27,15 +27,10 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
-            shared: &shared
-              - 'mise.toml'
-              - '.github/workflows/ci.yml'
             ios:
-              - *shared
               - 'ios/**'
               - 'scripts/ios-*'
             website:
-              - *shared
               - 'website/**'
 
   ios:
