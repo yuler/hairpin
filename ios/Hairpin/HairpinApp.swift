@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct HairpinApp: App {
+    @UIApplicationDelegateAdaptor(HairpinAppDelegate.self) private var appDelegate
     @State private var store = CompanionStore()
     @State private var syncManager = PhoneSyncManager()
 
