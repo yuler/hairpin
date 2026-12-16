@@ -141,8 +141,12 @@ struct HomeView: View {
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(palette.background)
-            .navigationTitle("daily_touge_nav_title")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                WatchTopLeadingTitleToolbar(
+                    title: "daily_touge_nav_title",
+                    color: palette.primaryText
+                )
+            }
         }
     }
 }

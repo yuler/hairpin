@@ -141,77 +141,68 @@ struct RunView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: wakePolicy.isSimulationPaused)) { timeline in
-                    let _ = advanceIfActive(at: timeline.date)
-                    let eng = controller.engine
-                    let isWallAlert = eng.wallAlertTimer > 0
+        ZStack {
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: wakePolicy.isSimulationPaused)) { timeline in
+                let _ = advanceIfActive(at: timeline.date)
+                let eng = controller.engine
+                let isWallAlert = eng.wallAlertTimer > 0
 
-                    ZStack {
-                        // Full-bleed 60fps Canvas stage (extends into top/bottom rounded watch bezel)
-                        Canvas { context, size in
-                            RunStageRenderer.drawStage(
-                                context: context,
-                                size: size,
-                                engine: eng,
-                                palette: palette,
-                                isHandbrakeActive: controller.handbrakeActive
-                            )
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(palette.background)
-                        .ignoresSafeArea()
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { _ in
-                                    handleHandbrakePress()
-                                }
-                                .onEnded { _ in
-                                    controller.handbrakeActive = false
-                                }
+                ZStack {
+                    // Full-bleed 60fps Canvas stage (extends into top/bottom rounded watch bezel)
+                    Canvas { context, size in
+                        RunStageRenderer.drawStage(
+                            context: context,
+                            size: size,
+                            engine: eng,
+                            palette: palette,
+                            isHandbrakeActive: controller.handbrakeActive
                         )
-
-                        // Safe-area-respecting floating HUD & steering gauge
-                        VStack(spacing: 0) {
-                            topHudBar(engine: eng, isWallAlert: isWallAlert)
-
-                            Spacer()
-
-                            if mode == .roll && showingKeepAwakeNudge && !wakePolicy.isSimulationPaused {
-                                keepAwakeNudgePill
-                                    .padding(.bottom, 5)
-                                    .transition(.opacity)
-                            }
-
-                            steeringBar(
-                                steering: eng.lastSteering,
-                                isWallAlert: isWallAlert,
-                                isSweet: eng.isInSweetSpot
-                            )
-                        }
-                        .allowsHitTesting(false)
                     }
-                }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(palette.background)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { _ in
+                                handleHandbrakePress()
+                            }
+                            .onEnded { _ in
+                                controller.handbrakeActive = false
+                            }
+                    )
 
-                if wakePolicy.isSimulationPaused {
-                    pauseOverlay
+                    // Safe-area-respecting floating HUD & steering gauge
+                    VStack(spacing: 0) {
+                        topHudBar(engine: eng, isWallAlert: isWallAlert)
+
+                        Spacer()
+
+                        if mode == .roll && showingKeepAwakeNudge && !wakePolicy.isSimulationPaused {
+                            keepAwakeNudgePill
+                                .padding(.bottom, 5)
+                                .transition(.opacity)
+                        }
+
+                        steeringBar(
+                            steering: eng.lastSteering,
+                            isWallAlert: isWallAlert,
+                            isSweet: eng.isInSweetSpot
+                        )
+                    }
+                    .allowsHitTesting(false)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .toolbar {
-                if !wakePolicy.isSimulationPaused {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button(action: pauseManually) {
-                            Image(systemName: "pause.fill")
-                                .font(.system(size: 11, weight: .bold))
-                        }
-                        .accessibilityLabel(Text("nav_pause"))
-                    }
-                }
+
+            if !wakePolicy.isSimulationPaused {
+                compactPauseButton
+            }
+
+            if wakePolicy.isSimulationPaused {
+                pauseOverlay
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .focusable(mode == .crown && !wakePolicy.isSimulationPaused)
         .focused($isCrownFocused)
         .digitalCrownRotation(
@@ -372,61 +363,67 @@ struct RunView: View {
             )
     }
 
+    private var compactPauseButton: some View {
+        Button(action: pauseManually) {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(palette.primaryText)
+                .frame(width: 28, height: 28)
+                .modifier(WatchLiquidGlassCircleModifier(strokeColor: palette.cardStroke))
+        }
+        .buttonStyle(.plain)
+        .padding(4)
+        .contentShape(Circle())
+        .accessibilityLabel(Text("nav_pause"))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.leading, 8)
+        .padding(.top, 2)
+        .ignoresSafeArea(.container, edges: .top)
+    }
+
     private var pauseOverlay: some View {
         ZStack {
-            Color.black.opacity(0.74)
+            Color.black.opacity(0.76)
                 .ignoresSafeArea()
 
             if wakePolicy.isAwaitingResumeTap {
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                     Text("run_paused_title")
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                        .foregroundStyle(palette.primaryText.opacity(0.92))
 
-                    VStack(spacing: 7) {
-                        Button(action: resumeFromPause) {
-                            Text("run_resume_cta")
-                                .font(.system(size: 11.5, weight: .heavy, design: .rounded))
-                                .foregroundStyle(palette.goldButtonInk)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
-                                .background(palette.gold, in: Capsule())
+                    WatchGlassIconButton(
+                        systemName: "play.fill",
+                        iconSize: 20,
+                        diameter: 54,
+                        style: .prominent(tint: palette.gold, iconColor: palette.goldButtonInk),
+                        accessibilityKey: "run_resume_cta",
+                        action: resumeFromPause
+                    )
+
+                    HStack(spacing: 18) {
+                        WatchGlassIconButton(
+                            systemName: "arrow.counterclockwise",
+                            iconSize: 15,
+                            diameter: 44,
+                            style: .glass(tint: nil, iconColor: palette.primaryText, strokeColor: palette.cardStroke),
+                            accessibilityKey: "run_restart_cta"
+                        ) {
+                            WatchHaptics.play(.slideTexture)
+                            rollMonitor.stop()
+                            onRestart()
                         }
-                        .buttonStyle(.plain)
 
-                        HStack(spacing: 6) {
-                            Button {
-                                WatchHaptics.play(.slideTexture)
-                                rollMonitor.stop()
-                                onRestart()
-                            } label: {
-                                HStack(spacing: 3) {
-                                    Text("↻")
-                                    Text("run_restart_cta")
-                                }
-                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                .foregroundStyle(palette.primaryText)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 7)
-                                .background(palette.ghostBackground, in: Capsule())
-                                .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                WatchHaptics.play(.slideTexture)
-                                rollMonitor.stop()
-                                onExit()
-                            } label: {
-                                Text("run_exit_cta")
-                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                    .foregroundStyle(palette.red)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 7)
-                                    .background(palette.red.opacity(0.14), in: Capsule())
-                                    .overlay(Capsule().stroke(palette.red.opacity(0.35), lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
+                        WatchGlassIconButton(
+                            systemName: "xmark",
+                            iconSize: 15,
+                            diameter: 44,
+                            style: .glass(tint: palette.red, iconColor: palette.red, strokeColor: palette.red.opacity(0.45)),
+                            accessibilityKey: "run_exit_cta"
+                        ) {
+                            WatchHaptics.play(.slideTexture)
+                            rollMonitor.stop()
+                            onExit()
                         }
                     }
                 }

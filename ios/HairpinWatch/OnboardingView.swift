@@ -71,8 +71,8 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(palette.background)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if startAtPractice {
+                if startAtPractice {
+                    ToolbarItem(placement: .topBarLeading) {
                         Button {
                             WatchHaptics.play(.slideTexture)
                             rollMonitor.stop()
@@ -82,7 +82,9 @@ struct OnboardingView: View {
                                 .font(.system(size: 13, weight: .bold))
                         }
                         .accessibilityLabel(Text("nav_back"))
-                    } else if step == .practice {
+                    }
+                } else if step == .practice {
+                    ToolbarItem(placement: .topBarLeading) {
                         Button {
                             WatchHaptics.play(.slideTexture)
                             rollMonitor.stop()
@@ -92,11 +94,13 @@ struct OnboardingView: View {
                                 .font(.system(size: 13, weight: .bold))
                         }
                         .accessibilityLabel(Text("nav_back"))
-                    } else {
-                        Text("1/2")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(palette.cyan)
                     }
+                } else {
+                    WatchTopLeadingTitleToolbar(
+                        title: "1/2",
+                        color: palette.cyan,
+                        font: .system(size: 11, weight: .bold, design: .monospaced)
+                    )
                 }
             }
         }
@@ -251,7 +255,7 @@ struct OnboardingView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.top, 4)
+                .padding(.top, 14)
 
                 Spacer(minLength: 2)
 

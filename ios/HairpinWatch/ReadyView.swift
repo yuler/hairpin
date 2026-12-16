@@ -63,6 +63,7 @@ struct ReadyView: View {
                     rollReadyBody
                 }
             }
+            .padding(.top, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(palette.background)
             .toolbar {

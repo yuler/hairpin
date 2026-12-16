@@ -15,7 +15,7 @@ struct ResultView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 // Top bar: NEW BEST gold badge (when beaten) + #MMDD / S1-S4
                 HStack {
                     if isNewBest {
@@ -46,7 +46,7 @@ struct ResultView: View {
 
                 // Large tabular-nums score
                 Text(HPFormat.score(summary.score))
-                    .font(.system(size: 25, weight: .heavy, design: .monospaced))
+                    .font(.system(size: 23, weight: .heavy, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(palette.primaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -58,7 +58,7 @@ struct ResultView: View {
                     goldHighlight: true,
                     borderless: false
                 )
-                .frame(height: 46)
+                .frame(height: 42)
 
                 // 3-column stat grid
                 HStack(spacing: 4) {
@@ -96,7 +96,7 @@ struct ResultView: View {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.top, 2)
+            .padding(.top, 14)
             .padding(.bottom, 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(palette.background)
