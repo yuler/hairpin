@@ -42,6 +42,14 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.yuler.hairpin.pk
+            CFBundleURLSchemes:
+              - hairpin
+    entitlements:
+      path: Hairpin/Hairpin.entitlements
+      properties:
+        com.apple.developer.game-center: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.yuler.hairpin.ios

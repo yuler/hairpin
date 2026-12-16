@@ -278,7 +278,7 @@ enum PhoneStageRenderer {
         ctx.stroke(path, with: .color(tint.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5 * scale, dash: [4 * scale, 3 * scale]))
     }
 
-    private static func drawBoostPad(
+    static func drawBoostPad(
         context: GraphicsContext,
         pad: BoostPad,
         scale: CGFloat,
@@ -298,7 +298,7 @@ enum PhoneStageRenderer {
         }
     }
 
-    private static func drawCheckeredGate(
+    static func drawCheckeredGate(
         context: GraphicsContext,
         point: TrackPoint,
         toScreen: (Vec2) -> CGPoint
@@ -324,7 +324,7 @@ enum PhoneStageRenderer {
         }
     }
 
-    private static func drawCar(
+    static func drawCar(
         context: GraphicsContext,
         center: CGPoint,
         heading: Double,
@@ -379,7 +379,7 @@ enum PhoneStageRenderer {
         ctx.fill(Path(roundedRect: rightTail, cornerRadius: 1 * scale), with: .color(tailColor))
     }
 
-    private static func drawNitroSpeedLines(
+    static func drawNitroSpeedLines(
         context: GraphicsContext,
         size: CGSize,
         elapsed: Double,
@@ -396,7 +396,7 @@ enum PhoneStageRenderer {
         }
     }
 
-    private static func drawCornerChevrons(
+    static func drawCornerChevrons(
         context: GraphicsContext,
         size: CGSize,
         turnDirection: Double,
