@@ -133,8 +133,9 @@
           <span class="sec-eyebrow">${isStyleB ? '03 // TESTIMONIALS' : 'Testimonials'}</span>
           <div class="sec-title">来自早期 TestFlight 玩家</div>
         </div>
-        <div class="testi-grid">
+        <div class="testi-wrap">
           ${pin(pinNo, isPhone ? '移动端单卡横滑切换 + 底部圆点指示器' : 'Desktop 3 列 / Tablet 2 列评价卡片占位', 'top:-8px;right:6px;', true)}
+          <div class="testi-grid">
           ${list
             .map(
               r => `
@@ -150,6 +151,7 @@
             </div>`
             )
             .join('')}
+          </div>
         </div>
         ${isPhone ? '<div class="carousel-dots"><i class="on"></i><i></i><i></i></div>' : ''}
       </section>`

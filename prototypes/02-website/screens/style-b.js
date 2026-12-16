@@ -10,8 +10,9 @@
           <span class="sec-eyebrow">02 // FEATURES · TELEMETRY BENTO</span>
           <div class="sec-title">核心特性 · 无缝网格瓦块</div>
         </div>
-        <div class="bento-b">
-          ${pin(pinNo, isPhone ? '移动端无缝 1px 细线瓦块：1 主块 + 2 并列小块 + 1 宽块' : '1px 细线无缝 Bento 网格：左跨两行主瓦块 + 右上宽瓦块 + 右下 2 小瓦块，带等宽序号 01–04', 'top:-8px;right:6px;', true)}
+        <div style="position:relative;">
+          ${pin(pinNo, isPhone ? '移动端圆角无缝 1px 细线瓦块：1 主块 + 2 并列小块 + 1 宽块' : '1px 细线圆角无缝 Bento 网格：左跨两行主瓦块 + 右上宽瓦块 + 右下 2 小瓦块，带等宽序号 01–04', 'top:-8px;right:6px;', true)}
+          <div class="bento-b">
 
           <article class="bt-cell bt-tall">
             <span class="bt-idx">01 · DAILY TOUGE</span>
@@ -50,6 +51,7 @@
             <div class="b-name">OLED 前瞻视野</div>
             ${bars([84, 58])}
           </article>
+          </div>
         </div>
       </section>`
   }

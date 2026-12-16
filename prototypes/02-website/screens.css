@@ -1,4 +1,4 @@
-/* Hairpin — Website Landing Page (Full-page Style A vs Style B).
+/* Hairpin — Website Landing Page (Finalized Telemetry Grid with softened radii).
    Builds on board.css theme variables so light/dark mode works automatically. */
 
 /* ---------- Full-page device frames (height auto for uninterrupted scroll) ---------- */
@@ -63,7 +63,7 @@ body.inline-notes .pin {
 .note li { margin-bottom: 2px; }
 .note strong { color: var(--fg); font-weight: 600; }
 
-/* ---------- Shared full-page base ---------- */
+/* ---------- Page base ---------- */
 .wp {
   position: relative;
   display: flex;
@@ -80,15 +80,16 @@ body.inline-notes .pin {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  border-bottom: 1px solid var(--line-strong);
 }
 .wp-tablet .wp-sec { padding: 20px 20px; gap: 14px; }
 .wp-phone  .wp-sec { padding: 16px 14px; gap: 12px; }
 
-/* ---------- Shared placeholder primitives ---------- */
+/* ---------- Placeholder primitives (softened radii) ---------- */
 .ph-box {
   position: relative;
   border: 1px dashed var(--line-strong);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--fill);
   color: var(--dim);
   display: flex;
@@ -115,7 +116,7 @@ body.inline-notes .pin {
 }
 .bar-sm { height: 5px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons (softened radii) ---------- */
 .btn {
   position: relative;
   display: inline-flex;
@@ -168,8 +169,8 @@ body.inline-notes .pin {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 92%, var(--surface));
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--bg);
 }
 .wp-tablet .wp-header { padding: 0 20px; height: 44px; }
 .wp-phone  .wp-header { padding: 0 14px; height: 42px; }
@@ -185,7 +186,7 @@ body.inline-notes .pin {
 .wp-logo {
   width: 20px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--fg);
   color: var(--bg);
   display: inline-grid;
@@ -255,14 +256,14 @@ body.inline-notes .pin {
 .demo-card {
   position: relative;
   border: 1px solid var(--line-strong);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--surface);
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.wp-phone .demo-card { padding: 11px; gap: 8px; }
+.wp-phone .demo-card { padding: 11px; gap: 8px; border-radius: 12px; }
 
 .demo-top {
   display: flex;
@@ -277,7 +278,7 @@ body.inline-notes .pin {
 }
 .demo-step {
   padding: 4px 6px;
-  border-radius: 6px;
+  border-radius: 7px;
   border: 1px solid var(--line);
   background: var(--bg);
   font-size: 9.5px;
@@ -315,128 +316,29 @@ body.inline-notes .pin {
 /* ---------- Section Headings ---------- */
 .sec-head { display: flex; flex-direction: column; gap: 4px; }
 .sec-eyebrow {
+  font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: var(--pri);
 }
 .sec-title { font-size: 18px; font-weight: 700; letter-spacing: -0.015em; }
 .wp-phone .sec-title { font-size: 15px; }
 
-/* ============================================================================
-   STYLE A — Editorial Bento (soft radii, generous spacing, 12-col offset tiles)
-   ============================================================================ */
-.style-a .bento-a {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 12px;
-}
-.style-a .b-tile {
-  position: relative;
-  border: 1px solid var(--line-strong);
-  border-radius: 16px;
-  background: var(--surface);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.style-a .b-span-7 { grid-column: span 7; }
-.style-a .b-span-5 { grid-column: span 5; }
-.style-a .b-media  { height: 96px; border-radius: 10px; }
-.style-a .b-media-tall { height: 112px; }
-
-/* Tablet Style A bento */
-.style-a.wp-tablet .bento-a { gap: 10px; }
-.style-a.wp-tablet .b-tile  { padding: 11px; border-radius: 14px; }
-.style-a.wp-tablet .b-media { height: 78px; }
-
-/* Phone Style A bento: 1 big hero tile + 2 half tiles + 1 wide banner tile */
-.style-a.wp-phone .bento-a {
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-.style-a.wp-phone .b-tile      { padding: 10px; border-radius: 12px; gap: 7px; }
-.style-a.wp-phone .b-m-full    { grid-column: span 2; }
-.style-a.wp-phone .b-m-half    { grid-column: span 1; }
-.style-a.wp-phone .b-media     { height: 62px; }
-.style-a.wp-phone .b-m-full .b-media { height: 78px; }
-
-.b-name { font-size: 12.5px; font-weight: 700; }
-.wp-phone .b-name { font-size: 11px; }
-
-/* Style A Testimonials & FAQ */
-.style-a .testi-grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-.style-a.wp-tablet .testi-grid { grid-template-columns: repeat(2, 1fr); }
-.style-a.wp-phone  .testi-grid { grid-template-columns: 1fr; }
-
-.style-a .testi-card {
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  background: var(--surface);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.style-a .faq-wrap { max-width: 680px; width: 100%; margin: 0 auto; }
-.style-a .faq-item {
-  position: relative;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-/* ============================================================================
-   STYLE B — Telemetry Grid (crisp 1px hairlines, mono indices, tight bento)
-   ============================================================================ */
-.style-b .wp-header {
-  border-bottom: 1px solid var(--line-strong);
-  background: var(--bg);
-}
-.style-b .wp-logo { border-radius: 2px; }
-.style-b .btn     { border-radius: 4px; }
-.style-b .btn-sm,
-.style-b .btn-icon { border-radius: 4px; }
-
-.style-b .wp-sec {
-  border-bottom: 1px solid var(--line-strong);
-}
-.style-b .sec-eyebrow {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-}
-.style-b .demo-card {
-  border-radius: 6px;
-  border: 1px solid var(--line-strong);
-  background: var(--bg);
-}
-.style-b .demo-stage,
-.style-b .ph-box { border-radius: 4px; }
-
-/* Style B Seamless Bento Grid (1px inner hairlines, asymmetric 1 tall + 1 wide + 2 small) */
-.style-b .bento-b {
+/* ---------- Telemetry Seamless Bento Grid (rounded outer container + 1px hairlines) ---------- */
+.bento-b {
   position: relative;
   display: grid;
   grid-template-columns: 1.15fr 1fr 1fr;
   grid-template-rows: auto auto;
   border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  overflow: hidden;
   background: var(--line-strong);
   gap: 1px;
 }
-.style-b .bt-cell {
+.bt-cell {
   position: relative;
   background: var(--bg);
   padding: 14px;
@@ -444,55 +346,84 @@ body.inline-notes .pin {
   flex-direction: column;
   gap: 9px;
 }
-.style-b .bt-tall { grid-row: span 2; }
-.style-b .bt-wide { grid-column: span 2; }
-.style-b .bt-idx {
+.bt-tall { grid-row: span 2; }
+.bt-wide { grid-column: span 2; }
+.bt-idx {
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   color: var(--pri);
 }
-.style-b .bt-media { height: 74px; }
-.style-b .bt-tall .bt-media { flex: 1; min-height: 148px; }
+.bt-media { height: 74px; border-radius: 9px; }
+.bt-tall .bt-media { flex: 1; min-height: 148px; }
+.b-name { font-size: 12.5px; font-weight: 700; }
+.wp-phone .b-name { font-size: 11px; }
 
-/* Tablet Style B bento */
-.style-b.wp-tablet .bento-b { grid-template-columns: repeat(2, 1fr); }
-.style-b.wp-tablet .bt-tall { grid-row: span 1; grid-column: span 2; }
-.style-b.wp-tablet .bt-tall .bt-media { min-height: 92px; }
-.style-b.wp-tablet .bt-wide { grid-column: span 2; }
+/* Tablet bento */
+.wp-tablet .bento-b { grid-template-columns: repeat(2, 1fr); }
+.wp-tablet .bt-tall { grid-row: span 1; grid-column: span 2; }
+.wp-tablet .bt-tall .bt-media { min-height: 92px; }
+.wp-tablet .bt-wide { grid-column: span 2; }
 
-/* Phone Style B bento: 1 full + 2 half + 1 full */
-.style-b.wp-phone .bento-b { grid-template-columns: repeat(2, 1fr); }
-.style-b.wp-phone .bt-cell { padding: 10px; gap: 6px; }
-.style-b.wp-phone .bt-tall { grid-row: span 1; grid-column: span 2; }
-.style-b.wp-phone .bt-tall .bt-media { min-height: 76px; }
-.style-b.wp-phone .bt-wide { grid-column: span 2; }
-.style-b.wp-phone .bt-media { height: 56px; }
+/* Phone bento: 1 full + 2 half + 1 full */
+.wp-phone .bento-b { grid-template-columns: repeat(2, 1fr); border-radius: 12px; }
+.wp-phone .bt-cell { padding: 10px; gap: 6px; }
+.wp-phone .bt-tall { grid-row: span 1; grid-column: span 2; }
+.wp-phone .bt-tall .bt-media { min-height: 76px; }
+.wp-phone .bt-wide { grid-column: span 2; }
+.wp-phone .bt-media { height: 56px; border-radius: 8px; }
 
-/* Style B Testimonials & FAQ (hairline cells) */
-.style-b .testi-grid {
+/* ---------- Testimonials (rounded hairline container) ---------- */
+.testi-wrap {
   position: relative;
+}
+.testi-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  overflow: hidden;
   background: var(--line-strong);
   gap: 1px;
 }
-.style-b.wp-tablet .testi-grid { grid-template-columns: repeat(2, 1fr); }
-.style-b.wp-phone  .testi-grid { grid-template-columns: 1fr; }
-.style-b .testi-card {
+.wp-tablet .testi-grid { grid-template-columns: repeat(2, 1fr); }
+.wp-phone  .testi-grid { grid-template-columns: 1fr; border-radius: 12px; }
+
+.testi-card {
   background: var(--bg);
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-
-.style-b .faq-list {
-  gap: 0;
-  border: 1px solid var(--line-strong);
+.testi-author { display: flex; align-items: center; gap: 7px; }
+.avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--fill);
+  border: 1px dashed var(--line-strong);
+  flex: none;
 }
-.style-b .faq-item {
+.author-meta { display: flex; flex-direction: column; line-height: 1.2; }
+.author-name { font-size: 10.5px; font-weight: 600; }
+.author-role { font-size: 9.5px; color: var(--dim); }
+
+.carousel-dots { display: flex; justify-content: center; gap: 5px; margin-top: 8px; }
+.carousel-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
+.carousel-dots i.on { width: 16px; border-radius: 999px; background: var(--pri); }
+
+/* ---------- FAQ (rounded hairline container) ---------- */
+.faq-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.wp-phone .faq-list { border-radius: 12px; }
+.faq-item {
   position: relative;
   background: var(--bg);
   padding: 10px 12px;
@@ -501,28 +432,7 @@ body.inline-notes .pin {
   flex-direction: column;
   gap: 6px;
 }
-.style-b .faq-item:last-child { border-bottom: 0; }
-
-/* ---------- Shared Testimonials / FAQ internals ---------- */
-.testi-author { display: flex; align-items: center; gap: 7px; }
-.avatar {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--fill);
-  border: 1px dashed var(--line-strong);
-  flex: none;
-}
-.style-b .avatar { border-radius: 3px; }
-.author-meta { display: flex; flex-direction: column; line-height: 1.2; }
-.author-name { font-size: 10.5px; font-weight: 600; }
-.author-role { font-size: 9.5px; color: var(--dim); }
-
-.carousel-dots { display: flex; justify-content: center; gap: 5px; }
-.carousel-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
-.carousel-dots i.on { width: 16px; border-radius: 999px; background: var(--pri); }
-
-.faq-list { position: relative; display: flex; flex-direction: column; gap: 7px; }
+.faq-item:last-child { border-bottom: 0; }
 .faq-q {
   display: flex;
   align-items: center;
@@ -538,13 +448,11 @@ body.inline-notes .pin {
 .wp-footer {
   position: relative;
   padding: 20px 32px 16px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.style-b .wp-footer { background: var(--bg); border-top: 0; }
 .wp-tablet .wp-footer { padding: 16px 20px 14px; }
 .wp-phone  .wp-footer { padding: 14px 14px 12px; gap: 12px; }
 
@@ -564,8 +472,15 @@ body.inline-notes .pin {
   flex-direction: column;
   gap: 5px;
 }
-.footer-col h4 { font-size: 11px; font-weight: 700; color: var(--fg); margin-bottom: 2px; }
-.style-b .footer-col h4 { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.footer-col h4 {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg);
+  margin-bottom: 2px;
+}
 .footer-col span { font-size: 10.5px; color: var(--dim); }
 
 .footer-bottom {
