@@ -75,10 +75,13 @@ struct RemoteControlTests {
         var baselineEngine = engine
 
         // Trigger Nitro Boost on straight steering.
-        let cue = engine.step(
+        var sawNitroCue = false
+        if let cue = engine.step(
             input: SteeringFrame(steering: 0, flickImpulse: 0, handbrake: false, nitroBoost: true),
             dt: dt
-        )
+        ), cue == .nitroBoost {
+            sawNitroCue = true
+        }
         baselineEngine.step(
             input: SteeringFrame(steering: 0, flickImpulse: 0, handbrake: false, nitroBoost: false),
             dt: dt
@@ -86,13 +89,15 @@ struct RemoteControlTests {
         #expect(engine.isNitroActive)
         #expect(engine.nitroCount == 1)
         #expect(engine.nitroCharge == 0)
-        #expect(cue == .nitroBoost || cue != nil)
 
         // Advance briefly while Nitro is active and verify Nitro accelerates faster than baseline.
         for _ in 0..<15 {
-            engine.step(input: SteeringFrame(steering: 0), dt: dt)
+            if let cue = engine.step(input: SteeringFrame(steering: 0), dt: dt), cue == .nitroBoost {
+                sawNitroCue = true
+            }
             baselineEngine.step(input: SteeringFrame(steering: 0), dt: dt)
         }
+        #expect(sawNitroCue)
         #expect(engine.car.speed > baselineEngine.car.speed)
 
         // Verify DriftPhysics allows exceeding standard maxSpeed during active Nitro.

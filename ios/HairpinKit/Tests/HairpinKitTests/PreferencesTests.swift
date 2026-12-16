@@ -77,8 +77,8 @@ struct PreferencesTests {
         let calmFrame = calmCrown.update(crownDelta: 1.0, dt: 1.0 / 60.0)
         let sharpFrame = sharpCrown.update(crownDelta: 1.0, dt: 1.0 / 60.0)
         #expect(sharpFrame.steering > calmFrame.steering)
-        #expect(abs(calmCrown.sensitivity - 0.22 * 0.6) < 1e-6)
-        #expect(abs(sharpCrown.sensitivity - 0.22 * 1.6) < 1e-6)
+        #expect(abs(calmCrown.sensitivity - CrownSteeringFilter.baseSensitivity * 0.6) < 1e-6)
+        #expect(abs(sharpCrown.sensitivity - CrownSteeringFilter.baseSensitivity * 1.6) < 1e-6)
 
         var calmRoll = RollSteeringFilter(maxRollDegrees: 33.0)
         var sharpRoll = RollSteeringFilter(maxRollDegrees: 18.0)
