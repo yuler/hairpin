@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+.dark {
+  --bg: #1e1e1e;
+  --surface: #2c2c2e;
+  --fg: #f5f5f7;
+  --dim: #98989d;
+  --line: #38383a;
+  --line-strong: #48484a;
+  --fill: #2c2c2e;
+  --pri: #0a84ff;
+  --pri-fg: #ffffff;
+  --acc: rgba(10, 132, 255, 0.2);
+  --acc-fg: #64b5ff;
+  --shadow: rgba(0, 0, 0, 0.55);
+
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --card: var(--surface);
+  --card-foreground: var(--fg);
+  --popover: var(--surface);
+  --popover-foreground: var(--fg);
+  --primary: var(--pri);
+  --primary-foreground: var(--pri-fg);
+  --secondary: var(--fill);
+  --secondary-foreground: var(--fg);
+  --muted: var(--fill);
+  --muted-foreground: var(--dim);
+  --accent: var(--acc);
+  --accent-foreground: var(--acc-fg);
+  --border: var(--line-strong);
+  --input: var(--line-strong);
+  --ring: var(--pri);
+  --radius: 0.5rem;
+}
+
+.light {
+  --bg: #ffffff;
+  --surface: #f5f5f7;
+  --fg: #1d1d1f;
+  --dim: #86868b;
+  --line: #e5e5ea;
+  --line-strong: #d1d1d6;
+  --fill: #f2f2f4;
+  --pri: #007aff;
+  --pri-fg: #ffffff;
+  --acc: rgba(0, 122, 255, 0.1);
+  --acc-fg: #0062cc;
+  --shadow: rgba(0, 0, 0, 0.14);
+
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --card: var(--surface);
+  --card-foreground: var(--fg);
+  --popover: var(--surface);
+  --popover-foreground: var(--fg);
+  --primary: var(--pri);
+  --primary-foreground: var(--pri-fg);
+  --secondary: var(--fill);
+  --secondary-foreground: var(--fg);
+  --muted: var(--fill);
+  --muted-foreground: var(--dim);
+  --accent: var(--acc);
+  --accent-foreground: var(--acc-fg);
+  --border: var(--line-strong);
+  --input: var(--line-strong);
+  --ring: var(--pri);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

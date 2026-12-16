@@ -17,9 +17,10 @@ dist
 *.log
 *.logs
 
-# Envs
+# Envs & local mise overrides
 .env
 .env.*.local
+mise.local.toml
 
 # Agent worktrees
 .worktree/

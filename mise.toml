@@ -1,10 +1,15 @@
 [tools]
+bun = "latest"
 gum = "latest"
 # On macOS, Swift / xcodebuild are provided by Xcode rather than mise.
 swift = { version = "latest", os = ["linux"] }
 xcodegen = { version = "latest", os = ["macos"] }
 # App Store Connect CLI: provisioning profiles and TestFlight uploads (scripts/ios-testflight.sh).
 "github:rorkai/App-Store-Connect-CLI" = { version = "latest", os = ["macos"], bin = "asc" }
+
+[tasks.setup]
+description = "Interactively install selected mise tools and project dependencies"
+run = "./scripts/setup.sh"
 
 [tasks.prototypes]
 description = "Pick and open a prototype layout board in the browser"
@@ -48,3 +53,34 @@ run = "open Hairpin.xcodeproj"
 description = "Remove watchOS/iOS build artifacts and generated Xcode project"
 dir = "ios"
 run = "rm -rf .build Hairpin.xcodeproj HairpinKit/.build"
+
+# ── Website (React / Vite / Bun) ──────────────────────────────────────────────
+
+[tasks."website:install"]
+description = "Install website dependencies with Bun"
+dir = "website"
+run = "bun install"
+
+[tasks."website:dev"]
+description = "Start the Hairpin website Vite dev server"
+dir = "website"
+run = "bun run dev"
+
+[tasks."website:typecheck"]
+description = "Run TypeScript type checking for the website"
+dir = "website"
+run = "bun run typecheck"
+
+[tasks."website:test"]
+description = "Run website Vitest unit and interaction tests"
+dir = "website"
+run = "bun run test"
+
+[tasks."website:build"]
+description = "Build the Hairpin website for production"
+dir = "website"
+run = "bun run build"
+
+[tasks."website:check"]
+description = "Run website typecheck, tests, and production build"
+depends = ["website:typecheck", "website:test", "website:build"]

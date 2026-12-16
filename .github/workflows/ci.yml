@@ -20,19 +20,18 @@ jobs:
       pull-requests: read # paths-filter lists PR files via the API
     outputs:
       ios: ${{ steps.filter.outputs.ios }}
+      website: ${{ steps.filter.outputs.website }}
     steps:
       - uses: actions/checkout@v7
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
-            shared: &shared
-              - 'mise.toml'
-              - '.github/workflows/ci.yml'
             ios:
-              - *shared
               - 'ios/**'
               - 'scripts/ios-*'
+            website:
+              - 'website/**'
 
   ios:
     needs: changes
@@ -48,9 +47,26 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  website:
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: bun
+      - name: Install dependencies
+        working-directory: website
+        run: bun install --frozen-lockfile
+      - run: mise run website:check
+        env:
+          MISE_AUTO_INSTALL: '0'
+
   ci-ok:
     if: always()
-    needs: [changes, ios]
+    needs: [changes, ios, website]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
