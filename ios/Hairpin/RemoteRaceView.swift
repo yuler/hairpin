@@ -2,31 +2,39 @@ import HairpinKit
 import SwiftUI
 import UIKit
 
-/// Full-screen portrait Remote Control race experience on iPhone.
-/// Simulation state lives in `RemoteRaceController.swift`; lobby/pause/result live in `RemoteRaceOverlays.swift`.
+/// Unified full-screen landscape race experience on iPhone supporting:
+/// - Native Touch (left/right 36% hot zones + dual-hold handbrake + short-tap flick)
+/// - Native Landscape Tilt (CoreMotion single-axis ±25° steering wheel + touch-anywhere handbrake)
+/// - Apple Watch Remote Control (16-byte `RemoteControlPacket` stream, with Touch fallback on disconnect)
 struct RemoteRaceView: View {
+    private static let seenTouchHintsKey = "hairpin.ios.hasSeenTouchHints.v1"
+
     let slot: TrackSlot
     let track: DailyTouge
     let store: CompanionStore
     let syncManager: PhoneSyncManager
+    let initialInputSource: InputSource
     let onSelectNextLevel: ((Int) -> Void)?
     let onDismiss: () -> Void
 
-    @State private var phase: RemoteSessionPhase = .lobby
+    @State private var activeInputSource: InputSource
+    @State private var phase: RemoteSessionPhase
     @State private var countdownValue: Int = 3
     @State private var countdownTask: Task<Void, Never>?
+    @State private var hintFadeTask: Task<Void, Never>?
+    @State private var showOnboardingHints: Bool = false
     @State private var isWatchReady: Bool = false
     @State private var isDisconnectedPause: Bool = false
-    @State private var useDebugControls: Bool = false
     @State private var controller: RemoteRaceController
     @State private var finalSummary: RunSummary?
-    @State private var isNewRemoteBest: Bool = false
+    @State private var isNewBest: Bool = false
 
     init(
         slot: TrackSlot,
         track: DailyTouge,
         store: CompanionStore,
         syncManager: PhoneSyncManager,
+        initialInputSource: InputSource = .watchRemote,
         onSelectNextLevel: ((Int) -> Void)? = nil,
         onDismiss: @escaping () -> Void
     ) {
@@ -34,12 +42,18 @@ struct RemoteRaceView: View {
         self.track = track
         self.store = store
         self.syncManager = syncManager
+        self.initialInputSource = initialInputSource
         self.onSelectNextLevel = onSelectNextLevel
         self.onDismiss = onDismiss
+        self._activeInputSource = State(initialValue: initialInputSource)
+        self._phase = State(initialValue: initialInputSource.isPhoneNative ? .countdown : .lobby)
         self._controller = State(
             initialValue: RemoteRaceController(
                 track: track,
                 mode: store.controlMode,
+                inputSource: initialInputSource,
+                preferences: store.preferences,
+                transport: syncManager,
                 runMode: slot.runMode,
                 starThresholds: slot.campaignLevel?.starThresholds,
                 cameraMode: store.remoteCameraMode
@@ -48,6 +62,18 @@ struct RemoteRaceView: View {
     }
 
     private var palette: CompanionPalette { CompanionPalette(isDark: store.theme == .dark) }
+
+    private var touchCaptureMode: RaceTouchCaptureMode {
+        guard phase == .running || phase == .countdown else { return .disabled }
+        switch activeInputSource {
+        case .phoneTouch:
+            return .touchZones
+        case .phoneTilt:
+            return .tiltHandbrake
+        case .watchRemote, .watchCrown, .watchRoll:
+            return .disabled
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -61,13 +87,13 @@ struct RemoteRaceView: View {
                     palette: palette,
                     isReachable: syncManager.isReachable,
                     isWatchReady: isWatchReady,
-                    onExit: exitRemoteSession,
+                    onExit: exitSession,
                     onStartRemote: {
-                        useDebugControls = false
+                        activeInputSource = .watchRemote
                         startCountdown(notifyWatch: true)
                     },
-                    onStartDebug: {
-                        useDebugControls = true
+                    onStartPhoneTouch: {
+                        activeInputSource = .phoneTouch
                         startCountdown(notifyWatch: false)
                     }
                 )
@@ -86,25 +112,34 @@ struct RemoteRaceView: View {
                 RemoteResultView(
                     palette: palette,
                     summary: finalSummary,
-                    isNewRemoteBest: isNewRemoteBest,
-                    onExit: exitRemoteSession,
+                    isNewRemoteBest: isNewBest,
+                    onExit: exitSession,
                     onNextLevel: nextLevelAction,
                     onPlayAgain: {
-                        restartRun(notifyWatch: !useDebugControls)
+                        restartRun(notifyWatch: activeInputSource == .watchRemote)
                     }
                 )
             }
         }
         .statusBarHidden(phase == .running || phase == .countdown)
+        .persistentSystemOverlays(phase == .running ? .hidden : .automatic)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
+            OrientationLock.lock(.landscape, preferred: .landscapeRight)
             attachRemoteHandlers()
-            syncManager.sendRemoteCommand(.openLobby(slotID: slot.id, trackTag: slot.shortTag))
+            if initialInputSource.isPhoneNative {
+                startCountdown(notifyWatch: false)
+            } else {
+                syncManager.sendRemoteCommand(.openLobby(slotID: slot.id, trackTag: slot.shortTag))
+            }
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             countdownTask?.cancel()
+            hintFadeTask?.cancel()
+            controller.stopInput()
             syncManager.setActiveRemoteHandlers(onPacket: nil, onCommand: nil)
+            OrientationLock.lock(.portrait)
         }
     }
 
@@ -114,7 +149,7 @@ struct RemoteRaceView: View {
         let darkStagePalette = CompanionPalette(isDark: true)
 
         return ZStack {
-            // Edge-to-edge full-bleed dark asphalt background (zero white bars in Light/Dark mode).
+            // Edge-to-edge full-bleed dark asphalt background.
             Color(red: 5 / 255, green: 5 / 255, blue: 7 / 255)
                 .ignoresSafeArea()
 
@@ -140,303 +175,91 @@ struct RemoteRaceView: View {
                     }
                     .ignoresSafeArea()
 
-                    VStack {
-                        topHUD(engine: eng)
-                        Spacer()
-                        if useDebugControls && phase == .running {
-                            debugVirtualPad(isNitroReady: eng.isNitroReady)
+                    if phase == .running || phase == .countdown {
+                        TouchZoneVisualOverlay(
+                            inputSource: activeInputSource,
+                            leftPressed: controller.leftTouchActive,
+                            rightPressed: controller.rightTouchActive,
+                            showOnboardingHints: showOnboardingHints,
+                            palette: darkStagePalette
+                        )
+                        .ignoresSafeArea()
+                    }
+
+                    // Multi-touch capture layer sits beneath top HUD buttons so HUD taps never trigger steering.
+                    RaceMultiTouchPad(
+                        mode: touchCaptureMode,
+                        onTouchZonesChanged: { left, right in
+                            controller.updateTouchZones(left: left, right: right)
+                        },
+                        onTiltHandbrakeChanged: { pressed in
+                            controller.updateTiltHandbrake(pressed)
                         }
+                    )
+                    .ignoresSafeArea()
+
+                    VStack {
+                        RaceTopHUD(
+                            phase: phase,
+                            engine: eng,
+                            inputSource: activeInputSource,
+                            isWatchConnected: syncManager.isReachable,
+                            isHandbrakeActive: controller.isHandbrakeActive,
+                            cameraMode: store.remoteCameraMode,
+                            palette: darkStagePalette,
+                            onToggleCamera: {
+                                store.setRemoteCameraMode(store.remoteCameraMode.toggled)
+                            },
+                            onPause: {
+                                pauseRun(disconnected: false, notifyWatch: activeInputSource == .watchRemote)
+                            },
+                            onBackFromCountdown: exitSession
+                        )
+
+                        Spacer()
+
                         if phase == .running {
-                            bottomTelemetryHUD(engine: eng)
+                            RaceBottomTelemetryHUD(
+                                engine: eng,
+                                inputSource: activeInputSource,
+                                steering: controller.currentSteering,
+                                tiltDegrees: controller.currentTiltDegrees,
+                                maxTiltDegrees: controller.activeTiltMaxDegrees,
+                                isHandbrakeActive: controller.isHandbrakeActive,
+                                palette: darkStagePalette,
+                                onTriggerNitro: activeInputSource.isPhoneNative
+                                    ? { controller.triggerPhoneNitro() }
+                                    : nil
+                            )
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                    .padding(.bottom, 10)
                 }
             }
 
             if phase == .countdown {
-                countdownOverlay
+                RaceCountdownOverlay(
+                    countdownValue: countdownValue,
+                    inputSource: activeInputSource,
+                    palette: darkStagePalette
+                )
             } else if phase == .paused {
                 RemotePausedOverlay(
                     palette: darkStagePalette,
+                    inputSource: activeInputSource,
                     isDisconnectedPause: isDisconnectedPause,
-                    onResume: { resumeRun(notifyWatch: true) },
-                    onDebugContinue: {
-                        useDebugControls = true
-                        resumeRun(notifyWatch: false)
+                    onResume: { resumeRun(notifyWatch: activeInputSource == .watchRemote) },
+                    onSwitchToPhoneMode: { newMode in
+                        switchPhoneControlMode(newMode)
                     },
-                    onRestart: { restartRun(notifyWatch: true) },
-                    onExit: exitRemoteSession
+                    onFallbackToTouch: {
+                        fallbackWatchDisconnectToTouch()
+                    },
+                    onRestart: { restartRun(notifyWatch: activeInputSource == .watchRemote) },
+                    onExit: exitSession
                 )
-            }
-        }
-    }
-
-    private func topHUD(engine: RunEngine) -> some View {
-        HStack {
-            if phase == .countdown {
-                PhoneGlassCircleButton(
-                    systemName: "chevron.left",
-                    iconSize: 15,
-                    diameter: 38,
-                    forceDarkSurface: true,
-                    accessibilityKey: "remote_back"
-                ) {
-                    exitRemoteSession()
-                }
-            } else {
-                HStack(spacing: 8) {
-                    PhoneGlassCircleButton(
-                        systemName: "pause",
-                        iconSize: 14,
-                        diameter: 36,
-                        forceDarkSurface: true,
-                        accessibilityKey: "remote_paused_title"
-                    ) {
-                        pauseRun(disconnected: false, notifyWatch: true)
-                    }
-
-                    Button {
-                        store.setRemoteCameraMode(store.remoteCameraMode.toggled)
-                    } label: {
-                        PhoneGlassCapsule(
-                            forceDarkSurface: true,
-                            strokeColor: store.remoteCameraMode == .overview ? palette.accentGold.opacity(0.65) : nil
-                        ) {
-                            Image(
-                                systemName: store.remoteCameraMode == .close
-                                    ? "arrow.down.right.and.arrow.up.left"
-                                    : "arrow.up.left.and.arrow.down.right"
-                            )
-                            .font(.system(size: 11, weight: .bold))
-                            Text(store.remoteCameraMode == .close ? "camera_close_short" : "camera_overview_short")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(store.remoteCameraMode == .overview ? palette.accentGold : .white)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("settings_camera_mode"))
-                }
-            }
-
-            Spacer()
-
-            if phase == .countdown {
-                PhoneGlassCapsule(forceDarkSurface: true) {
-                    Circle()
-                        .fill(palette.accentGreen)
-                        .frame(width: 7, height: 7)
-                    Text("remote_syncing_badge")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                }
-            } else {
-                PhoneGlassCapsule(forceDarkSurface: true) {
-                    if engine.runMode == .timeTrial {
-                        Text(String(format: "%.2fs", engine.elapsedTime))
-                            .font(.system(size: 17, weight: .heavy, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(engine.isNitroActive || engine.isApexBoostActive ? palette.accentCyan : .white)
-                    } else {
-                        Text(String(format: "%.1fs", engine.remainingTime))
-                            .font(.system(size: 17, weight: .heavy, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(engine.isNitroActive ? palette.accentCyan : .white)
-                    }
-                }
-            }
-
-            Spacer()
-
-            if phase == .countdown {
-                Color.clear.frame(width: 38, height: 38)
-            } else {
-                PhoneGlassCapsule(
-                    forceDarkSurface: true,
-                    strokeColor: engine.isNitroActive ? palette.accentCyan.opacity(0.75) : nil
-                ) {
-                    if engine.isNitroActive {
-                        Text("⚡ BOOST")
-                            .font(.system(size: 13, weight: .black, design: .monospaced))
-                            .foregroundStyle(palette.accentCyan)
-                    } else if engine.isApexBoostActive {
-                        Text("APEX+")
-                            .font(.system(size: 13, weight: .black, design: .monospaced))
-                            .foregroundStyle(palette.accentCyan)
-                    } else if controller.isHandbrakeActive {
-                        Text("BRAKE")
-                            .font(.system(size: 13, weight: .black, design: .monospaced))
-                            .foregroundStyle(palette.accentRed)
-                    } else if engine.runMode == .timeTrial {
-                        Text("\(Int((engine.lastQuery.progress * 100.0).rounded()))%")
-                            .font(.system(size: 14, weight: .heavy, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.accentGold)
-                    } else {
-                        Text(engine.score.formatted(.number.grouping(.automatic)))
-                            .font(.system(size: 14, weight: .heavy, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.accentGold)
-                        if engine.combo > 1 {
-                            Text("x\(engine.combo)")
-                                .font(.system(size: 12, weight: .black, design: .monospaced))
-                                .foregroundStyle(palette.accentGold)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func bottomTelemetryHUD(engine: RunEngine) -> some View {
-        let isCrown = store.controlMode == .crown
-
-        return VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 11, weight: .bold))
-                    Text(engine.isNitroActive ? "remote_nitro_active" : (engine.isNitroReady ? "remote_nitro_ready" : "remote_nitro_charging"))
-                        .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .foregroundStyle(engine.isNitroActive || engine.isNitroReady ? palette.accentCyan : .white.opacity(0.75))
-
-                Spacer(minLength: 4)
-
-                // Live Control Mode pill (Crown vs Wrist Roll) — tap to switch and sync immediately to Watch
-                Button {
-                    store.setControlMode(store.controlMode.toggled)
-                    syncManager.push(store.makeSyncPayload())
-                } label: {
-                    HStack(spacing: 4) {
-                        if isCrown {
-                            Image(systemName: "digitalcrown.arrow.clockwise")
-                                .font(.system(size: 11, weight: .bold))
-                        } else {
-                            WristRollIcon(lineWidth: 2.0)
-                                .frame(width: 14, height: 14)
-                        }
-                        Text(isCrown ? "mode_crown_short" : "mode_roll_short")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(isCrown ? palette.accentCyan : palette.accentGold)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3.5)
-                    .background(
-                        (isCrown ? palette.accentCyan : palette.accentGold).opacity(0.14),
-                        in: Capsule()
-                    )
-                    .overlay(
-                        Capsule().stroke(
-                            (isCrown ? palette.accentCyan : palette.accentGold).opacity(0.55),
-                            lineWidth: 1
-                        )
-                    )
-                }
-                .buttonStyle(.plain)
-
-                Spacer(minLength: 4)
-
-                Text(controller.isHandbrakeActive ? "BRAKE" : (engine.isInSweetSpot ? "SWEET" : "\(Int(engine.car.absSlipDegrees))°"))
-                    .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                    .foregroundStyle(controller.isHandbrakeActive ? palette.accentRed : (engine.isInSweetSpot ? palette.accentGold : .white.opacity(0.7)))
-            }
-
-            GeometryReader { geo in
-                let fillRatio = engine.isNitroActive
-                    ? (engine.nitroRemaining / RunEngine.nitroDuration)
-                    : engine.nitroCharge
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.14))
-                    Capsule()
-                        .fill(engine.isNitroActive ? palette.accentCyan : palette.accentGold)
-                        .frame(width: max(0, geo.size.width * CGFloat(Math2D.clamp(fillRatio, min: 0, max: 1))))
-                }
-            }
-            .frame(height: 7)
-
-            GeometryReader { geo in
-                let norm = CGFloat((engine.lastSteering + 1.0) * 0.5)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.14))
-                    Circle()
-                        .fill(engine.isInSweetSpot ? palette.accentGold : Color.white)
-                        .frame(width: 12, height: 12)
-                        .offset(x: max(0, min(geo.size.width - 12, norm * (geo.size.width - 12))))
-                }
-            }
-            .frame(height: 12)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(
-                    engine.isNitroActive ? palette.accentCyan.opacity(0.8) :
-                        (controller.isHandbrakeActive ? palette.accentRed.opacity(0.7) : Color.white.opacity(0.14)),
-                    lineWidth: 1.2
-                )
-        )
-    }
-
-    private func debugVirtualPad(isNitroReady: Bool) -> some View {
-        HStack(spacing: 10) {
-            debugHoldButton("◀") { pressed in
-                controller.debugSteer = pressed ? -0.85 : 0
-            }
-            debugHoldButton("BRAKE", tint: palette.accentRed) { pressed in
-                controller.debugHandbrake = pressed
-            }
-            Button {
-                controller.debugNitroQueued = true
-            } label: {
-                Text("⚡ NITRO")
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundStyle(isNitroReady ? .black : .white.opacity(0.6))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .background(isNitroReady ? palette.accentCyan : Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            debugHoldButton("▶") { pressed in
-                controller.debugSteer = pressed ? 0.85 : 0
-            }
-        }
-        .padding(8)
-        .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    private func debugHoldButton(_ title: String, tint: Color = .white, onChange: @escaping (Bool) -> Void) -> some View {
-        Text(title)
-            .font(.system(size: 13, weight: .heavy, design: .rounded))
-            .foregroundStyle(tint)
-            .frame(maxWidth: .infinity)
-            .frame(height: 44)
-            .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in onChange(true) }
-                    .onEnded { _ in onChange(false) }
-            )
-    }
-
-    private var countdownOverlay: some View {
-        ZStack {
-            Color.black.opacity(0.45).ignoresSafeArea()
-            VStack(spacing: 10) {
-                Text("\(countdownValue)")
-                    .font(.system(size: 86, weight: .black, design: .monospaced))
-                    .foregroundStyle(palette.accentGold)
-                Text("remote_countdown_hint")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
             }
         }
     }
@@ -446,6 +269,7 @@ struct RemoteRaceView: View {
     private func attachRemoteHandlers() {
         syncManager.setActiveRemoteHandlers(
             onPacket: { packet in
+                guard activeInputSource == .watchRemote else { return }
                 controller.ingestWatchPacket(packet)
                 if phase == .paused && isDisconnectedPause {
                     isDisconnectedPause = false
@@ -464,22 +288,25 @@ struct RemoteRaceView: View {
         case .watchReady:
             isWatchReady = true
         case .startCountdown:
-            if phase == .lobby || phase == .finished {
-                useDebugControls = false
+            if activeInputSource == .watchRemote && (phase == .lobby || phase == .finished) {
                 startCountdown(notifyWatch: false)
             }
         case .pause:
-            if phase == .running {
+            if activeInputSource == .watchRemote && phase == .running {
                 pauseRun(disconnected: false, notifyWatch: false)
             }
         case .resume:
-            if phase == .paused {
+            if activeInputSource == .watchRemote && phase == .paused {
                 resumeRun(notifyWatch: false)
             }
         case .restart:
-            restartRun(notifyWatch: false)
+            if activeInputSource == .watchRemote {
+                restartRun(notifyWatch: false)
+            }
         case .exit:
-            onDismiss()
+            if activeInputSource == .watchRemote {
+                onDismiss()
+            }
         default:
             break
         }
@@ -490,30 +317,31 @@ struct RemoteRaceView: View {
         controller.advance(
             to: date,
             cameraMode: store.remoteCameraMode,
-            useDebugControls: useDebugControls,
+            hapticsEnabled: store.preferences.phoneHapticsEnabled,
             transport: syncManager,
             onDisconnect: {
                 pauseRun(disconnected: true, notifyWatch: false)
             },
             onFinish: { summary in
-                let newBest: Bool
+                let recordedNewBest: Bool
                 if case .campaign(let levelNum) = slot {
                     let outcome = store.recordRemoteCampaignRun(levelNumber: levelNum, summary: summary)
-                    newBest = outcome.isNewBestTime
-                    syncManager.push(store.makeSyncPayload())
+                    recordedNewBest = outcome.isNewBestTime
                 } else {
-                    newBest = store.recordRemoteRun(slotID: slot.id, summary: summary)
+                    recordedNewBest = store.recordRun(slotID: slot.id, summary: summary)
                 }
+                syncManager.push(store.makeSyncPayload())
                 finalSummary = summary
-                isNewRemoteBest = newBest
+                isNewBest = recordedNewBest
+                controller.stopInput()
                 phase = .finished
-                if !useDebugControls {
+                if activeInputSource == .watchRemote {
                     syncManager.sendRemoteCommand(
                         .finish(
                             score: summary.score,
                             maxCombo: summary.maxCombo,
                             nitroCount: summary.nitroCount,
-                            isNewBest: newBest
+                            isNewBest: recordedNewBest
                         )
                     )
                 }
@@ -523,21 +351,33 @@ struct RemoteRaceView: View {
 
     private func startCountdown(notifyWatch: Bool) {
         countdownTask?.cancel()
+        hintFadeTask?.cancel()
         controller.reset(
             track: track,
             mode: store.controlMode,
+            inputSource: activeInputSource,
+            preferences: store.preferences,
+            transport: syncManager,
             runMode: slot.runMode,
             starThresholds: slot.campaignLevel?.starThresholds,
             cameraMode: store.remoteCameraMode
         )
+        controller.startInput()
+        if activeInputSource == .phoneTilt {
+            controller.recalibrateInput()
+        }
+
         finalSummary = nil
-        isNewRemoteBest = false
+        isNewBest = false
         isDisconnectedPause = false
         countdownValue = 3
+        prepareOnboardingHints()
         phase = .countdown
-        if notifyWatch {
+
+        if notifyWatch && activeInputSource == .watchRemote {
             syncManager.sendRemoteCommand(.startCountdown(slotID: slot.id))
         }
+
         countdownTask = Task {
             for tick in [3, 2, 1] {
                 guard !Task.isCancelled else { return }
@@ -546,11 +386,41 @@ struct RemoteRaceView: View {
             }
             guard !Task.isCancelled else { return }
             await MainActor.run {
+                if activeInputSource == .phoneTilt {
+                    controller.recalibrateInput()
+                }
                 controller.lastFrameDate = nil
-                controller.lastPacketReceivedAt = .now
+                controller.markWatchAlive()
                 phase = .running
-                if !useDebugControls {
+                scheduleHintFadeOut()
+                if activeInputSource == .watchRemote {
                     syncManager.sendRemoteCommand(.beginRun)
+                }
+            }
+        }
+    }
+
+    private func prepareOnboardingHints() {
+        guard activeInputSource.isPhoneNative else {
+            showOnboardingHints = false
+            return
+        }
+        let hasSeen = UserDefaults.standard.bool(forKey: Self.seenTouchHintsKey)
+        showOnboardingHints = store.preferences.showTouchZoneHints || !hasSeen
+        if !hasSeen {
+            UserDefaults.standard.set(true, forKey: Self.seenTouchHintsKey)
+        }
+    }
+
+    private func scheduleHintFadeOut() {
+        hintFadeTask?.cancel()
+        guard showOnboardingHints else { return }
+        hintFadeTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                withAnimation(.easeOut(duration: 0.45)) {
+                    showOnboardingHints = false
                 }
             }
         }
@@ -559,8 +429,10 @@ struct RemoteRaceView: View {
     private func pauseRun(disconnected: Bool, notifyWatch: Bool) {
         guard phase == .running else { return }
         isDisconnectedPause = disconnected
+        controller.updateTouchZones(left: false, right: false)
+        controller.updateTiltHandbrake(false)
         phase = .paused
-        if notifyWatch && !useDebugControls {
+        if notifyWatch && activeInputSource == .watchRemote {
             syncManager.sendRemoteCommand(.pause)
         }
     }
@@ -568,21 +440,52 @@ struct RemoteRaceView: View {
     private func resumeRun(notifyWatch: Bool) {
         guard phase == .paused else { return }
         isDisconnectedPause = false
+        if activeInputSource == .phoneTilt {
+            controller.recalibrateInput()
+        }
         controller.lastFrameDate = nil
-        controller.lastPacketReceivedAt = .now
+        controller.markWatchAlive()
         phase = .running
-        if notifyWatch && !useDebugControls {
+        if notifyWatch && activeInputSource == .watchRemote {
             syncManager.sendRemoteCommand(.resume)
         }
     }
 
-    private func restartRun(notifyWatch: Bool) {
-        startCountdown(notifyWatch: notifyWatch && !useDebugControls)
+    private func switchPhoneControlMode(_ mode: PhoneControlMode) {
+        let newSource = InputSource.phoneNative(mode: mode)
+        store.setPhoneControlMode(mode)
+        syncManager.push(store.makeSyncPayload())
+        activeInputSource = newSource
+        controller.switchInputSource(
+            to: newSource,
+            preferences: store.preferences,
+            transport: syncManager
+        )
     }
 
-    private func exitRemoteSession() {
+    private func fallbackWatchDisconnectToTouch() {
+        activeInputSource = .phoneTouch
+        isDisconnectedPause = false
+        controller.switchInputSource(
+            to: .phoneTouch,
+            preferences: store.preferences,
+            transport: syncManager
+        )
+        controller.lastFrameDate = nil
+        prepareOnboardingHints()
+        phase = .running
+        scheduleHintFadeOut()
+    }
+
+    private func restartRun(notifyWatch: Bool) {
+        startCountdown(notifyWatch: notifyWatch && activeInputSource == .watchRemote)
+    }
+
+    private func exitSession() {
         countdownTask?.cancel()
-        if !useDebugControls {
+        hintFadeTask?.cancel()
+        controller.stopInput()
+        if activeInputSource == .watchRemote {
             syncManager.sendRemoteCommand(.exit)
         }
         onDismiss()

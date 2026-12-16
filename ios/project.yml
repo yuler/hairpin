@@ -37,8 +37,11 @@ targets:
         CFBundleLocalizations: [en, zh-Hans]
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
+        NSMotionUsageDescription: Hairpin uses device tilt to steer in Landscape Tilt mode.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.yuler.hairpin.ios

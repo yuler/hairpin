@@ -35,6 +35,7 @@ final class CompanionStore {
     var theme: AppTheme { preferences.theme }
     var language: AppLanguage { preferences.language }
     var controlMode: ControlMode { preferences.controlMode }
+    var phoneControlMode: PhoneControlMode { preferences.phoneControlMode }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.preferencesKey),
@@ -206,6 +207,49 @@ final class CompanionStore {
         )
         guard next != preferences.rollMaxDegrees else { return }
         preferences.rollMaxDegrees = next
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setPhoneControlMode(_ mode: PhoneControlMode) {
+        guard preferences.phoneControlMode != mode else { return }
+        preferences.phoneControlMode = mode
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setShowTouchZoneHints(_ show: Bool) {
+        guard preferences.showTouchZoneHints != show else { return }
+        preferences.showTouchZoneHints = show
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setPhoneHapticsEnabled(_ enabled: Bool) {
+        guard preferences.phoneHapticsEnabled != enabled else { return }
+        preferences.phoneHapticsEnabled = enabled
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func stepPhoneTouchSensitivity(by delta: Int) {
+        let next = HairpinPreferences.steppedPhoneTouchSensitivity(
+            from: preferences.phoneTouchSensitivityScale,
+            by: delta
+        )
+        guard next != preferences.phoneTouchSensitivityScale else { return }
+        preferences.phoneTouchSensitivityScale = next
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func stepPhoneTiltSensitivity(by delta: Int) {
+        let next = HairpinPreferences.steppedPhoneTiltMaxDegrees(
+            from: preferences.phoneTiltMaxDegrees,
+            by: delta
+        )
+        guard next != preferences.phoneTiltMaxDegrees else { return }
+        preferences.phoneTiltMaxDegrees = next
         preferences.updatedAt = Date().timeIntervalSince1970
         persistPreferences()
     }

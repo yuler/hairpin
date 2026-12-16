@@ -1,38 +1,45 @@
 import Foundation
 import HairpinKit
 
-/// Holds 60fps mutable simulation state for iPhone Remote Control runs outside SwiftUI invalidation.
+/// Holds 60fps mutable simulation state for the unified landscape race screen outside SwiftUI invalidation.
+/// Consumes any `RaceInputProvider` (`TouchRaceInputProvider`, `TiltRaceInputProvider`, or `WatchRemoteInputProvider`),
+/// drives `PhoneHapticsEngine` (and Watch haptics/telemetry when in `.watchRemote` mode), and smoothly follows the track.
 @MainActor
 final class RemoteRaceController {
-    static let disconnectTimeout: TimeInterval = 0.85
-
     var engine: RunEngine
+    private(set) var inputProvider: any RaceInputProvider
+    let haptics = PhoneHapticsEngine()
+
     var lastFrameDate: Date?
     var lastTelemetrySentAt: Date = .distantPast
-    var lastPacketReceivedAt: Date?
-    var lastPacketSequence: UInt32 = 0
-
-    // Latest Watch steering state (smoothed each frame).
-    var targetSteering: Double = 0
-    var smoothedSteering: Double = 0
-    var pendingFlickImpulse: Double = 0
-    var pendingNitroTrigger: Bool = false
-    var isHandbrakeActive: Bool = false
     var didReportFinish: Bool = false
+
+    // Live UI telemetry mirrored from the active provider for overlay rendering.
+    var leftTouchActive: Bool = false
+    var rightTouchActive: Bool = false
 
     // Smooth track-up camera state (eliminates sudden tangent jumps and keeps car centered).
     var cameraPosition: Vec2
     var cameraWorldRotation: Double
     var cameraZoomNormalized: Double
 
-    // DEBUG virtual fallback state (when no Watch is connected).
-    var debugSteer: Double = 0
-    var debugHandbrake: Bool = false
-    var debugNitroQueued: Bool = false
+    var inputSource: InputSource { inputProvider.inputSource }
+    var currentSteering: Double { inputProvider.currentSteering }
+    var currentTiltDegrees: Double? { inputProvider.currentTiltDegrees }
+    var isHandbrakeActive: Bool { inputProvider.isHandbrakeActive }
+    var isWatchConnected: Bool { inputProvider.isWatchConnected }
+
+    var activeTiltMaxDegrees: Double {
+        (inputProvider as? TiltRaceInputProvider)?.maxTiltDegrees
+            ?? HairpinPreferences.defaultPhoneTiltMaxDegrees
+    }
 
     init(
         track: DailyTouge,
         mode: ControlMode,
+        inputSource: InputSource,
+        preferences: HairpinPreferences,
+        transport: any RemoteControlTransport,
         runMode: RunMode = .scoreAttack30s,
         starThresholds: StarThresholds? = nil,
         cameraMode: RemoteCameraMode = .close
@@ -40,11 +47,16 @@ final class RemoteRaceController {
         let eng = RunEngine(
             track: track,
             mode: mode,
-            inputSource: .watchRemote,
+            inputSource: inputSource,
             runMode: runMode,
             starThresholds: starThresholds
         )
         self.engine = eng
+        self.inputProvider = Self.makeProvider(
+            for: inputSource,
+            preferences: preferences,
+            transport: transport
+        )
         self.cameraPosition = eng.car.position
         self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - eng.lastQuery.tangent.angle)
         self.cameraZoomNormalized = cameraMode == .overview ? 1.0 : 0.0
@@ -53,56 +65,115 @@ final class RemoteRaceController {
     func reset(
         track: DailyTouge,
         mode: ControlMode,
+        inputSource: InputSource,
+        preferences: HairpinPreferences,
+        transport: any RemoteControlTransport,
         runMode: RunMode = .scoreAttack30s,
         starThresholds: StarThresholds? = nil,
         cameraMode: RemoteCameraMode = .close
     ) {
+        inputProvider.stop()
         let eng = RunEngine(
             track: track,
             mode: mode,
-            inputSource: .watchRemote,
+            inputSource: inputSource,
             runMode: runMode,
             starThresholds: starThresholds
         )
         self.engine = eng
+        self.inputProvider = Self.makeProvider(
+            for: inputSource,
+            preferences: preferences,
+            transport: transport
+        )
         self.cameraPosition = eng.car.position
         self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - eng.lastQuery.tangent.angle)
         self.cameraZoomNormalized = cameraMode == .overview ? 1.0 : 0.0
         self.lastFrameDate = nil
         self.lastTelemetrySentAt = .distantPast
-        self.lastPacketReceivedAt = nil
-        self.lastPacketSequence = 0
-        self.targetSteering = 0
-        self.smoothedSteering = 0
-        self.pendingFlickImpulse = 0
-        self.pendingNitroTrigger = false
-        self.isHandbrakeActive = false
         self.didReportFinish = false
-        self.debugSteer = 0
-        self.debugHandbrake = false
-        self.debugNitroQueued = false
+        self.leftTouchActive = false
+        self.rightTouchActive = false
+    }
+
+    /// Hot-switches the active `RaceInputProvider` mid-session (e.g., Pause Touch <-> Tilt, or Watch disconnect -> Touch).
+    /// Switching into `.phoneTilt` starts motion updates and re-locks `(0, 0)` neutral automatically.
+    func switchInputSource(
+        to newSource: InputSource,
+        preferences: HairpinPreferences,
+        transport: any RemoteControlTransport
+    ) {
+        guard inputProvider.inputSource != newSource else {
+            if newSource == .phoneTilt {
+                inputProvider.recalibrate()
+            }
+            return
+        }
+        inputProvider.stop()
+        leftTouchActive = false
+        rightTouchActive = false
+        let next = Self.makeProvider(for: newSource, preferences: preferences, transport: transport)
+        inputProvider = next
+        next.start()
+        if newSource == .phoneTilt {
+            next.recalibrate()
+        }
+    }
+
+    func startInput() {
+        inputProvider.start()
+        haptics.start()
+    }
+
+    func stopInput() {
+        inputProvider.stop()
+        haptics.stop()
+        leftTouchActive = false
+        rightTouchActive = false
+    }
+
+    func recalibrateInput() {
+        inputProvider.recalibrate()
+    }
+
+    func updateTouchZones(left: Bool, right: Bool) {
+        leftTouchActive = left
+        rightTouchActive = right
+        if let touch = inputProvider as? TouchRaceInputProvider {
+            touch.setZones(left: left, right: right)
+        }
+    }
+
+    func updateTiltHandbrake(_ pressed: Bool) {
+        if let tilt = inputProvider as? TiltRaceInputProvider {
+            tilt.setHandbrake(pressed)
+        }
+    }
+
+    func triggerPhoneNitro() {
+        if let touch = inputProvider as? TouchRaceInputProvider {
+            touch.triggerNitro()
+        } else if let tilt = inputProvider as? TiltRaceInputProvider {
+            tilt.triggerNitro()
+        }
     }
 
     func ingestWatchPacket(_ packet: RemoteControlPacket, at now: Date = .now) {
-        if packet.sequence > 0 && packet.sequence < lastPacketSequence && (lastPacketSequence - packet.sequence) < 10_000 {
-            return
+        if let watch = inputProvider as? WatchRemoteInputProvider {
+            watch.ingestPacket(packet, at: now)
         }
-        lastPacketSequence = packet.sequence
-        lastPacketReceivedAt = now
-        targetSteering = packet.steering
-        if abs(packet.flickImpulse) > 0.1 {
-            pendingFlickImpulse = packet.flickImpulse
-        }
-        isHandbrakeActive = packet.handbrake
-        if packet.nitroTrigger {
-            pendingNitroTrigger = true
+    }
+
+    func markWatchAlive(at now: Date = .now) {
+        if let watch = inputProvider as? WatchRemoteInputProvider {
+            watch.markAlive(at: now)
         }
     }
 
     func advance(
         to now: Date,
         cameraMode: RemoteCameraMode,
-        useDebugControls: Bool,
+        hapticsEnabled: Bool,
         transport: any RemoteControlTransport,
         onDisconnect: @escaping @MainActor () -> Void,
         onFinish: @escaping @MainActor (RunSummary) -> Void
@@ -120,51 +191,22 @@ final class RemoteRaceController {
             return
         }
 
-        if !useDebugControls {
-            if let lastSeen = lastPacketReceivedAt,
-               now.timeIntervalSince(lastSeen) > Self.disconnectTimeout {
-                onDisconnect()
-                return
-            }
-            if !transport.isRemoteReachable && engine.elapsedTime > 0.4 {
-                onDisconnect()
-                return
-            }
+        if let watchProvider = inputProvider as? WatchRemoteInputProvider,
+           watchProvider.isTimedOut(at: now, elapsedTime: engine.elapsedTime) {
+            onDisconnect()
+            return
         }
 
-        let input: SteeringFrame
-        if useDebugControls {
-            let nitro = debugNitroQueued
-            debugNitroQueued = false
-            smoothedSteering = debugSteer
-            isHandbrakeActive = debugHandbrake
-            input = SteeringFrame(
-                steering: debugSteer,
-                flickImpulse: 0,
-                handbrake: debugHandbrake,
-                nitroBoost: nitro
-            )
-        } else {
-            // Light low-pass smoothing bridges 25–30Hz Watch packets cleanly at 60fps.
-            let alpha = min(1.0, 22.0 * dt)
-            smoothedSteering += (targetSteering - smoothedSteering) * alpha
-            let flick = pendingFlickImpulse
-            pendingFlickImpulse = 0
-            let nitro = pendingNitroTrigger
-            pendingNitroTrigger = false
-            input = SteeringFrame(
-                steering: smoothedSteering,
-                flickImpulse: flick,
-                handbrake: isHandbrakeActive,
-                nitroBoost: nitro
-            )
-        }
+        let input = inputProvider.nextFrame(dt: dt)
 
         if let cue = engine.step(input: input, dt: dt) {
-            transport.sendRemoteCommand(.haptic(cue))
+            haptics.play(cue, enabled: hapticsEnabled)
+            if inputSource == .watchRemote {
+                transport.sendRemoteCommand(.haptic(cue))
+            }
         }
 
-        // Smooth track-up camera follow: rotate smoothly along upcoming track tangent (never jerky on drifts)
+        // Smooth track-up camera follow: rotate smoothly along upcoming track tangent
         // and keep the car anchored cleanly in the center-lower sweet spot.
         let aheadSample = engine.track.sample(atDistance: engine.lastQuery.distanceAlongTrack + 52.0)
         let blendedTangent = Math2D.lerp(engine.lastQuery.tangent, aheadSample.tangent, t: 0.45).normalized
@@ -175,8 +217,8 @@ final class RemoteRaceController {
         let targetZoom: Double = cameraMode == .overview ? 1.0 : 0.0
         cameraZoomNormalized += (targetZoom - cameraZoomNormalized) * min(1.0, 6.5 * dt)
 
-        // Stream ~10Hz telemetry back to Watch RC dashboard.
-        if !useDebugControls && now.timeIntervalSince(lastTelemetrySentAt) >= 0.10 {
+        // Stream ~10Hz telemetry back to Watch RC dashboard when controlled by Watch.
+        if inputSource == .watchRemote && now.timeIntervalSince(lastTelemetrySentAt) >= 0.10 {
             lastTelemetrySentAt = now
             let snapshot = RemoteTelemetrySnapshot(
                 remainingTime: engine.remainingTime,
@@ -199,9 +241,46 @@ final class RemoteRaceController {
     private func finishIfNeeded(onFinish: @escaping @MainActor (RunSummary) -> Void) {
         guard !didReportFinish else { return }
         didReportFinish = true
-        let summary = engine.makeSummary()
+        let baseSummary = engine.makeSummary()
+        let activeSource = inputProvider.inputSource
+        let finalSummary: RunSummary
+        if baseSummary.inputSource == activeSource {
+            finalSummary = baseSummary
+        } else {
+            finalSummary = RunSummary(
+                seed: baseSummary.seed,
+                score: baseSummary.score,
+                maxCombo: baseSummary.maxCombo,
+                maxSlipDegrees: baseSummary.maxSlipDegrees,
+                apexCount: baseSummary.apexCount,
+                wallTapCount: baseSummary.wallTapCount,
+                nitroCount: baseSummary.nitroCount,
+                mode: baseSummary.mode,
+                inputSource: activeSource,
+                runMode: baseSummary.runMode,
+                elapsedTime: baseSummary.elapsedTime,
+                starsEarned: baseSummary.starsEarned,
+                trace: baseSummary.trace,
+                ghost: baseSummary.ghost
+            )
+        }
         Task { @MainActor in
-            onFinish(summary)
+            onFinish(finalSummary)
+        }
+    }
+
+    private static func makeProvider(
+        for source: InputSource,
+        preferences: HairpinPreferences,
+        transport: any RemoteControlTransport
+    ) -> any RaceInputProvider {
+        switch source {
+        case .phoneTouch:
+            return TouchRaceInputProvider(sensitivityScale: preferences.phoneTouchSensitivityScale)
+        case .phoneTilt:
+            return TiltRaceInputProvider(maxTiltDegrees: preferences.phoneTiltMaxDegrees)
+        case .watchRemote, .watchCrown, .watchRoll:
+            return WatchRemoteInputProvider(transport: transport)
         }
     }
 }
