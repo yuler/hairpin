@@ -106,6 +106,9 @@ struct RemoteRaceView: View {
             countdownTask?.cancel()
             syncManager.setActiveRemoteHandlers(onPacket: nil, onCommand: nil)
         }
+        .onChange(of: slot) { _, newSlot in
+            handleSlotTransition(to: newSlot)
+        }
     }
 
     // MARK: - Live Stage (Countdown + Running + Paused Overlay)
@@ -198,27 +201,24 @@ struct RemoteRaceView: View {
                         pauseRun(disconnected: false, notifyWatch: true)
                     }
 
-                    Button {
+                    PhoneGlassCapsuleButton(
+                        forceDarkSurface: true,
+                        strokeColor: store.remoteCameraMode == .overview ? palette.accentGold.opacity(0.65) : nil,
+                        accessibilityKey: "settings_camera_mode"
+                    ) {
                         store.setRemoteCameraMode(store.remoteCameraMode.toggled)
-                    } label: {
-                        PhoneGlassCapsule(
-                            forceDarkSurface: true,
-                            strokeColor: store.remoteCameraMode == .overview ? palette.accentGold.opacity(0.65) : nil
-                        ) {
-                            Image(
-                                systemName: store.remoteCameraMode == .close
-                                    ? "arrow.down.right.and.arrow.up.left"
-                                    : "arrow.up.left.and.arrow.down.right"
-                            )
-                            .font(.system(size: 11, weight: .bold))
-                            Text(store.remoteCameraMode == .close ? "camera_close_short" : "camera_overview_short")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(store.remoteCameraMode == .overview ? palette.accentGold : .white)
+                    } content: {
+                        Image(
+                            systemName: store.remoteCameraMode == .close
+                                ? "arrow.down.right.and.arrow.up.left"
+                                : "arrow.up.left.and.arrow.down.right"
+                        )
+                        .font(.system(size: 11, weight: .bold))
+                        Text(store.remoteCameraMode == .close ? "camera_close_short" : "camera_overview_short")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .lineLimit(1)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("settings_camera_mode"))
+                    .foregroundStyle(store.remoteCameraMode == .overview ? palette.accentGold : .white)
                 }
             }
 
@@ -519,6 +519,29 @@ struct RemoteRaceView: View {
                 }
             }
         )
+    }
+
+    private func handleSlotTransition(to newSlot: TrackSlot) {
+        countdownTask?.cancel()
+        if useDebugControls {
+            startCountdown(notifyWatch: false)
+        } else if syncManager.isReachable {
+            startCountdown(notifyWatch: true)
+        } else {
+            controller.reset(
+                track: track,
+                mode: store.controlMode,
+                runMode: newSlot.runMode,
+                starThresholds: newSlot.campaignLevel?.starThresholds,
+                cameraMode: store.remoteCameraMode
+            )
+            finalSummary = nil
+            isNewRemoteBest = false
+            isDisconnectedPause = false
+            isWatchReady = false
+            phase = .lobby
+            syncManager.sendRemoteCommand(.openLobby(slotID: newSlot.id, trackTag: newSlot.shortTag))
+        }
     }
 
     private func startCountdown(notifyWatch: Bool) {

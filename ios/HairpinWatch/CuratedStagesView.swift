@@ -84,20 +84,19 @@ struct CuratedStagesView: View {
     }
 
     private var layoutToggleButton: some View {
-        Button {
+        WatchGlassCompactButton(
+            shape: .capsule,
+            strokeColor: palette.cardStroke,
+            accessibilityKey: layout == .grid ? "stages_switch_to_list" : "stages_switch_to_grid"
+        ) {
             WatchHaptics.play(.slideTexture)
             layoutRaw = layout.toggled.rawValue
         } label: {
             Image(systemName: layout == .grid ? "list.bullet" : "square.grid.2x2")
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 10.5, weight: .bold))
                 .foregroundStyle(palette.primaryText)
-                .frame(width: 28, height: 22)
-                .modifier(LiquidGlassPillModifier(strokeColor: palette.cardStroke))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            Text(layout == .grid ? "stages_switch_to_list" : "stages_switch_to_grid")
-        )
+        .fixedSize()
     }
 
     private func gridCard(for slot: TrackSlot) -> some View {
@@ -206,21 +205,6 @@ struct CuratedStagesView: View {
             Text(LocalizedStringKey(stage.titleKey))
         } else {
             Text(slot.shortTag)
-        }
-    }
-}
-
-private struct LiquidGlassPillModifier: ViewModifier {
-    let strokeColor: Color
-
-    func body(content: Content) -> some View {
-        if #available(watchOS 26.0, *) {
-            content
-                .glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            content
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(strokeColor, lineWidth: 1))
         }
     }
 }
