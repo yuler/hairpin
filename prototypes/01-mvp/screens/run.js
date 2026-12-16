@@ -1,26 +1,34 @@
-// Row 03 · 局内漂移（极简街机分栏）
+// Row 04 · 局内漂移（左上角液态玻璃暂停按钮 + 极简街机分栏 + 暂停浮层）
 window.SCREENS = window.SCREENS || {}
 
 function renderRun(state) {
   const { pin, runTrackSvg } = window.HP
   const isWall = state === 'wall'
+  const isPaused = state === 'paused'
 
-  return `
-    <div class="w">
+  const inner = `
+    <div class="w" style="position:relative;">
+      <div class="w-watch-nav" style="position:relative;">
+        <span class="w-glass-back pause" aria-label="暂停">
+          <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>
+        </span>
+        <span class="w-nav-clock w-mono" aria-hidden="true">9:41</span>
+        ${state === 'apex'
+          ? pin(1, '左上角 watchOS 液态玻璃暂停按钮：独立于赛道交互，屏幕主体留给手刹 / 未来双击氮气，彻底避免误触暂停', 'top:2px; left:28px;')
+          : ''}
+      </div>
       <div class="hud-bar-top w-mono">
         <span class="w-cyan">14.2s</span>
         <span>${isWall ? '6,420' : '8,940'}</span>
         <span class="${isWall ? 'w-red' : 'w-gold'}">${isWall ? 'x1' : 'x3'}</span>
       </div>
       <div class="w-stage">
-        ${runTrackSvg(state, 'bar')}
+        ${runTrackSvg(isWall ? 'wall' : 'apex', 'bar')}
         ${isWall
           ? pin(1, '撞墙不中断 30s 对局：倍率变红归零 + 短瞬减速 + 重震，继续跑完', 'top:10px; right:10px;', true)
-          : `
-            ${pin(1, '顶部固定 26px 状态栏（时间/分数/倍率），零遮挡赛道', 'top:8px; left:10px;')}
-            ${pin(2, '镜头前瞻偏移 25% + 弯前 0.5s 蓝箭头预告 + 金色弯心虚线', 'top:54px; right:10px;', true)}
-          `
-        }
+          : (state === 'apex'
+              ? pin(2, '镜头前瞻偏移 25% + 弯前 0.5s 蓝箭头预告 + 金色弯心虚线；按住屏幕拉手刹，未来双击触发氮气', 'top:48px; right:10px;', true)
+              : '')}
       </div>
       <div class="hud-bar-bottom w-mono">
         <span>L</span>
@@ -29,11 +37,29 @@ function renderRun(state) {
           <div class="steer-thumb ${isWall ? 'red' : ''}" style="left:${isWall ? '84%' : '68%'};"></div>
         </div>
         <span>R</span>
-        ${!isWall ? pin(3, '底部水平转向/旋腕刻度条（金色段为 20°–55° 甜点区）', 'bottom:22px; left:12px;') : ''}
+        ${state === 'apex' ? pin(3, '底部水平转向/旋腕刻度条（金色段为 20°–55° 甜点区）', 'bottom:22px; left:12px;') : ''}
       </div>
+      ${isPaused
+        ? `
+          <div class="w-pause-overlay">
+            <div class="w-pause-title">已暂停</div>
+            <div class="w-pause-actions" style="position:relative;">
+              <div class="w-btn" style="padding:7px 10px;">继续</div>
+              <div class="w-pause-subrow">
+                <div class="w-btn ghost" style="padding:6px 8px;">↻ 重开</div>
+                <div class="w-btn danger-ghost" style="padding:6px 8px;">退出</div>
+              </div>
+              ${pin(1, '手动点击左上角 ⏸ 或抬腕息屏恢复均进入此浮层：「继续」主按钮 + 底部并排「重开 ↻」和「退出」', 'top:-10px; right:-4px;', true)}
+            </div>
+          </div>
+        `
+        : ''}
     </div>
   `
+
+  return window.BOARD.frame('watch', inner, { chrome: false })
 }
 
 window.SCREENS['run-apex'] = function () { return renderRun('apex') }
 window.SCREENS['run-wall'] = function () { return renderRun('wall') }
+window.SCREENS['run-paused'] = function () { return renderRun('paused') }

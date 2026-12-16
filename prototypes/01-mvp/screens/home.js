@@ -4,20 +4,25 @@ window.SCREENS = window.SCREENS || {}
 window.SCREENS['home'] = function () {
   const { pin, miniTrackSvg } = window.HP
 
-  return `
+  const inner = `
     <div class="w">
-      <div class="w-pad" style="gap:5px;">
+      <div class="w-watch-nav" style="position:relative;">
+        <span class="w-nav-title">每日山道</span>
+        <span class="w-nav-clock w-mono" aria-hidden="true">9:41</span>
+        ${pin(1, 'watchOS 一级页顶栏：左上角原生标题与右侧 9:41 同高，正文省出一整行空间', 'top:2px; left:62px;')}
+      </div>
+      <div class="w-pad" style="gap:5px; padding-top:2px;">
         <div class="w-top">
-          <span class="w-dim">每日山道 #1215</span>
+          <span class="w-dim w-mono">#1215</span>
           <span class="w-mono w-gold">14,820</span>
         </div>
         <div class="w-track-box borderless">
           ${miniTrackSvg(true)}
-          ${pin(1, '首页只保留当日「每日山道」，纯黑 OLED 无边框剪影 + 金色最佳胎痕，抬腕即玩不干扰', 'top:4px; left:4px;')}
+          ${pin(2, '纯黑 OLED 无边框剪影 + 金色最佳胎痕，抬腕即玩不干扰', 'top:4px; left:4px;')}
         </div>
         <div class="w-btn cyan" style="padding:8px 10px;">
           拧表冠 / 点按发车
-          ${pin(2, '主操作区前置，旋腕模式下抬腕点按即进 (0,0) 校准', 'top:5px; right:6px;', true)}
+          ${pin(3, '主操作区前置，旋腕模式下抬腕点按即进 (0,0) 校准', 'top:5px; right:6px;', true)}
         </div>
         <div class="w-top" style="justify-content:center; gap:8px; padding-top:1px;">
           <span class="w-badge cyan">● 表冠精控</span>
@@ -29,16 +34,21 @@ window.SCREENS['home'] = function () {
       </div>
     </div>
   `
+
+  return window.BOARD.frame('watch', inner, { chrome: false })
 }
 
 window.SCREENS['watch-settings'] = function () {
   const { pin, globeIconSvg, crownIconSvg, wristRollIconSvg } = window.HP
 
-  return `
+  const inner = `
     <div class="w">
-      <div class="w-pad" style="gap:6px;">
-        <div class="w-top">
-          <span style="font-size:12px; font-weight:800; color:#fff;">设置</span>
+      <div class="w-watch-nav">
+        <span class="w-nav-title">设置</span>
+        <span class="w-nav-clock w-mono" aria-hidden="true">9:41</span>
+      </div>
+      <div class="w-pad" style="gap:5px; padding-top:2px;">
+        <div class="w-top" style="justify-content:flex-end;">
           <span class="w-sync-pill"><i class="w-dot green"></i>已连接</span>
         </div>
 
@@ -63,14 +73,14 @@ window.SCREENS['watch-settings'] = function () {
             ${pin(2, '表冠沿用 iOS digitalcrown.arrow.clockwise，旋腕统一为「微倾斜表盘 + 两侧弧形摆动箭头」', 'top:-6px; right:-2px;', true)}
           </div>
 
-          <!-- Guide & Calibration unified with settings item style -->
+          <!-- Guide & Calibration unified with settings item style + current sensitivity readout -->
           <div class="w-entry-btn" style="position:relative;">
             <span class="w-entry-left">
               <svg class="cyan" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
               引导与校准
             </span>
-            <span class="w-entry-right">›</span>
-            ${pin(3, '交互引导与校准改为与其他设置项一致的深色行样式，视觉更统一克制', 'top:-6px; right:-2px;', true)}
+            <span class="w-entry-right w-mono">1.0x ›</span>
+            ${pin(3, '右侧回显当前灵敏度（表冠 1.0x / 旋腕 ±25°），点开直达实操校准与灵敏度页', 'top:-6px; right:-2px;', true)}
           </div>
 
           <!-- Curated stages entry placed directly below Guide -->
@@ -90,6 +100,8 @@ window.SCREENS['watch-settings'] = function () {
       </div>
     </div>
   `
+
+  return window.BOARD.frame('watch', inner, { chrome: false })
 }
 
 const CURATED_STAGES = [

@@ -65,6 +65,23 @@ struct ScreenWakePolicyTests {
         #expect(bgShouldRecalibrate)
     }
 
+    @Test("Manual pause enters resume overlay immediately without wake-tap guard")
+    func manualPauseAndImmediateResume() {
+        var policy = ScreenWakePolicy()
+        let t0 = Date(timeIntervalSince1970: 4_000)
+        policy.markRunStarted(now: t0)
+
+        policy.markManualPause()
+        #expect(policy.isSimulationPaused)
+        #expect(policy.isAwaitingResumeTap)
+        #expect(!policy.isDimmedOrBackgrounded)
+        #expect(!policy.isWakeTapGuarded(now: t0))
+
+        let resumed = policy.confirmResumeTap(now: t0)
+        #expect(resumed)
+        #expect(!policy.isSimulationPaused)
+    }
+
     @Test("RollSteeringFilter forwards handbrake state in SteeringFrame")
     func rollFilterHandbrakePassthrough() {
         var filter = RollSteeringFilter()

@@ -73,6 +73,17 @@ public struct ScreenWakePolicy: Sendable, Equatable {
         return shouldRecalibrate
     }
 
+    /// Records an explicit in-run manual pause (e.g. tapping the top-left pause button).
+    /// Immediately shows the pause overlay without a wake-tap guard so Resume responds instantly.
+    public mutating func markManualPause() {
+        isDimmedOrBackgrounded = false
+        isAwaitingResumeTap = true
+        pausedAt = nil
+        pausedFromBackground = false
+        wakeGuardUntil = .distantPast
+        lastTouchActivityAt = nil
+    }
+
     /// Confirms an explicit tap on the "Tap to Resume" overlay.
     /// Returns `false` if still inside the post-wake tap guard window.
     @discardableResult

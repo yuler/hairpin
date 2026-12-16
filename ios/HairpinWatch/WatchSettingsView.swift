@@ -15,32 +15,37 @@ struct WatchSettingsView: View {
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
 
+    private var currentSensitivityLabel: String {
+        switch preferences.controlMode {
+        case .crown:
+            String(format: "%.1fx", preferences.crownSensitivityScale)
+        case .roll:
+            "±\(Int(preferences.rollMaxDegrees.rounded()))°"
+        }
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 7) {
-                // Header + iPhone sync indicator (safe below top-right watchOS clock)
-                HStack(spacing: 6) {
-                    Text("settings_title")
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(palette.primaryText)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 7) {
+                    // Compact iPhone sync indicator (title lives in native watchOS top-left nav bar)
+                    HStack {
+                        Spacer(minLength: 4)
 
-                    Spacer(minLength: 4)
-
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(isPhoneReachable ? palette.green : palette.dim)
-                            .frame(width: 5.5, height: 5.5)
-                        Text(isPhoneReachable ? "sync_live" : "sync_standby")
-                            .font(.system(size: 9, weight: .semibold, design: .rounded))
-                            .foregroundStyle(isPhoneReachable ? palette.green : palette.dim)
-                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(isPhoneReachable ? palette.green : palette.dim)
+                                .frame(width: 5.5, height: 5.5)
+                            Text(isPhoneReachable ? "sync_live" : "sync_standby")
+                                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                .foregroundStyle(isPhoneReachable ? palette.green : palette.dim)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
+                        .background(palette.statBackground, in: Capsule())
+                        .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
                     }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(palette.statBackground, in: Capsule())
-                    .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
-                }
-                .padding(.bottom, 2)
 
                 // 1. Language: single-line label left + [🌐][🇨🇳][🇺🇸] right
                 settingCardRow(title: "settings_language") {
@@ -107,12 +112,12 @@ struct WatchSettingsView: View {
                     }
                 }
 
-                // 3. Guide & Calibration (unified dark row style)
+                // 3. Guide & Calibration (unified dark row style + current sensitivity readout)
                 entryCardRow(
                     iconSystemName: "scope",
                     iconColor: palette.cyan,
                     title: "open_guide_cta",
-                    trailingText: nil,
+                    trailingText: currentSensitivityLabel,
                     action: onOpenOnboarding
                 )
 
@@ -126,11 +131,14 @@ struct WatchSettingsView: View {
                 )
             }
             .padding(.horizontal, 10)
-            .padding(.top, 4)
+            .padding(.top, 2)
             .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.background)
+        .navigationTitle("settings_title")
+        .navigationBarTitleDisplayMode(.inline)
+        }
     }
 
     private func settingCardRow<Control: View>(
