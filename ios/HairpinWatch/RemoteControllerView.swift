@@ -116,6 +116,18 @@ struct RemoteControllerView: View {
                 syncManager.sendRemoteCommand(.watchReady(mode: mode))
             }
         }
+        .onChange(of: mode) { _, newMode in
+            if newMode == .roll {
+                rollMonitor.start()
+                stream.rollFilter.lockNeutral(rollRadians: rollMonitor.currentRollRadians)
+            } else {
+                rollMonitor.stop()
+                crownValue = 0
+                stream.lastCrownValue = 0
+                stream.crownFilter.reset()
+                isCrownFocused = true
+            }
+        }
     }
 
     // MARK: - Lobby
@@ -290,7 +302,7 @@ struct RemoteControllerView: View {
             $crownValue,
             from: -10_000,
             through: 10_000,
-            sensitivity: .high,
+            sensitivity: .medium,
             isContinuous: true,
             isHapticFeedbackEnabled: false
         )

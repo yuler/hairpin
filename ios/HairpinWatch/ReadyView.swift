@@ -57,11 +57,7 @@ struct ReadyView: View {
                     Rectangle().fill(palette.hairline).frame(height: 1)
                 }
 
-                if mode == .crown {
-                    crownReadyBody
-                } else {
-                    rollReadyBody
-                }
+                countdownReadyBody
             }
             .padding(.top, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -80,16 +76,15 @@ struct ReadyView: View {
                 }
             }
             .task(id: mode) {
-                if mode == .crown {
-                    await runCrownCountdown()
-                } else {
-                    await runRollCalibration()
+                if mode == .roll {
+                    rollMonitor.start()
                 }
+                await runInstantCountdown()
             }
         }
     }
 
-    private var crownReadyBody: some View {
+    private var countdownReadyBody: some View {
         VStack(spacing: 7) {
             Spacer(minLength: 4)
 
@@ -98,20 +93,20 @@ struct ReadyView: View {
                 .monospacedDigit()
                 .foregroundStyle(palette.gold)
 
-            Text("crown_hint")
+            Text(mode == .crown ? "crown_hint" : "roll_instant_hint")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(palette.cyanLight)
+                .foregroundStyle(mode == .crown ? palette.cyanLight : palette.gold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
-                .background(palette.cyan.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background((mode == .crown ? palette.cyan : palette.gold).opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(palette.cyan.opacity(0.35), lineWidth: 1)
+                        .stroke((mode == .crown ? palette.cyan : palette.gold).opacity(0.35), lineWidth: 1)
                 )
 
-            Text("crown_sub")
+            Text(mode == .crown ? "crown_sub" : "roll_instant_sub")
                 .font(.system(size: 9.5, weight: .regular, design: .rounded))
                 .foregroundStyle(palette.sub)
                 .multilineTextAlignment(.center)
@@ -124,8 +119,21 @@ struct ReadyView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture {
-            launchNow(neutralRoll: 0)
+            launchNow(neutralRoll: mode == .roll ? rollMonitor.currentRollRadians : 0)
         }
+    }
+
+    @MainActor
+    private func runInstantCountdown() async {
+        hasLaunched = false
+        for tick in [3, 2, 1] {
+            guard !Task.isCancelled, !hasLaunched else { return }
+            countdown = tick
+            WatchHaptics.play(.slideTexture)
+            try? await Task.sleep(for: .milliseconds(650))
+        }
+        guard !Task.isCancelled, !hasLaunched else { return }
+        launchNow(neutralRoll: mode == .roll ? rollMonitor.currentRollRadians : 0)
     }
 
     private var rollReadyBody: some View {

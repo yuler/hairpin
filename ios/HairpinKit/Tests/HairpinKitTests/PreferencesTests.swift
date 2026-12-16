@@ -32,7 +32,7 @@ struct PreferencesTests {
         #expect(decoded.language == .zhHans)
         #expect(decoded.controlMode == .roll)
         #expect(decoded.crownSensitivityScale == 1.0)
-        #expect(decoded.rollMaxDegrees == 25.0)
+        #expect(decoded.rollMaxDegrees == 34.0)
         #expect(decoded.updatedAt == 42)
     }
 
@@ -40,17 +40,17 @@ struct PreferencesTests {
     func preferencesSensitivityMergeAndStepping() {
         let older = HairpinPreferences(
             crownSensitivityScale: 0.8,
-            rollMaxDegrees: 29.0,
+            rollMaxDegrees: 39.0,
             updatedAt: 10
         )
         let newer = HairpinPreferences(
             crownSensitivityScale: 1.4,
-            rollMaxDegrees: 18.0,
+            rollMaxDegrees: 24.0,
             updatedAt: 20
         )
         let merged = older.merging(incoming: newer)
         #expect(merged.crownSensitivityScale == 1.4)
-        #expect(merged.rollMaxDegrees == 18.0)
+        #expect(merged.rollMaxDegrees == 24.0)
 
         // Stepping crown sensitivity (+1 = higher scale, -1 = lower scale)
         #expect(HairpinPreferences.steppedCrownSensitivity(from: 1.0, by: 1) == 1.2)
@@ -58,16 +58,16 @@ struct PreferencesTests {
         #expect(HairpinPreferences.steppedCrownSensitivity(from: 0.6, by: -1) == 0.6)
 
         // Stepping roll sensitivity (+1 = smaller angle / more sensitive, -1 = larger angle / calmer)
-        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 25.0, by: 1) == 21.0)
-        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 25.0, by: -1) == 29.0)
-        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 18.0, by: 1) == 18.0)
-        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 33.0, by: -1) == 33.0)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 34.0, by: 1) == 29.0)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 34.0, by: -1) == 39.0)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 24.0, by: 1) == 24.0)
+        #expect(HairpinPreferences.steppedRollMaxDegrees(from: 44.0, by: -1) == 44.0)
 
         #expect(HairpinPreferences(crownSensitivityScale: 0.6).crownSensitivityProgress == 0.0)
         #expect(HairpinPreferences(crownSensitivityScale: 1.6).crownSensitivityProgress == 1.0)
-        #expect(HairpinPreferences(rollMaxDegrees: 33.0).rollSensitivityProgress == 0.0)
-        #expect(HairpinPreferences(rollMaxDegrees: 25.0).rollSensitivityProgress == 0.5)
-        #expect(HairpinPreferences(rollMaxDegrees: 18.0).rollSensitivityProgress == 1.0)
+        #expect(HairpinPreferences(rollMaxDegrees: 44.0).rollSensitivityProgress == 0.0)
+        #expect(HairpinPreferences(rollMaxDegrees: 34.0).rollSensitivityProgress == 0.5)
+        #expect(HairpinPreferences(rollMaxDegrees: 24.0).rollSensitivityProgress == 1.0)
     }
 
     @Test("CrownSteeringFilter and RollSteeringFilter honor configured sensitivity")

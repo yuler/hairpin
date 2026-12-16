@@ -103,14 +103,14 @@ struct HomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onStartDaily)
 
-                // Primary cyan CTA button + compact 32×32 outlined Liquid Glass Remote Control pill
-                HStack(spacing: 6) {
+                // Primary cyan CTA button (mode-aware copy) + compact outlined Liquid Glass Remote Control button
+                HStack(spacing: 8) {
                     Button(action: onStartDaily) {
-                        Text("start_cta")
+                        Text(mode == .crown ? "start_cta_crown" : "start_cta_roll")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .foregroundStyle(palette.cyanButtonInk)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.72)
+                            .minimumScaleFactor(0.75)
                             .frame(maxWidth: .infinity)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 8)

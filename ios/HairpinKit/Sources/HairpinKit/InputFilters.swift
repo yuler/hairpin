@@ -31,9 +31,9 @@ public struct SteeringFrame: Sendable, Equatable {
     }
 }
 
-/// Digital Crown steering processor with rate/damped auto-centering and flick-to-drift detection.
+/// Digital Crown steering processor with rate/damped auto-centering, non-linear center precision, and flick-to-drift detection.
 public struct CrownSteeringFilter: Sendable, Equatable {
-    public static let baseSensitivity: Double = 0.22
+    public static let baseSensitivity: Double = 0.14
 
     public var steering: Double = 0
     public var sensitivity: Double
@@ -42,8 +42,8 @@ public struct CrownSteeringFilter: Sendable, Equatable {
 
     public init(
         sensitivity: Double = CrownSteeringFilter.baseSensitivity,
-        autoCenterRate: Double = 4.6,
-        flickRateThreshold: Double = 14.0
+        autoCenterRate: Double = 5.0,
+        flickRateThreshold: Double = 16.0
     ) {
         self.sensitivity = sensitivity
         self.autoCenterRate = autoCenterRate
@@ -52,8 +52,8 @@ public struct CrownSteeringFilter: Sendable, Equatable {
 
     public init(
         sensitivityScale: Double,
-        autoCenterRate: Double = 4.6,
-        flickRateThreshold: Double = 14.0
+        autoCenterRate: Double = 5.0,
+        flickRateThreshold: Double = 16.0
     ) {
         let clampedScale = HairpinPreferences.clampedCrownSensitivity(sensitivityScale)
         self.init(
@@ -95,7 +95,15 @@ public struct CrownSteeringFilter: Sendable, Equatable {
             flick = 0
         }
 
-        return SteeringFrame(steering: steering, flickImpulse: flick, handbrake: handbrake)
+        let curvedSteering = Self.applyPrecisionCurve(steering)
+        return SteeringFrame(steering: curvedSteering, flickImpulse: flick, handbrake: handbrake)
+    }
+
+    /// Soft non-linear response curve: gentle precision near center, full lock at extremes.
+    public static func applyPrecisionCurve(_ raw: Double) -> Double {
+        let clamped = Math2D.clamp(raw, min: -1.0, max: 1.0)
+        let sign: Double = clamped >= 0 ? 1.0 : -1.0
+        return sign * pow(abs(clamped), 1.45)
     }
 }
 
@@ -115,9 +123,9 @@ public struct RollSteeringFilter: Sendable, Equatable {
     private var calibrationAnchor: Double?
 
     public init(
-        maxRollDegrees: Double = 25.0,
-        deadzoneDegrees: Double = 2.0,
-        flickVelocityDegPerSec: Double = 115.0,
+        maxRollDegrees: Double = 34.0,
+        deadzoneDegrees: Double = 3.5,
+        flickVelocityDegPerSec: Double = 135.0,
         calibrationHoldDuration: Double = 1.1
     ) {
         self.maxRollDegrees = maxRollDegrees
@@ -203,8 +211,12 @@ public struct RollSteeringFilter: Sendable, Equatable {
             steering = 0
         } else {
             let sign: Double = deltaDeg >= 0 ? 1.0 : -1.0
-            let effective = (abs(deltaDeg) - deadzoneDegrees) / max(1.0, maxRollDegrees - deadzoneDegrees)
-            steering = sign * Math2D.clamp(effective, min: 0.0, max: 1.0)
+            let effective = Math2D.clamp(
+                (abs(deltaDeg) - deadzoneDegrees) / max(1.0, maxRollDegrees - deadzoneDegrees),
+                min: 0.0,
+                max: 1.0
+            )
+            steering = sign * pow(effective, 1.45)
         }
 
         var flick: Double = 0
@@ -216,6 +228,14 @@ public struct RollSteeringFilter: Sendable, Equatable {
         }
         lastRoll = rollRadians
 
-        return SteeringFrame(steering: steering, flickImpulse: flick, handbrake: handbrake)
+        let curvedSteering = Self.applyPrecisionCurve(steering)
+        return SteeringFrame(steering: curvedSteering, flickImpulse: flick, handbrake: handbrake)
+    }
+
+    /// Soft non-linear response curve: gentle precision near center, full lock at extremes.
+    public static func applyPrecisionCurve(_ raw: Double) -> Double {
+        let clamped = Math2D.clamp(raw, min: -1.0, max: 1.0)
+        let sign: Double = clamped >= 0 ? 1.0 : -1.0
+        return sign * pow(abs(clamped), 1.45)
     }
 }

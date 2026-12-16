@@ -173,25 +173,34 @@ struct RemoteRaceView: View {
                     PhoneGlassCircleButton(
                         systemName: "pause",
                         iconSize: 14,
-                        diameter: 38,
+                        diameter: 36,
                         forceDarkSurface: true,
                         accessibilityKey: "remote_paused_title"
                     ) {
                         pauseRun(disconnected: false, notifyWatch: true)
                     }
 
-                    PhoneGlassCircleButton(
-                        systemName: store.remoteCameraMode == .close
-                            ? "arrow.up.left.and.arrow.down.right"
-                            : "arrow.down.right.and.arrow.up.left",
-                        iconSize: 13,
-                        diameter: 38,
-                        tint: store.remoteCameraMode == .overview ? palette.accentGold : nil,
-                        forceDarkSurface: true,
-                        accessibilityKey: "settings_camera_mode"
-                    ) {
+                    Button {
                         store.setRemoteCameraMode(store.remoteCameraMode.toggled)
+                    } label: {
+                        PhoneGlassCapsule(
+                            forceDarkSurface: true,
+                            strokeColor: store.remoteCameraMode == .overview ? palette.accentGold.opacity(0.65) : nil
+                        ) {
+                            Image(
+                                systemName: store.remoteCameraMode == .close
+                                    ? "arrow.down.right.and.arrow.up.left"
+                                    : "arrow.up.left.and.arrow.down.right"
+                            )
+                            .font(.system(size: 11, weight: .bold))
+                            Text(store.remoteCameraMode == .close ? "camera_close_short" : "camera_overview_short")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(store.remoteCameraMode == .overview ? palette.accentGold : .white)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("settings_camera_mode"))
                 }
             }
 
@@ -249,19 +258,58 @@ struct RemoteRaceView: View {
     }
 
     private func bottomTelemetryHUD(engine: RunEngine) -> some View {
-        VStack(spacing: 8) {
-            HStack {
-                HStack(spacing: 5) {
+        let isCrown = store.controlMode == .crown
+
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 4) {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 11, weight: .bold))
                     Text(engine.isNitroActive ? "remote_nitro_active" : (engine.isNitroReady ? "remote_nitro_ready" : "remote_nitro_charging"))
                         .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(engine.isNitroActive || engine.isNitroReady ? palette.accentCyan : .white.opacity(0.75))
 
-                Spacer()
+                Spacer(minLength: 4)
 
-                Text(controller.isHandbrakeActive ? "BRAKE" : (engine.isInSweetSpot ? "SWEET SPOT" : "\(Int(engine.car.absSlipDegrees))°"))
+                // Live Control Mode pill (Crown vs Wrist Roll) — tap to switch and sync immediately to Watch
+                Button {
+                    store.setControlMode(store.controlMode.toggled)
+                    syncManager.push(store.makeSyncPayload())
+                } label: {
+                    HStack(spacing: 4) {
+                        if isCrown {
+                            Image(systemName: "digitalcrown.arrow.clockwise")
+                                .font(.system(size: 11, weight: .bold))
+                        } else {
+                            WristRollIcon(lineWidth: 2.0)
+                                .frame(width: 14, height: 14)
+                        }
+                        Text(isCrown ? "mode_crown_short" : "mode_roll_short")
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isCrown ? palette.accentCyan : palette.accentGold)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(
+                        (isCrown ? palette.accentCyan : palette.accentGold).opacity(0.14),
+                        in: Capsule()
+                    )
+                    .overlay(
+                        Capsule().stroke(
+                            (isCrown ? palette.accentCyan : palette.accentGold).opacity(0.55),
+                            lineWidth: 1
+                        )
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 4)
+
+                Text(controller.isHandbrakeActive ? "BRAKE" : (engine.isInSweetSpot ? "SWEET" : "\(Int(engine.car.absSlipDegrees))°"))
                     .font(.system(size: 11, weight: .heavy, design: .monospaced))
                     .foregroundStyle(controller.isHandbrakeActive ? palette.accentRed : (engine.isInSweetSpot ? palette.accentGold : .white.opacity(0.7)))
             }

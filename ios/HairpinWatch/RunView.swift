@@ -209,7 +209,7 @@ struct RunView: View {
             $crownValue,
             from: -10_000,
             through: 10_000,
-            sensitivity: .high,
+            sensitivity: .medium,
             isContinuous: true,
             isHapticFeedbackEnabled: false
         )
