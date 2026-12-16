@@ -7,13 +7,16 @@ import WatchConnectivity
 /// Syncs preferences and track best records with the iPhone Companion app.
 @MainActor
 @Observable
-final class WatchSyncManager: NSObject, WCSessionDelegate {
+final class WatchSyncManager: NSObject, WCSessionDelegate, RemoteControlTransport {
     private(set) var isReachable: Bool = false
     private(set) var isCompanionInstalled: Bool = false
     private(set) var lastSyncedAt: Date?
 
+    var isRemoteReachable: Bool { isReachable }
+
     private var onReceivePayload: (@MainActor (CompanionSyncPayload) -> Void)?
     private var onReceivePing: (@MainActor () -> Void)?
+    private var onReceiveRemoteCommand: (@MainActor (RemoteControlCommand) -> Void)?
     private var isActivated: Bool = false
 
     func activate(
@@ -27,6 +30,26 @@ final class WatchSyncManager: NSObject, WCSessionDelegate {
         let session = WCSession.default
         session.delegate = self
         session.activate()
+    }
+
+    func setRemoteCommandHandler(_ handler: (@MainActor (RemoteControlCommand) -> Void)?) {
+        self.onReceiveRemoteCommand = handler
+    }
+
+    func sendControlPacket(_ packet: RemoteControlPacket) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        session.sendMessageData(packet.encodeBinary(), replyHandler: nil, errorHandler: nil)
+    }
+
+    func sendRemoteCommand(_ command: RemoteControlCommand) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated,
+              session.isReachable,
+              let message = command.encodeToMessage() else { return }
+        session.sendMessage(message, replyHandler: nil, errorHandler: nil)
     }
 
     func push(_ payload: CompanionSyncPayload) {
@@ -101,6 +124,11 @@ final class WatchSyncManager: NSObject, WCSessionDelegate {
         if CompanionSyncPayload.isPingMessage(message) {
             Task { @MainActor [weak self] in
                 self?.onReceivePing?()
+            }
+        }
+        if let command = RemoteControlCommand.decode(fromMessage: message) {
+            Task { @MainActor [weak self] in
+                self?.onReceiveRemoteCommand?(command)
             }
         }
         if let payload = CompanionSyncPayload.decode(fromContext: message) {

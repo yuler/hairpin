@@ -42,8 +42,13 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let maxSlipDegrees: Int
     public let apexCount: Int
     public let wallTapCount: Int
+    public let nitroCount: Int
     public let mode: ControlMode
     public let trace: [TraceSample]
+
+    private enum CodingKeys: String, CodingKey {
+        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, trace
+    }
 
     public init(
         seed: DailySeed,
@@ -52,6 +57,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
         maxSlipDegrees: Int,
         apexCount: Int,
         wallTapCount: Int,
+        nitroCount: Int = 0,
         mode: ControlMode,
         trace: [TraceSample]
     ) {
@@ -61,8 +67,22 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.maxSlipDegrees = maxSlipDegrees
         self.apexCount = apexCount
         self.wallTapCount = wallTapCount
+        self.nitroCount = nitroCount
         self.mode = mode
         self.trace = trace
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.seed = try container.decode(DailySeed.self, forKey: .seed)
+        self.score = try container.decode(Int.self, forKey: .score)
+        self.maxCombo = try container.decode(Int.self, forKey: .maxCombo)
+        self.maxSlipDegrees = try container.decode(Int.self, forKey: .maxSlipDegrees)
+        self.apexCount = try container.decode(Int.self, forKey: .apexCount)
+        self.wallTapCount = try container.decode(Int.self, forKey: .wallTapCount)
+        self.nitroCount = try container.decodeIfPresent(Int.self, forKey: .nitroCount) ?? 0
+        self.mode = try container.decode(ControlMode.self, forKey: .mode)
+        self.trace = try container.decode([TraceSample].self, forKey: .trace)
     }
 }
 
@@ -70,6 +90,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
 /// skid/spark ring buffers, look-ahead camera, and throttled haptics.
 public struct RunEngine: Sendable {
     public static let runDuration: Double = 30.0
+    public static let nitroDuration: Double = 1.5
+    public static let nitroReadyThreshold: Double = 1.0
     public static let maxSkidSegments: Int = 110
     public static let maxSparks: Int = 24
     public static let comboLadder: [Int] = [1, 2, 3, 5]
@@ -88,6 +110,19 @@ public struct RunEngine: Sendable {
     public private(set) var maxSlipDegrees: Double = 0
     public private(set) var apexCount: Int = 0
     public private(set) var wallTapCount: Int = 0
+    /// Drift-charged nitro gauge in `[0, 1]`.
+    public private(set) var nitroCharge: Double = 0
+    /// Remaining burst duration in seconds (`> 0` while Nitro Boost is active).
+    public private(set) var nitroRemaining: Double = 0
+    public private(set) var nitroCount: Int = 0
+
+    public var isNitroReady: Bool {
+        nitroCharge >= Self.nitroReadyThreshold && nitroRemaining <= 0
+    }
+
+    public var isNitroActive: Bool {
+        nitroRemaining > 0
+    }
 
     /// Countdown (> 0) for red HUD flash after a wall hit or spin-out.
     public private(set) var wallAlertTimer: Double = 0
@@ -162,15 +197,36 @@ public struct RunEngine: Sendable {
         wallAlertTimer = max(0, wallAlertTimer - clampedDt)
         apexGlowTimer = max(0, apexGlowTimer - clampedDt)
 
+        if input.nitroBoost && isNitroReady {
+            nitroRemaining = Self.nitroDuration
+            nitroCharge = 0
+            nitroCount += 1
+            hapticPlanner.enqueue(.nitroBoost)
+        }
+
+        let effectiveInput = SteeringFrame(
+            steering: input.steering,
+            flickImpulse: input.flickImpulse,
+            handbrake: input.handbrake,
+            nitroBoost: isNitroActive
+        )
+
         let result = DriftPhysics.step(
             state: &car,
-            input: input,
+            input: effectiveInput,
             dt: clampedDt,
             track: track,
             config: physicsConfig
         )
         lastQuery = result.query
         isInSweetSpot = result.isInSweetSpot
+
+        if isNitroActive {
+            nitroRemaining = max(0, nitroRemaining - clampedDt)
+        } else if result.isDrifting && !result.didHitWall && !result.didSpinOut {
+            let chargeRate = result.isInSweetSpot ? 0.42 : 0.24
+            nitroCharge = min(1.0, nitroCharge + chargeRate * clampedDt)
+        }
 
         let slipDeg = car.absSlipDegrees
         if slipDeg > maxSlipDegrees {
@@ -292,6 +348,7 @@ public struct RunEngine: Sendable {
             maxSlipDegrees: Int(maxSlipDegrees.rounded()),
             apexCount: apexCount,
             wallTapCount: wallTapCount,
+            nitroCount: nitroCount,
             mode: mode,
             trace: normalizedTraceSamples()
         )

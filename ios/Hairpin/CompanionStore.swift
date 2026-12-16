@@ -2,15 +2,30 @@ import Foundation
 import HairpinKit
 import Observation
 
+/// Camera zoom preset for iPhone Remote Control racing.
+enum RemoteCameraMode: String, Codable, CaseIterable, Sendable {
+    case close
+    case overview
+
+    var toggled: RemoteCameraMode {
+        self == .close ? .overview : .close
+    }
+}
+
 /// Local persistence for iPhone Companion preferences and Watch-synced best track records.
 @MainActor
 @Observable
 final class CompanionStore {
     private static let preferencesKey = "hairpin.ios.preferences.v1"
     private static let recordsKey = "hairpin.ios.records.v1"
+    private static let remoteRecordsKey = "hairpin.ios.remoteRecords.v1"
+    private static let remoteCameraModeKey = "hairpin.ios.remoteCameraMode.v1"
 
     private(set) var preferences: HairpinPreferences
     private(set) var bestRecords: [String: SyncedBestRecord]
+    /// Best scores achieved via Watch Remote Control on iPhone (isolated from Watch-standalone scores).
+    private(set) var remoteBestRecords: [String: SyncedBestRecord]
+    private(set) var remoteCameraMode: RemoteCameraMode
 
     var theme: AppTheme { preferences.theme }
     var language: AppLanguage { preferences.language }
@@ -30,6 +45,44 @@ final class CompanionStore {
         } else {
             self.bestRecords = [:]
         }
+
+        if let data = UserDefaults.standard.data(forKey: Self.remoteRecordsKey),
+           let saved = try? JSONDecoder().decode([String: SyncedBestRecord].self, from: data) {
+            self.remoteBestRecords = saved
+        } else {
+            self.remoteBestRecords = [:]
+        }
+
+        if let raw = UserDefaults.standard.string(forKey: Self.remoteCameraModeKey),
+           let savedMode = RemoteCameraMode(rawValue: raw) {
+            self.remoteCameraMode = savedMode
+        } else {
+            self.remoteCameraMode = .close
+        }
+    }
+
+    func setRemoteCameraMode(_ mode: RemoteCameraMode) {
+        guard remoteCameraMode != mode else { return }
+        remoteCameraMode = mode
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.remoteCameraModeKey)
+    }
+
+    /// Saves a Remote Control run score into `remoteBestRecords` (isolated from Watch-standalone scores).
+    /// Returns `true` when this run beats the previous remote best for `slotID`.
+    @discardableResult
+    func recordRemoteRun(slotID: String, summary: RunSummary) -> Bool {
+        let previous = remoteBestRecords[slotID]?.bestScore ?? 0
+        let isNewBest = summary.score > previous
+        if isNewBest {
+            remoteBestRecords[slotID] = SyncedBestRecord(
+                slotID: slotID,
+                bestScore: summary.score,
+                bestTrace: summary.trace,
+                updatedAt: Date().timeIntervalSince1970
+            )
+            persistRemoteRecords()
+        }
+        return isNewBest
     }
 
     func setTheme(_ theme: AppTheme) {
@@ -49,6 +102,28 @@ final class CompanionStore {
     func setControlMode(_ mode: ControlMode) {
         guard preferences.controlMode != mode else { return }
         preferences.controlMode = mode
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func stepCrownSensitivity(by delta: Int) {
+        let next = HairpinPreferences.steppedCrownSensitivity(
+            from: preferences.crownSensitivityScale,
+            by: delta
+        )
+        guard next != preferences.crownSensitivityScale else { return }
+        preferences.crownSensitivityScale = next
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func stepRollSensitivity(by delta: Int) {
+        let next = HairpinPreferences.steppedRollMaxDegrees(
+            from: preferences.rollMaxDegrees,
+            by: delta
+        )
+        guard next != preferences.rollMaxDegrees else { return }
+        preferences.rollMaxDegrees = next
         preferences.updatedAt = Date().timeIntervalSince1970
         persistPreferences()
     }
@@ -78,6 +153,12 @@ final class CompanionStore {
     private func persistRecords() {
         if let data = try? JSONEncoder().encode(bestRecords) {
             UserDefaults.standard.set(data, forKey: Self.recordsKey)
+        }
+    }
+
+    private func persistRemoteRecords() {
+        if let data = try? JSONEncoder().encode(remoteBestRecords) {
+            UserDefaults.standard.set(data, forKey: Self.remoteRecordsKey)
         }
     }
 }

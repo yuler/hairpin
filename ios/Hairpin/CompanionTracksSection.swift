@@ -47,7 +47,9 @@ struct CompanionTracksSection: View {
     let slots: [TrackSlot]
     let tracks: [String: DailyTouge]
     let bestRecords: [String: SyncedBestRecord]
+    let remoteBestRecords: [String: SyncedBestRecord]
     let palette: CompanionPalette
+    let onStartRemote: (TrackSlot) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -67,6 +69,7 @@ struct CompanionTracksSection: View {
     private func trackRow(for slot: TrackSlot) -> some View {
         let track = tracks[slot.id] ?? slot.generateTrack()
         let record = bestRecords[slot.id]
+        let remoteRecord = remoteBestRecords[slot.id]
 
         return HStack(spacing: 12) {
             CompanionMiniTrackView(
@@ -87,24 +90,35 @@ struct CompanionTracksSection: View {
             VStack(alignment: .leading, spacing: 3) {
                 trackTitle(for: slot)
 
-                Text(slot.shortTag)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(palette.secondaryText)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(record.map { "⌚ \($0.bestScore.formatted(.number.grouping(.automatic)))" } ?? "⌚ --")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(record != nil ? palette.accentGold : palette.secondaryText)
+                        .lineLimit(1)
+
+                    Text("·")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(palette.secondaryText)
+
+                    Text(remoteRecord.map { "🎮 \($0.bestScore.formatted(.number.grouping(.automatic)))" } ?? "🎮 --")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(remoteRecord != nil ? palette.accentCyan : palette.secondaryText)
+                        .lineLimit(1)
+                }
             }
 
             Spacer(minLength: 8)
 
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(record.map { $0.bestScore.formatted(.number.grouping(.automatic)) } ?? "--")
-                    .font(.system(size: 16, weight: .heavy, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(record != nil ? palette.accentGold : palette.secondaryText)
-
-                Text("best_score_label")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.secondaryText)
-                    .lineLimit(1)
+            VStack(alignment: .trailing, spacing: 4) {
+                PhoneGlassCircleButton(
+                    systemName: "play",
+                    iconSize: 12,
+                    diameter: 34,
+                    tint: palette.accentCyan,
+                    accessibilityKey: "remote_track_cta"
+                ) {
+                    onStartRemote(slot)
+                }
             }
         }
         .padding(12)
