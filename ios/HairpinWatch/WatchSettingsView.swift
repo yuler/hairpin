@@ -136,8 +136,12 @@ struct WatchSettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.background)
-        .navigationTitle("settings_title")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            WatchTopLeadingTitleToolbar(
+                title: "settings_title",
+                color: palette.primaryText
+            )
+        }
         }
     }
 

@@ -93,7 +93,7 @@
   color: #71717a;
 }
 
-/* In-run pause overlay */
+/* In-run pause overlay (watchOS 26 Liquid Glass pure-icon buttons) */
 .w-pause-overlay {
   position: absolute;
   inset: 0;
@@ -102,29 +102,71 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   padding: 14px;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(5px);
 }
 .w-pause-title {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgba(255, 255, 255, 0.92);
 }
 .w-pause-actions {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
 }
 .w-pause-subrow {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
 }
-.w-btn.danger-ghost {
-  background: rgba(255, 69, 58, 0.14);
+.w-pause-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.07) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35),
+    0 4px 10px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+}
+.w-pause-glass-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.w-pause-glass-btn.primary {
+  width: 46px;
+  height: 46px;
+  background: linear-gradient(180deg, rgba(253, 212, 92, 0.96) 0%, rgba(245, 178, 22, 0.92) 100%);
+  border-color: rgba(255, 241, 184, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 4px 14px rgba(251, 191, 36, 0.32);
+  color: #09090b;
+}
+.w-pause-glass-btn.primary svg {
+  width: 18px;
+  height: 18px;
+  transform: translateX(1px);
+}
+.w-pause-glass-btn.danger {
+  background: linear-gradient(180deg, rgba(255, 69, 58, 0.32) 0%, rgba(255, 69, 58, 0.14) 100%);
+  border-color: rgba(255, 105, 97, 0.48);
   color: #ff6961;
-  border: 1px solid rgba(255, 69, 58, 0.35);
 }

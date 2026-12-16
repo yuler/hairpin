@@ -44,12 +44,18 @@ function renderRun(state) {
           <div class="w-pause-overlay">
             <div class="w-pause-title">已暂停</div>
             <div class="w-pause-actions" style="position:relative;">
-              <div class="w-btn" style="padding:7px 10px;">继续</div>
+              <span class="w-pause-glass-btn primary" aria-label="继续">
+                <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" stroke="none"/></svg>
+              </span>
               <div class="w-pause-subrow">
-                <div class="w-btn ghost" style="padding:6px 8px;">↻ 重开</div>
-                <div class="w-btn danger-ghost" style="padding:6px 8px;">退出</div>
+                <span class="w-pause-glass-btn" aria-label="重开">
+                  <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                </span>
+                <span class="w-pause-glass-btn danger" aria-label="退出">
+                  <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </span>
               </div>
-              ${pin(1, '手动点击左上角 ⏸ 或抬腕息屏恢复均进入此浮层：「继续」主按钮 + 底部并排「重开 ↻」和「退出」', 'top:-10px; right:-4px;', true)}
+              ${pin(1, 'watchOS 26 标准液态玻璃纯 Icon 暂停浮层：1 大金色继续 (▶) + 2 小玻璃按钮（重开 ↻ / 红色退出 ✕）', 'top:-8px; right:4px;', true)}
             </div>
           </div>
         `

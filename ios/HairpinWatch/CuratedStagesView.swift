@@ -64,7 +64,7 @@ struct CuratedStagesView: View {
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.top, 2)
+                .padding(.top, 10)
                 .padding(.bottom, 14)
             }
             .background(palette.background)
