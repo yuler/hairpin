@@ -5,29 +5,27 @@
     steerGauge, nitroGauge, trackStageSvg, miniTrackSvg,
   } = window.RC_HELPERS
 
-  // 01a · iPhone 首页：iOS 26 液态玻璃 Navigation Bar + 双模式 Button+Icon + 赛道列表
+  // 01a · iPhone 首页：纯文字标题左 + 居中液态玻璃状态胶囊（连上绿色）+ 右液态玻璃设置按钮
   window.SCREENS['phone-entry'] = () => phoneChromeFrame(`
-    <div class="p-navbar">
+    <div class="p-navbar" style="position:relative">
       <div class="p-nav-title">Hairpin</div>
-      <div style="position:relative;display:flex;align-items:center;gap:8px">
-        <span class="lg-pill" style="height:34px;padding:0 11px;font-size:11px">
-          <span class="w-dot"></span>Watch
-        </span>
-        <span class="lg-circle" aria-label="设置">${ICONS.gear}</span>
-        ${pin(1, 'iOS 26 液态玻璃 Navigation Bar：右侧聚合 Watch 在线状态胶囊 + 独立「设置 ⚙」按钮', 'right:-4px;top:-8px', true)}
-      </div>
+      <span class="lg-pill" style="height:32px;padding:0 12px;font-size:11px;border-color:rgba(48,209,88,0.45)">
+        <span class="w-dot"></span>Watch
+      </span>
+      <span class="lg-circle" aria-label="设置">${ICONS.gear}</span>
+      ${pin(1, '顶栏左为纯文字 Hairpin（去掉玻璃泡防止裁切）；中间居中液态玻璃状态胶囊（已连前台绿色 / 待机灰色）；右侧液态玻璃 ⚙', 'right:44px;top:-4px', true)}
     </div>
 
     <div class="p-body">
-      <!-- 两种核心模式：Button + Icon 并排主卡片 -->
+      <!-- 两种核心模式：透明液态玻璃 Outline 线框图标 + 标题 -->
       <div class="p-mode-grid">
         <div class="p-mode-card">
           <span class="p-mode-icon">${ICONS.watch}</span>
           <div>
             <div style="font-size:15px;font-weight:800">手表开跑</div>
-            <div style="font-size:11px;color:var(--ph-dim);margin-top:2px">直接拉起 Watch 单机玩</div>
+            <div style="font-size:11px;color:var(--ph-dim);margin-top:2px">手表前台时直达发车</div>
           </div>
-          ${pin(2, '模式一（Button + Icon）：直接拉起/Ping Apple Watch 独立游玩', 'left:6px;top:-8px', false)}
+          ${pin(2, '透明玻璃线框图标；Watch 在前台时直接触发手表发车倒计时，未打开时轻提示抬腕打开（受 watchOS 限制不可强行冷启动）', 'left:6px;top:-8px', false)}
         </div>
 
         <div class="p-mode-card primary">
@@ -36,7 +34,7 @@
             <div style="font-size:15px;font-weight:800">手表遥控</div>
             <div style="font-size:11px;color:var(--ph-dim);margin-top:2px">Watch 控 · iPhone 全屏主赛道</div>
           </div>
-          ${pin(3, '模式二（Button + Icon）：Apple Watch 当遥控器，iPhone 全屏主屏渲染', 'right:6px;top:-8px', true)}
+          ${pin(3, '透明液态玻璃 + 青色 Outline 描边线框图标，无实心蓝色底块', 'right:6px;top:-8px', true)}
         </div>
       </div>
 
@@ -47,9 +45,9 @@
           <div style="width:72px;height:48px;border-radius:10px;background:#09090d;padding:4px">${miniTrackSvg()}</div>
           <div style="flex:1">
             <div style="font-size:14px;font-weight:800">每日山道 #20261216</div>
-            <div style="font-size:11px;color:var(--ph-dim)">手表 12,480 · 遥控 18,640</div>
+            <div style="font-size:11px;color:var(--ph-dim)">⌚ 36,671 · 🎮 18,640</div>
           </div>
-          <span class="lg-circle" style="width:32px;height:32px;color:var(--ph-cyan)">${ICONS.play}</span>
+          <span class="lg-circle" style="width:34px;height:34px;color:var(--ph-cyan);border-color:var(--ph-cyan)">${ICONS.play}</span>
         </div>
       </div>
 
@@ -58,9 +56,9 @@
           <div style="width:72px;height:48px;border-radius:10px;background:#09090d;padding:4px">${miniTrackSvg()}</div>
           <div style="flex:1">
             <div style="font-size:14px;font-weight:800">S1 宽道热身</div>
-            <div style="font-size:11px;color:var(--ph-dim)">手表 11,450 · 遥控 --</div>
+            <div style="font-size:11px;color:var(--ph-dim)">⌚ 11,450 · 🎮 --</div>
           </div>
-          <span class="lg-circle" style="width:32px;height:32px;color:var(--ph-cyan)">${ICONS.play}</span>
+          <span class="lg-circle" style="width:34px;height:34px;color:var(--ph-cyan);border-color:var(--ph-cyan)">${ICONS.play}</span>
         </div>
       </div>
     </div>
@@ -260,7 +258,7 @@
           <span class="lg-action-btn phone-sz" aria-label="重开">${ICONS.restart}</span>
           <span class="lg-action-btn phone-sz danger" aria-label="退出">${ICONS.close}</span>
         </div>
-        ${pin(1, 'iPhone 暂停浮层与手表 01-mvp 完全统一：大号金色液态玻璃 ▶ + 并排 ↻ / 红色 ✕，去掉冗长文字', 'right:-26px;top:-6px', true)}
+        ${pin(1, '纯透明液态玻璃 + 彩色 Outline 描边线框（金色 ▶ / 白色 ↻ / 红色 ✕），无实心填充底色', 'right:-26px;top:-6px', true)}
       </div>
     </div>
   `)

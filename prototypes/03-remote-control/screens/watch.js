@@ -17,8 +17,8 @@
         </div>
         <div style="position:relative;display:flex;gap:6px;align-items:center">
           <div class="w-btn" style="flex:1">开跑</div>
-          <span class="lg-circle dark" style="width:32px;height:32px;color:#30d158">${ICONS.remote}</span>
-          ${pin(1, '手表首页右下角液态玻璃遥控图标：一键切入 iPhone 遥控模式；iPhone 发起时也会自动切入', 'right:-4px;top:-6px', true)}
+          <span class="lg-circle dark" style="width:32px;height:32px;color:#30d158;border-color:#30d158;background:rgba(255,255,255,0.06)">${ICONS.remote}</span>
+          ${pin(1, '纯透明液态玻璃 + 绿色描边线框图标：一键切入 iPhone 遥控模式，修复连续多次点击拉起', 'right:-4px;top:-6px', true)}
         </div>
       </div>
     </div>`
@@ -26,24 +26,33 @@
   window.SCREENS['watch-settings'] = () => `
     <div class="w">
       <div class="w-pad">
-        ${watchNav('<span class="w-nav-title">设置</span>')}
-        <div class="w-card" style="gap:6px">
+        ${watchNav('<span class="w-nav-title">设置</span>', '14:48')}
+        <div class="w-card" style="gap:7px">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px">
-            <span style="color:#98989f">操控</span>
-            <span class="w-pill cyan">表冠 · 1.0x</span>
+            <span style="color:#e4e4e7;font-weight:700">语言</span>
+            <span class="w-pill cyan">🇨🇳 中文</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px">
-            <span style="color:#98989f">语言</span>
-            <span class="w-pill">🇨🇳 中文</span>
+            <span style="color:#e4e4e7;font-weight:700">默认操控</span>
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <span style="color:#38bdf8;display:inline-flex">${ICONS.crown}</span>
+              <span style="color:#a1a1aa;display:inline-flex">${ICONS.wrist}</span>
+            </span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px">
-            <span style="color:#98989f">iPhone</span>
-            <span class="w-pill green"><span class="w-dot"></span>已同步</span>
+            <span style="color:#e4e4e7;font-weight:700">引导与校准</span>
+            <span class="w-mono" style="color:#98989f">1.0x ›</span>
           </div>
-          ${pin(1, '与 iPhone 独立设置页双向同步（语言、表冠/旋腕、灵敏度），手表端固定纯黑 OLED', 'right:6px;top:6px', true)}
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px">
+            <span style="color:#e4e4e7;font-weight:700">精选赛道</span>
+            <span class="w-mono" style="color:#98989f">4 ›</span>
+          </div>
+          ${pin(1, '「设置」与右侧 14:48 同高对齐；顶部去掉连接胶囊消除留白；旋腕图标视觉放大至与表冠等大', 'right:6px;top:4px', true)}
         </div>
-        <div style="flex:1"></div>
-        <div class="w-btn ghost">引导与校准</div>
+        <div style="position:relative;display:flex;justify-content:center;padding-top:2px">
+          <span class="w-pill green"><span class="w-dot"></span>已连手机</span>
+          ${pin(2, '「● 已连手机」移至设置页最底部作为轻量页脚状态行', 'right:6px;top:-4px', true)}
+        </div>
       </div>
     </div>`
 
@@ -138,7 +147,7 @@
             <span class="lg-action-btn" aria-label="重开">${ICONS.restart}</span>
             <span class="lg-action-btn danger" aria-label="退出">${ICONS.close}</span>
           </div>
-          ${pin(1, '严格对齐 01-mvp：1 大金色液态玻璃 ▶ + 2 小液态玻璃 ↻ / 红色 ✕，零冗余文字', 'right:-18px;top:-6px', true)}
+          ${pin(1, '纯透明液态玻璃 + 彩色 Outline 描边线框（金色 ▶ / 白色 ↻ / 红色 ✕），无实心填充底色', 'right:-18px;top:-6px', true)}
         </div>
       </div>
     </div>`

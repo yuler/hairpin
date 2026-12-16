@@ -108,7 +108,7 @@ body.light .col-phone {
   color: #ffffff;
 }
 
-/* Unified Liquid Glass pure-icon Pause & Disconnect buttons (aligned with 01-mvp) */
+/* Unified Liquid Glass Outline pure-icon Pause & Disconnect buttons (clear glass + colored outline, no solid fill) */
 .lg-action-btn {
   display: inline-flex;
   align-items: center;
@@ -116,12 +116,11 @@ body.light .col-phone {
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.07) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.48);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.35),
-    0 4px 12px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 4px 12px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(12px);
   color: #ffffff;
 }
@@ -130,22 +129,27 @@ body.light .col-phone {
   height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.3;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .lg-action-btn.primary {
   width: 48px;
   height: 48px;
-  background: linear-gradient(180deg, rgba(253, 212, 92, 0.96) 0%, rgba(245, 178, 22, 0.92) 100%);
-  border-color: rgba(255, 241, 184, 0.65);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 4px 16px rgba(251, 191, 36, 0.36);
-  color: #09090b;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1.8px solid #fbbf24;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 241, 184, 0.45),
+    0 0 16px rgba(251, 191, 36, 0.22);
+  color: #fbbf24;
 }
 .lg-action-btn.primary svg { width: 20px; height: 20px; transform: translateX(1px); }
 .lg-action-btn.danger {
-  background: linear-gradient(180deg, rgba(255, 69, 58, 0.34) 0%, rgba(255, 69, 58, 0.14) 100%);
-  border-color: rgba(255, 105, 97, 0.52);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1.6px solid #ff453a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 160, 155, 0.32),
+    0 0 14px rgba(255, 69, 58, 0.2);
   color: #ff6961;
 }
 .lg-action-btn.phone-sz { width: 56px; height: 56px; }
@@ -418,22 +422,26 @@ body.light .p-home-ind.adaptive { background: rgba(0, 0, 0, 0.28); }
   border: 1px solid var(--ph-stroke);
 }
 .p-mode-card.primary {
-  background: linear-gradient(160deg, color-mix(in srgb, var(--ph-cyan) 22%, var(--ph-card)) 0%, var(--ph-card) 100%);
-  border-color: color-mix(in srgb, var(--ph-cyan) 50%, transparent);
+  background: var(--ph-card);
+  border-color: color-mix(in srgb, var(--ph-cyan) 55%, transparent);
 }
 .p-mode-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  background: var(--lg-bg);
+  border: 1.5px solid var(--lg-border);
+  box-shadow: inset 0 1px 0 var(--lg-inset), var(--lg-shadow);
+  backdrop-filter: blur(12px);
   color: var(--ph-fg);
 }
 .p-mode-card.primary .p-mode-icon {
-  background: var(--ph-cyan);
-  color: #ffffff;
+  background: var(--lg-bg);
+  border-color: var(--ph-cyan);
+  color: var(--ph-cyan);
 }
 .p-mode-icon svg {
   width: 22px;
