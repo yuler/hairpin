@@ -33,7 +33,7 @@ public struct SteeringFrame: Sendable, Equatable {
 
 /// Digital Crown steering processor with rate/damped auto-centering, non-linear center precision, and flick-to-drift detection.
 public struct CrownSteeringFilter: Sendable, Equatable {
-    public static let baseSensitivity: Double = 0.14
+    public static let baseSensitivity: Double = 0.17
 
     public var steering: Double = 0
     public var sensitivity: Double
@@ -42,8 +42,8 @@ public struct CrownSteeringFilter: Sendable, Equatable {
 
     public init(
         sensitivity: Double = CrownSteeringFilter.baseSensitivity,
-        autoCenterRate: Double = 5.0,
-        flickRateThreshold: Double = 16.0
+        autoCenterRate: Double = 4.6,
+        flickRateThreshold: Double = 14.0
     ) {
         self.sensitivity = sensitivity
         self.autoCenterRate = autoCenterRate
@@ -52,8 +52,8 @@ public struct CrownSteeringFilter: Sendable, Equatable {
 
     public init(
         sensitivityScale: Double,
-        autoCenterRate: Double = 5.0,
-        flickRateThreshold: Double = 16.0
+        autoCenterRate: Double = 4.6,
+        flickRateThreshold: Double = 14.0
     ) {
         let clampedScale = HairpinPreferences.clampedCrownSensitivity(sensitivityScale)
         self.init(
@@ -103,7 +103,7 @@ public struct CrownSteeringFilter: Sendable, Equatable {
     public static func applyPrecisionCurve(_ raw: Double) -> Double {
         let clamped = Math2D.clamp(raw, min: -1.0, max: 1.0)
         let sign: Double = clamped >= 0 ? 1.0 : -1.0
-        return sign * pow(abs(clamped), 1.45)
+        return sign * pow(abs(clamped), 1.25)
     }
 }
 
@@ -123,9 +123,9 @@ public struct RollSteeringFilter: Sendable, Equatable {
     private var calibrationAnchor: Double?
 
     public init(
-        maxRollDegrees: Double = 34.0,
-        deadzoneDegrees: Double = 3.5,
-        flickVelocityDegPerSec: Double = 135.0,
+        maxRollDegrees: Double = 30.0,
+        deadzoneDegrees: Double = 2.8,
+        flickVelocityDegPerSec: Double = 125.0,
         calibrationHoldDuration: Double = 1.1
     ) {
         self.maxRollDegrees = maxRollDegrees
@@ -216,7 +216,7 @@ public struct RollSteeringFilter: Sendable, Equatable {
                 min: 0.0,
                 max: 1.0
             )
-            steering = sign * pow(effective, 1.45)
+            steering = sign * pow(effective, 1.25)
         }
 
         var flick: Double = 0
@@ -236,6 +236,6 @@ public struct RollSteeringFilter: Sendable, Equatable {
     public static func applyPrecisionCurve(_ raw: Double) -> Double {
         let clamped = Math2D.clamp(raw, min: -1.0, max: 1.0)
         let sign: Double = clamped >= 0 ? 1.0 : -1.0
-        return sign * pow(abs(clamped), 1.45)
+        return sign * pow(abs(clamped), 1.25)
     }
 }

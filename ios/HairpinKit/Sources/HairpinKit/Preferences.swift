@@ -42,10 +42,10 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
     public static let crownSensitivityStep: Double = 0.2
     public static let crownSensitivitySteps: [Double] = [0.6, 0.8, 1.0, 1.2, 1.4, 1.6]
 
-    public static let defaultRollMaxDegrees: Double = 34.0
-    /// Ordered from lowest sensitivity (calmest, ±44°) to highest sensitivity (sharpest, ±24°).
-    public static let rollMaxDegreesSteps: [Double] = [44.0, 39.0, 34.0, 29.0, 24.0]
-    public static let rollMaxDegreesRange: ClosedRange<Double> = 24.0...44.0
+    public static let defaultRollMaxDegrees: Double = 30.0
+    /// Ordered from lowest sensitivity (calmest, ±38°) to highest sensitivity (sharpest, ±22°).
+    public static let rollMaxDegreesSteps: [Double] = [38.0, 34.0, 30.0, 26.0, 22.0]
+    public static let rollMaxDegreesRange: ClosedRange<Double> = 22.0...38.0
 
     /// Visual appearance for iPhone Companion (Apple Watch always stays pure OLED dark).
     public var theme: AppTheme
