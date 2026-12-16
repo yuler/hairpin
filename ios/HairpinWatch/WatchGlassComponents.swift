@@ -1,33 +1,21 @@
 import SwiftUI
 
 /// Top-left plain text title aligned horizontally with the watchOS top-right system clock.
-/// On watchOS 26+, hides the shared Liquid Glass toolbar background so text renders cleanly
-/// without a circular platter and without pushing content right-aligned under the clock.
+/// Using `.topBarLeading` with plain `Text` keeps titles left-aligned on the clock row
+/// instead of watchOS's default `.navigationTitle` right-aligned placement under the clock.
 struct WatchTopLeadingTitleToolbar: ToolbarContent {
     let title: LocalizedStringKey
     let color: Color
     var font: Font = .system(size: 13, weight: .heavy, design: .rounded)
 
-    @ToolbarContentBuilder
     var body: some ToolbarContent {
-        if #available(watchOS 26.0, *) {
-            ToolbarItem(placement: .topBarLeading) {
-                titleLabel
-            }
-            .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .topBarLeading) {
-                titleLabel
-            }
+        ToolbarItem(placement: .topBarLeading) {
+            Text(title)
+                .font(font)
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
-    }
-
-    private var titleLabel: some View {
-        Text(title)
-            .font(font)
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
     }
 }
 
