@@ -166,6 +166,31 @@ public struct PhysicsStepResult: Sendable, Equatable {
 }
 
 public enum DriftPhysics {
+    /// Deterministic fixed-step simulation rate (60Hz) used by PK and fixed-step runs.
+    public static let fixedSimulationRateHz: Int = FixedTimestep.simulationRateHz
+    /// Exact fixed simulation step duration (`1 / 60` s).
+    public static let fixedStepDt: Double = FixedTimestep.stepDt
+    /// Physics version identifier exchanged during PK version handshake.
+    public static let physicsVersion: UInt16 = FixedTimestep.physicsVersion
+
+    /// Advances the deterministic 2D slip-angle simulation by one exact fixed 60Hz tick.
+    public static func stepFixed(
+        state: inout CarState,
+        input: SteeringFrame,
+        track: DailyTouge,
+        config: DriftPhysicsConfig = .default,
+        externalSpeedMultiplier: Double = 1.0
+    ) -> PhysicsStepResult {
+        step(
+            state: &state,
+            input: input,
+            dt: fixedStepDt,
+            track: track,
+            config: config,
+            externalSpeedMultiplier: externalSpeedMultiplier
+        )
+    }
+
     /// Advances the deterministic 2D slip-angle simulation by `dt` seconds.
     public static func step(
         state: inout CarState,
