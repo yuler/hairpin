@@ -203,6 +203,7 @@ struct RootView: View {
                         mode: store.controlMode,
                         runMode: activeSlot.runMode,
                         starThresholds: activeSlot.campaignLevel?.starThresholds,
+                        chapterTheme: activeSlot.campaignLevel.map { ChapterTheme.theme(for: $0.chapter) },
                         neutralRoll: neutralRoll,
                         crownSensitivityScale: store.crownSensitivityScale,
                         rollMaxDegrees: store.rollMaxDegrees,

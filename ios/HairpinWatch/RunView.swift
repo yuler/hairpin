@@ -100,6 +100,7 @@ struct RunView: View {
 
     let track: DailyTouge
     let mode: ControlMode
+    let chapterTheme: ChapterTheme?
     let neutralRoll: Double
     let rollMonitor: WristRollMonitor
     let onRestart: () -> Void
@@ -119,6 +120,7 @@ struct RunView: View {
         mode: ControlMode,
         runMode: RunMode = .scoreAttack30s,
         starThresholds: StarThresholds? = nil,
+        chapterTheme: ChapterTheme? = nil,
         neutralRoll: Double,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
         rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
@@ -129,6 +131,7 @@ struct RunView: View {
     ) {
         self.track = track
         self.mode = mode
+        self.chapterTheme = chapterTheme
         self.neutralRoll = neutralRoll
         self.rollMonitor = rollMonitor
         self.onRestart = onRestart
@@ -166,6 +169,7 @@ struct RunView: View {
                             size: size,
                             engine: eng,
                             palette: palette,
+                            chapterTheme: chapterTheme,
                             isHandbrakeActive: controller.handbrakeActive
                         )
                     }

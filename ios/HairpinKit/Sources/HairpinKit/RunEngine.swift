@@ -106,6 +106,8 @@ public struct RunEngine: Sendable {
     public static let nitroDuration: Double = 1.5
     public static let apexExitBoostDuration: Double = 0.65
     public static let apexExitBoostMultiplier: Double = 1.18
+    public static let boostPadDuration: Double = 0.85
+    public static let boostPadMultiplier: Double = 1.28
     public static let nitroReadyThreshold: Double = 1.0
     public static let maxSkidSegments: Int = 110
     public static let maxSparks: Int = 24
@@ -143,9 +145,19 @@ public struct RunEngine: Sendable {
 
     /// Remaining Apex Exit Boost duration in seconds (`> 0` right after clipping an apex).
     public private(set) var apexExitBoostRemaining: Double = 0
+    /// Remaining on-road Boost Pad surge duration in seconds.
+    public private(set) var boostPadRemaining: Double = 0
 
     public var isApexBoostActive: Bool {
         apexExitBoostRemaining > 0
+    }
+
+    public var isBoostPadActive: Bool {
+        boostPadRemaining > 0
+    }
+
+    public var activeSurface: SurfaceType {
+        lastQuery.surface
     }
 
     /// Countdown (> 0) for red HUD flash after a wall hit or spin-out.
@@ -167,6 +179,7 @@ public struct RunEngine: Sendable {
     private var lastDriftSign: Double = 0
     private var timeSinceDrift: Double = 99
     private var kissedApexIDs: Set<Int> = []
+    private var triggeredBoostPadIDs: Set<Int> = []
     private var lastWallTapTime: Double = -10
     private var lastSlideHapticTime: Double = -10
     private var lastTraceSampleTime: Double = -10
@@ -235,6 +248,7 @@ public struct RunEngine: Sendable {
         wallAlertTimer = max(0, wallAlertTimer - clampedDt)
         apexGlowTimer = max(0, apexGlowTimer - clampedDt)
         apexExitBoostRemaining = max(0, apexExitBoostRemaining - clampedDt)
+        boostPadRemaining = max(0, boostPadRemaining - clampedDt)
 
         if input.nitroBoost && isNitroReady {
             nitroRemaining = Self.nitroDuration
@@ -250,7 +264,13 @@ public struct RunEngine: Sendable {
             nitroBoost: isNitroActive
         )
 
-        let externalBoost = isApexBoostActive ? Self.apexExitBoostMultiplier : 1.0
+        var externalBoost = 1.0
+        if isApexBoostActive {
+            externalBoost = max(externalBoost, Self.apexExitBoostMultiplier)
+        }
+        if isBoostPadActive {
+            externalBoost = max(externalBoost, Self.boostPadMultiplier)
+        }
         let result = DriftPhysics.step(
             state: &car,
             input: effectiveInput,
@@ -261,6 +281,15 @@ public struct RunEngine: Sendable {
         )
         lastQuery = result.query
         isInSweetSpot = result.isInSweetSpot
+
+        // Trigger on-road Boost Pad once per pad.
+        if let pad = result.query.activeBoostPad, !triggeredBoostPadIDs.contains(pad.id) {
+            triggeredBoostPadIDs.insert(pad.id)
+            boostPadRemaining = Self.boostPadDuration
+            score += 200 * combo
+            hapticPlanner.enqueue(.nitroBoost)
+            spawnSparks(at: pad.centerPoint, normal: result.query.normal, count: 6, isGold: true)
+        }
 
         if isNitroActive {
             nitroRemaining = max(0, nitroRemaining - clampedDt)
@@ -274,8 +303,8 @@ public struct RunEngine: Sendable {
             maxSlipDegrees = slipDeg
         }
 
-        // 1. Wall hit / spin-out resets combo (forgiving: never ends the 30s run).
-        if result.didHitWall || result.didSpinOut {
+        // 1. Wall hit / obstacle hit / spin-out resets combo (forgiving: never ends the run).
+        if result.didHitWall || result.didHitObstacle || result.didSpinOut {
             resetCombo()
             wallAlertTimer = 0.75
             hapticPlanner.enqueue(.wallHit)

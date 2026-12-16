@@ -357,14 +357,55 @@ public enum CampaignCatalog {
                 }
             }
 
+            // Progressive chapter mechanics (Phase 2):
+            // Ch 2 (Canyon): Boost pads on straights/exits
+            // Ch 3 (Monsoon): Wet & gravel grip zones + boost pads
+            // Ch 4 (Gorge): Road barriers/obstacles + gravel + boost pads
+            // Ch 5 (Summit): Ice low-grip zones + obstacles + boost pads
+            var segSurface: SurfaceType = .asphalt
+            var segBoostPad = false
+            var segObstacleSide = 0
+
+            switch chapter {
+            case .academy:
+                break
+            case .canyon:
+                segBoostPad = (idx % 3 == 1) || kind == .straight
+            case .monsoon:
+                segBoostPad = (idx % 3 == 2)
+                if idx % 3 == 0 {
+                    segSurface = .wet
+                } else if tierIndex >= 5 && idx % 4 == 1 {
+                    segSurface = .gravel
+                }
+            case .gorge:
+                segBoostPad = (idx % 4 == 2)
+                if idx % 3 == 1 {
+                    segSurface = .gravel
+                }
+                if kind != .chokePoint && (idx % 3 == 0) {
+                    segObstacleSide = (idx % 2 == 0) ? 1 : -1
+                }
+            case .summit:
+                segBoostPad = (idx % 4 == 1)
+                if idx % 2 == 0 {
+                    segSurface = .ice
+                } else if idx % 3 == 1 {
+                    segSurface = .wet
+                }
+                if kind != .chokePoint && (idx % 3 == 2) {
+                    segObstacleSide = (idx % 2 == 0) ? -1 : 1
+                }
+            }
+
             segments.append(TrackSegmentSpec(
                 kind: kind,
                 length: length,
                 angleDegrees: angle,
                 halfWidth: hw,
-                surface: .asphalt,
-                hasBoostPad: false,
-                obstacleSide: 0
+                surface: segSurface,
+                hasBoostPad: segBoostPad,
+                obstacleSide: segObstacleSide
             ))
 
             if kind != .straight && kind != .chokePoint {
