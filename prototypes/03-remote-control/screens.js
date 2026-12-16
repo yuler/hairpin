@@ -1,52 +1,53 @@
-// Hairpin · Watch Remote Control + iPhone Main Screen Layout Board
+// Hairpin · Watch Remote Control + iPhone Main Screen Layout Board (v2 Liquid Glass)
 (function () {
   window.ROWS = [
     {
       no: '01',
-      title: '入口与发车等待（Lobby）',
-      group: '连接与发车',
+      title: '首页 · 独立设置 · 发车等待',
+      group: '入口、设置与连接',
       notes: [
-        '双向入口 + 自动握手：iPhone 首页与赛道列表均可发起「手表遥控」，手表首页同步提供「遥控 iPhone」入口；若手表 App 在前台，iPhone 进入发车页时自动唤起手表遥控界面。',
-        '通信层基于 WatchConnectivity（20–30Hz 轻量二进制包）并抽象 RemoteControlTransport 协议，无需同一 Wi-Fi、零权限弹窗。',
+        'iPhone 全站顶栏统一采用 iOS 26 液态玻璃 Navigation Bar（返回 ‹、设置 ⚙、在线状态胶囊）。',
+        'iPhone 首页精简为并排两大「Button + Icon」模式入口（手表开跑 / 手表遥控 iPhone 主屏）+ 赛道列表；原 01-mvp 设置卡片整体迁入独立「设置」页，统一管理 Watch 与 iPhone（主题? / 语言 / 表冠旋腕 / 灵敏度）。',
       ],
       states: [
-        { id: 'entry', label: '入口页' },
-        { id: 'lobby', label: '发车等待页' },
+        { id: 'entry', label: '首页（双模式）' },
+        { id: 'settings', label: '独立设置（双端）' },
+        { id: 'lobby', label: '遥控发车等待' },
       ],
     },
     {
       no: '02',
       id: 'ready',
-      title: '3-2-1 同步倒计时',
+      title: '全屏 3-2-1 同步倒计时',
       notes: [
-        '两端同步 3-2-1 发车倒计时；旋腕模式在此自动锁定 (0,0) 零点，表冠模式校准增量归零。',
+        'iPhone 赛道全屏铺满（零上下白边），浮层液态玻璃顶栏直接悬浮于赛道上方；旋腕模式在此自动锁定 (0,0) 零点。',
       ],
     },
     {
       no: '03',
-      title: '局内实时遥控（30s）',
+      title: '全屏局内遥控（30s）',
       group: '实时遥控与氮气循环',
       notes: [
-        '复用 RunEngine 30s 每日山道/精选赛道：转向沿用表冠或旋腕，保留自动油门，手表全屏盲按「按住=刹车/手刹」「双击=氮气加速」。',
-        '氮气通过漂移（尤其甜点区）充能，攒满后支持屏幕双击（全机型）+ 硬件双指互点（watchOS 11+）释放约 1.5s 爆发加速，同时 iPhone 反向回传 Taptic 震动。',
+        '复用 RunEngine 30s 山道：表冠/旋腕转向 + 自动油门；手表全屏按住=刹车/手刹，屏幕双击/watchOS 11 捏指=1.5s 氮气爆发。',
+        'iPhone 全屏无白边渲染，顶部悬浮液态玻璃 ⏸ / 倒计时 / 分数胶囊，底部极简液态玻璃遥测条。',
       ],
       states: [
         { id: 'run-drift', label: '甜点漂移 + 氮气充能' },
-        { id: 'run-brake', label: '按住全屏刹车起漂' },
-        { id: 'run-nitro', label: '双击氮气冲刺 (1.5s)' },
+        { id: 'run-brake', label: '按住刹车起漂' },
+        { id: 'run-nitro', label: '双击氮气冲刺' },
       ],
     },
     {
       no: '04',
-      title: '暂停与断连保护',
+      title: '暂停与断连保护（液态玻璃纯图标）',
       group: '异常与结算',
       notes: [
-        '任一端点击 ⏸ 双向同步暂停；若超过 0.8s 未收到手表操控包，iPhone 自动暂停并等待手表重连。',
-        '仅在 DEBUG / 无手表时于 iPhone 端提供虚拟按键兜底，方便模拟器开发测试。',
+        '双端统一对齐 01-mvp 液态玻璃纯 Icon 语言，大幅精简文字：暂停为「1 大金色 ▶ + 2 小 ↻ / 红色 ✕」，断连仅保留「断连图标 + 1 行短状态 + ↻ / ✕」。',
+        'iPhone DEBUG 模式下仅在右下角保留一个小液态玻璃 🎮 图标切换虚拟手柄。',
       ],
       states: [
-        { id: 'paused', label: '双向暂停浮层' },
-        { id: 'disconnected', label: '断连自动暂停 + DEBUG 兜底' },
+        { id: 'paused', label: '液态玻璃暂停' },
+        { id: 'disconnected', label: '断连保护' },
       ],
     },
     {
@@ -54,7 +55,7 @@
       id: 'result',
       title: '30 秒遥控结算（独立成绩）',
       notes: [
-        '遥控模式成绩独立存储（remoteBestRecords），避免大屏视野与氮气加速覆盖手表单机最高分。',
+        '顶部液态玻璃 Navigation Bar（返回 ‹ + 新纪录徽章），遥控成绩独立落盘 remoteBestRecords。',
       ],
     },
   ]
@@ -79,11 +80,11 @@
       cls: 'col-watch',
       frame: 'watch',
       meta: 'Watch 41/45mm · 198×242 pt',
-      concept: '纯黑 OLED 极简力反馈遥控手柄：表冠/旋腕转向 + 全屏盲按刹车 + 双击/捏指氮气 + 反向 Taptic 路感。',
+      concept: '纯黑 OLED 极简力反馈遥控手柄：液态玻璃顶栏与暂停图标对齐 01-mvp，全屏盲按刹车 + 双击/捏指氮气。',
       traits: [
-        '转向复用现有表冠/旋腕模式，保留自动油门降低疲劳',
-        '全屏按住（>120ms）刹车起漂，屏幕双击 / watchOS 11 双指互点触发氮气',
-        'iPhone 物理引擎实时回传 HapticCue，手表变身带路感反馈的 RC 手柄',
+        '首页保留手表开跑 + 右下角液态玻璃遥控图标一键切入',
+        '全屏按住刹车、双击/watchOS 11 双指互点触发 1.5s 氮气',
+        '暂停与断连浮层严格对齐 01-mvp 液态玻璃纯图标（▶ / ↻ / ✕）',
       ],
       screens: wireColumn('watch'),
     },
@@ -92,11 +93,11 @@
       cls: 'col-phone',
       frame: 'phone',
       meta: 'iPhone · 393×852 pt',
-      concept: '竖屏大屏主赛道：复用 30s 每日山道引擎，最大化前瞻视野，展示氮气槽/尾焰与独立遥控成绩榜。',
+      concept: 'iOS 26 液态玻璃 Navigation Bar + 双模式首页 + 独立设置页 + 100% 全屏无白边赛道。',
       traits: [
-        '竖屏优先：无缝衔接 Companion 首页，适配桌面 MagSafe 支架',
-        '20–30Hz WatchConnectivity 接收操控包，超 0.8s 断连自动暂停保护',
-        '独立记录 remoteBestRecords，与手表单机最高分彻底隔离',
+        '全站顶部按钮统一收口至液态玻璃 Navigation Bar',
+        '首页并排「手表开跑 / 手表遥控」双模式 Button+Icon，设置抽离为独立页',
+        '赛道全屏铺满至灵动岛与 Home Indicator，暂停/断连同步液态玻璃纯图标',
       ],
       screens: wireColumn('phone'),
     },

@@ -1,4 +1,4 @@
-// Shared SVG & widget helpers for Hairpin 03-remote-control layout board
+// Shared SVG icons, Liquid Glass chrome & track helpers for 03-remote-control v2
 (function () {
   window.SCREENS = window.SCREENS || {}
 
@@ -8,12 +8,55 @@
     return `<span class="${cls}" style="${posStyle}" data-note="${safe}">${n}</span>`
   }
 
+  const ICONS = {
+    back: '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1.5" fill="currentColor" stroke="none"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5" fill="currentColor" stroke="none"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" stroke="none"/></svg>',
+    restart: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    watch: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="14" rx="3"/><path d="M9 5V2h6v3M9 19v3h6v-3"/></svg>',
+    remote: '<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>',
+    watchOff: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="14" rx="3"/><path d="M2 2l20 20"/></svg>',
+    sync: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
+    moon: '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    crown: '<svg viewBox="0 0 24 24"><rect x="9" y="5" width="6" height="14" rx="2"/><path d="M18 9v6"/></svg>',
+    wrist: '<svg viewBox="0 0 24 24"><rect x="7" y="6" width="10" height="12" rx="2.5" transform="rotate(-10 12 12)"/><path d="M3 10a9 9 0 0 1 2-4M21 14a9 9 0 0 1-2 4"/></svg>',
+  }
+
   function watchNav(leftHtml, clock) {
     return `
       <div class="w-nav">
-        <div>${leftHtml}</div>
+        <div style="display:flex;align-items:center;gap:5px">${leftHtml}</div>
         <div class="w-clock w-mono">${clock || '9:41'}</div>
       </div>`
+  }
+
+  function phoneChromeFrame(innerHtml, overDark) {
+    const wrapped = `
+      <div class="p" style="${overDark ? 'background:#050507;color:#fff;' : ''}">
+        <div class="p-statusbar ${overDark ? 'over-dark' : ''}">
+          <span class="p-mono">9:41</span>
+          <div class="p-island"></div>
+          <span class="p-mono" style="font-size:10px">5G · 100%</span>
+        </div>
+        <div style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
+          ${innerHtml}
+        </div>
+        <div class="p-home-ind ${overDark ? '' : 'adaptive'}"></div>
+      </div>`
+    return window.BOARD.frame('phone', wrapped, { chrome: false })
+  }
+
+  function phoneFullStageFrame(stageHtml) {
+    const wrapped = `
+      <div class="p-full-stage">
+        ${stageHtml}
+        <div class="p-home-ind"></div>
+      </div>`
+    return window.BOARD.frame('phone', wrapped, { chrome: false })
   }
 
   function steerGauge(thumbPct, sweetStartPct, sweetWidthPct) {
@@ -32,7 +75,6 @@
   }
 
   function trackStageSvg(mode) {
-    // mode: 'drift' | 'brake' | 'nitro' | 'ready'
     const isNitro = mode === 'nitro'
     const isBrake = mode === 'brake'
     const isReady = mode === 'ready'
@@ -40,52 +82,48 @@
     const carAngle = isNitro ? -8 : isBrake ? -38 : -26
 
     const speedLines = isNitro
-      ? `<g stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2">
-           <line x1="28" y1="60" x2="28" y2="180" />
-           <line x1="54" y1="140" x2="54" y2="290" />
-           <line x1="336" y1="90" x2="336" y2="230" />
-           <line x1="312" y1="190" x2="312" y2="330" />
+      ? `<g stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2.5">
+           <line x1="24" y1="70" x2="24" y2="230" />
+           <line x1="50" y1="220" x2="50" y2="410" />
+           <line x1="366" y1="110" x2="366" y2="290" />
+           <line x1="340" y1="290" x2="340" y2="480" />
          </g>`
       : ''
 
     const flame = isNitro
-      ? `<polygon points="-6,14 0,34 6,14" fill="#38bdf8" opacity="0.92" />
-         <polygon points="-3,14 0,26 3,14" fill="#e0f2fe" />`
+      ? `<polygon points="-7,16 0,40 7,16" fill="#38bdf8" opacity="0.92" />
+         <polygon points="-3.5,16 0,30 3.5,16" fill="#e0f2fe" />`
       : ''
 
     const sparks = isBrake
       ? `<g fill="#ff6961">
-           <circle cx="212" cy="366" r="3" />
-           <circle cx="222" cy="378" r="2.4" />
-           <circle cx="204" cy="382" r="2" />
+           <circle cx="232" cy="542" r="3.5" />
+           <circle cx="244" cy="558" r="2.8" />
+           <circle cx="222" cy="564" r="2.4" />
          </g>`
       : ''
 
     return `
-      <svg viewBox="0 0 360 520" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+      <svg viewBox="0 0 393 852" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
         ${speedLines}
-        <!-- Road walls & asphalt -->
-        <path d="M 180 540 C 180 430, 260 390, 240 300 C 220 210, 95 200, 115 110 C 130 45, 220 20, 250 -30"
-              fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="116" stroke-linecap="round" />
-        <path d="M 180 540 C 180 430, 260 390, 240 300 C 220 210, 95 200, 115 110 C 130 45, 220 20, 250 -30"
-              fill="none" stroke="#09090d" stroke-width="106" stroke-linecap="round" />
-        <!-- Apex golden dashed inner arc -->
-        <path d="M 164 215 C 122 182, 114 134, 146 92"
-              fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-dasharray="7 6" />
-        <circle cx="132" cy="152" r="6" fill="#fbbf24" />
-        <!-- Skid marks -->
+        <path d="M 196 890 C 196 720, 292 640, 266 500 C 240 360, 96 340, 124 190 C 146 72, 244 40, 276 -50"
+              fill="none" stroke="rgba(255,255,255,0.84)" stroke-width="132" stroke-linecap="round" />
+        <path d="M 196 890 C 196 720, 292 640, 266 500 C 240 360, 96 340, 124 190 C 146 72, 244 40, 276 -50"
+              fill="none" stroke="#08080c" stroke-width="120" stroke-linecap="round" />
+        <path d="M 182 365 C 132 318, 122 246, 160 176"
+              fill="none" stroke="#fbbf24" stroke-width="4" stroke-dasharray="8 7" />
+        <circle cx="144" cy="268" r="7" fill="#fbbf24" />
         ${!isReady ? `
-          <path d="M 188 470 C 194 420, 218 392, 212 356" fill="none" stroke="${skidColor}" stroke-width="4" stroke-opacity="0.72" stroke-linecap="round" />
-          <path d="M 174 472 C 180 422, 204 396, 198 360" fill="none" stroke="${skidColor}" stroke-width="4" stroke-opacity="0.72" stroke-linecap="round" />
+          <path d="M 206 720 C 216 645, 240 595, 232 536" fill="none" stroke="${skidColor}" stroke-width="4.5" stroke-opacity="0.76" stroke-linecap="round" />
+          <path d="M 190 722 C 200 647, 224 599, 216 540" fill="none" stroke="${skidColor}" stroke-width="4.5" stroke-opacity="0.76" stroke-linecap="round" />
         ` : ''}
         ${sparks}
-        <!-- Car body -->
-        <g transform="translate(206, 352) rotate(${carAngle})">
+        <g transform="translate(226, 526) rotate(${carAngle})">
           ${flame}
-          <rect x="-11" y="-18" width="22" height="36" rx="6" fill="#ffffff" />
-          <rect x="-7" y="-10" width="14" height="10" rx="2.5" fill="#18181b" />
-          <rect x="-9" y="13" width="6" height="3.5" rx="1.5" fill="#ff453a" />
-          <rect x="3" y="13" width="6" height="3.5" rx="1.5" fill="#ff453a" />
+          <rect x="-13" y="-22" width="26" height="44" rx="7" fill="#ffffff" />
+          <rect x="-8" y="-12" width="16" height="12" rx="3" fill="#18181b" />
+          <rect x="-11" y="16" width="7" height="4" rx="1.5" fill="#ff453a" />
+          <rect x="4" y="16" width="7" height="4" rx="1.5" fill="#ff453a" />
         </g>
       </svg>`
   }
@@ -102,5 +140,8 @@
       </svg>`
   }
 
-  window.RC_HELPERS = { pin, watchNav, steerGauge, nitroGauge, trackStageSvg, miniTrackSvg }
+  window.RC_HELPERS = {
+    pin, ICONS, watchNav, phoneChromeFrame, phoneFullStageFrame,
+    steerGauge, nitroGauge, trackStageSvg, miniTrackSvg,
+  }
 })()
