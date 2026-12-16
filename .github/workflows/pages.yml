@@ -1,0 +1,61 @@
+name: Deploy Website to GitHub Pages
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'website/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow one in-progress deployment to finish rather than cancelling mid-deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: bun
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Install dependencies
+        working-directory: website
+        run: bun install --frozen-lockfile
+      - name: Build website
+        run: mise run website:build
+        env:
+          MISE_AUTO_INSTALL: '0'
+      - name: Generate SPA route entrypoints and 404 fallback
+        run: |
+          for route in privacy terms; do
+            mkdir -p "website/dist/$route"
+            cp website/dist/index.html "website/dist/$route/index.html"
+          done
+          cp website/dist/index.html website/dist/404.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
