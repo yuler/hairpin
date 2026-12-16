@@ -18,6 +18,7 @@ struct CompanionHomeView: View {
 
     let store: CompanionStore
     let syncManager: PhoneSyncManager
+    @Binding var pendingPKRoomCode: String?
 
     private enum HomeModeTab: String, CaseIterable {
         case campaign
@@ -29,13 +30,20 @@ struct CompanionHomeView: View {
     @State private var selectedTab: HomeModeTab = .campaign
     @State private var selectedPBSource: InputSource
     @State private var showSettings: Bool = false
+    @State private var showPKLobby: Bool = false
+    @State private var initialPKJoinCode: String?
     @State private var watchActionHintKey: LocalizedStringKey?
     @State private var hintClearTask: Task<Void, Never>?
     @State private var activeRace: RaceLaunchRequest?
 
-    init(store: CompanionStore, syncManager: PhoneSyncManager) {
+    init(
+        store: CompanionStore,
+        syncManager: PhoneSyncManager,
+        pendingPKRoomCode: Binding<String?> = .constant(nil)
+    ) {
         self.store = store
         self.syncManager = syncManager
+        self._pendingPKRoomCode = pendingPKRoomCode
         let initialSlots = TrackSlot.allSlots(for: .now)
         var initialTracks: [String: DailyTouge] = [:]
         for slot in initialSlots {
@@ -75,6 +83,11 @@ struct CompanionHomeView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     phonePlayHeroCard
 
+                    PKHomeEntryCard(palette: palette) {
+                        initialPKJoinCode = nil
+                        showPKLobby = true
+                    }
+
                     if syncManager.isPaired {
                         watchSecondaryCardsRow
                     } else {
@@ -105,7 +118,12 @@ struct CompanionHomeView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    pbSourceFilterBar
+                    // Per-InputSource PB filter bar lives in CompanionHomeComponents.swift.
+                    HomePBSourceFilterBar(
+                        sources: availablePBSources,
+                        selectedSource: $selectedPBSource,
+                        palette: palette
+                    )
 
                     if selectedTab == .campaign {
                         CompanionCampaignSection(
@@ -165,6 +183,9 @@ struct CompanionHomeView: View {
             .navigationDestination(isPresented: $showSettings) {
                 CompanionSettingsView(store: store, syncManager: syncManager)
             }
+            .navigationDestination(isPresented: $showPKLobby) {
+                PKLobbyView(store: store, initialJoinCode: initialPKJoinCode)
+            }
         }
         .tint(palette.accentCyan)
         .fullScreenCover(item: $activeRace) { request in
@@ -194,7 +215,18 @@ struct CompanionHomeView: View {
         }
         .onAppear {
             attachIdleRemoteHandler()
+            consumePendingPKRoomCode()
         }
+        .onChange(of: pendingPKRoomCode) { _, _ in
+            consumePendingPKRoomCode()
+        }
+    }
+
+    private func consumePendingPKRoomCode() {
+        guard let code = pendingPKRoomCode else { return }
+        pendingPKRoomCode = nil
+        initialPKJoinCode = code
+        showPKLobby = true
     }
 
     @ToolbarContentBuilder
@@ -363,57 +395,6 @@ struct CompanionHomeView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(palette.cardStroke, lineWidth: 1)
         )
-    }
-
-    // MARK: - Per-InputSource PB Filter
-
-    private var pbSourceFilterBar: some View {
-        HStack(spacing: 8) {
-            Text("home_pb_source_label")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(palette.secondaryText)
-
-            Spacer(minLength: 4)
-
-            HStack(spacing: 6) {
-                ForEach(availablePBSources, id: \.self) { source in
-                    let isSelected = selectedPBSource == source
-                    let tint = pbTint(for: source)
-                    Button {
-                        selectedPBSource = source
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: source.iconName)
-                                .font(.system(size: 10, weight: .bold))
-                            Text(source.badgeTitleKey)
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                        }
-                        .foregroundStyle(isSelected ? tint : palette.secondaryText)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(
-                            isSelected ? tint.opacity(0.16) : palette.cardBg,
-                            in: Capsule()
-                        )
-                        .overlay(
-                            Capsule().stroke(
-                                isSelected ? tint.opacity(0.55) : palette.cardStroke,
-                                lineWidth: 1
-                            )
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
-    private func pbTint(for source: InputSource) -> Color {
-        switch source {
-        case .phoneTouch: palette.accentCyan
-        case .phoneTilt: palette.accentGold
-        case .watchRemote, .watchCrown, .watchRoll: palette.accentGreen
-        }
     }
 
     // MARK: - Watch Launch & Remote Handshake
