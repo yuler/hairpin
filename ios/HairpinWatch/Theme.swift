@@ -349,7 +349,7 @@ final class TrackRecordStore {
             elapsedTime: summary.elapsedTime,
             trace: summary.trace,
             ghost: summary.ghost,
-            isRemote: false
+            inputSource: summary.inputSource
         )
         persistCampaignProgress()
         return outcome

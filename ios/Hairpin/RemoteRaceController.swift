@@ -40,6 +40,7 @@ final class RemoteRaceController {
         let eng = RunEngine(
             track: track,
             mode: mode,
+            inputSource: .watchRemote,
             runMode: runMode,
             starThresholds: starThresholds
         )
@@ -59,6 +60,7 @@ final class RemoteRaceController {
         let eng = RunEngine(
             track: track,
             mode: mode,
+            inputSource: .watchRemote,
             runMode: runMode,
             starThresholds: starThresholds
         )

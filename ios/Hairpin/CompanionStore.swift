@@ -19,6 +19,7 @@ final class CompanionStore {
     private static let preferencesKey = "hairpin.ios.preferences.v1"
     private static let recordsKey = "hairpin.ios.records.v1"
     private static let remoteRecordsKey = "hairpin.ios.remoteRecords.v1"
+    private static let personalBestsKey = "hairpin.ios.personalBests.v1"
     private static let campaignProgressKey = "hairpin.ios.campaignProgress.v1"
     private static let remoteCameraModeKey = "hairpin.ios.remoteCameraMode.v1"
 
@@ -26,6 +27,8 @@ final class CompanionStore {
     private(set) var bestRecords: [String: SyncedBestRecord]
     /// Best scores achieved via Watch Remote Control on iPhone (isolated from Watch-standalone scores).
     private(set) var remoteBestRecords: [String: SyncedBestRecord]
+    /// Independent 30s Score Attack personal bests split by `(slotID, InputSource)`.
+    private(set) var personalBests: PersonalBestStore
     private(set) var campaignProgress: CampaignProgress
     private(set) var remoteCameraMode: RemoteCameraMode
 
@@ -41,18 +44,31 @@ final class CompanionStore {
             self.preferences = HairpinPreferences()
         }
 
+        let loadedBestRecords: [String: SyncedBestRecord]
         if let data = UserDefaults.standard.data(forKey: Self.recordsKey),
            let saved = try? JSONDecoder().decode([String: SyncedBestRecord].self, from: data) {
-            self.bestRecords = saved
+            loadedBestRecords = saved
         } else {
-            self.bestRecords = [:]
+            loadedBestRecords = [:]
         }
+        self.bestRecords = loadedBestRecords
 
+        let loadedRemoteRecords: [String: SyncedBestRecord]
         if let data = UserDefaults.standard.data(forKey: Self.remoteRecordsKey),
            let saved = try? JSONDecoder().decode([String: SyncedBestRecord].self, from: data) {
-            self.remoteBestRecords = saved
+            loadedRemoteRecords = saved
         } else {
-            self.remoteBestRecords = [:]
+            loadedRemoteRecords = [:]
+        }
+        self.remoteBestRecords = loadedRemoteRecords
+
+        if let data = UserDefaults.standard.data(forKey: Self.personalBestsKey),
+           let savedBests = try? JSONDecoder().decode(PersonalBestStore.self, from: data) {
+            self.personalBests = savedBests
+        } else {
+            let migratedWatch = PersonalBestStore(legacyRecords: loadedBestRecords)
+            let migratedRemote = PersonalBestStore(legacyRecords: loadedRemoteRecords, defaultSource: .watchRemote)
+            self.personalBests = migratedWatch.merging(incoming: migratedRemote)
         }
 
         if let data = UserDefaults.standard.data(forKey: Self.campaignProgressKey),
@@ -76,26 +92,58 @@ final class CompanionStore {
         UserDefaults.standard.set(mode.rawValue, forKey: Self.remoteCameraModeKey)
     }
 
-    /// Saves a Remote Control run score into `remoteBestRecords` (isolated from Watch-standalone scores).
-    /// Returns `true` when this run beats the previous remote best for `slotID`.
+    /// Saves a run score under its exact `InputSource` in `personalBests`.
+    /// Returns `true` when this run beats the previous personal best for `(slotID, summary.inputSource)`.
     @discardableResult
-    func recordRemoteRun(slotID: String, summary: RunSummary) -> Bool {
-        let previous = remoteBestRecords[slotID]?.bestScore ?? 0
-        let isNewBest = summary.score > previous
+    func recordRun(slotID: String, summary: RunSummary) -> Bool {
+        let now = Date().timeIntervalSince1970
+        let isNewBest = personalBests.recordScore(
+            slotID: slotID,
+            source: summary.inputSource,
+            score: summary.score,
+            trace: summary.trace,
+            updatedAt: now
+        )
         if isNewBest {
-            remoteBestRecords[slotID] = SyncedBestRecord(
-                slotID: slotID,
-                bestScore: summary.score,
-                bestTrace: summary.trace,
-                updatedAt: Date().timeIntervalSince1970
-            )
-            persistRemoteRecords()
+            persistPersonalBests()
+            if summary.inputSource == .watchRemote {
+                remoteBestRecords[slotID] = SyncedBestRecord(
+                    slotID: slotID,
+                    bestScore: summary.score,
+                    bestTrace: summary.trace,
+                    updatedAt: now,
+                    inputSource: .watchRemote
+                )
+                persistRemoteRecords()
+            }
         }
         return isNewBest
     }
 
-    /// Records a Remote Control Campaign Time Trial completion (shares unlocks & stars with Watch,
-    /// while isolating the iPhone Remote Control best time under `remoteBestTime`).
+    /// Saves a Remote Control run score into `remoteBestRecords` and `personalBests` under `.watchRemote`.
+    /// Returns `true` when this run beats the previous remote best for `slotID`.
+    @discardableResult
+    func recordRemoteRun(slotID: String, summary: RunSummary) -> Bool {
+        let remoteSummary = RunSummary(
+            seed: summary.seed,
+            score: summary.score,
+            maxCombo: summary.maxCombo,
+            maxSlipDegrees: summary.maxSlipDegrees,
+            apexCount: summary.apexCount,
+            wallTapCount: summary.wallTapCount,
+            nitroCount: summary.nitroCount,
+            mode: summary.mode,
+            inputSource: .watchRemote,
+            runMode: summary.runMode,
+            elapsedTime: summary.elapsedTime,
+            starsEarned: summary.starsEarned,
+            trace: summary.trace,
+            ghost: summary.ghost
+        )
+        return recordRun(slotID: slotID, summary: remoteSummary)
+    }
+
+    /// Records a Campaign Time Trial completion under its exact `InputSource` (shares unlocks & stars).
     @discardableResult
     func recordRemoteCampaignRun(
         levelNumber: Int,
@@ -106,7 +154,7 @@ final class CompanionStore {
             elapsedTime: summary.elapsedTime,
             trace: summary.trace,
             ghost: summary.ghost,
-            isRemote: true
+            inputSource: summary.inputSource
         )
         persistCampaignProgress()
         return outcome
@@ -172,6 +220,10 @@ final class CompanionStore {
             bestRecords = merged.bestRecords
             persistRecords()
         }
+        if merged.personalBests != personalBests {
+            personalBests = merged.personalBests
+            persistPersonalBests()
+        }
         if merged.campaignProgress != campaignProgress {
             campaignProgress = merged.campaignProgress
             persistCampaignProgress()
@@ -182,6 +234,7 @@ final class CompanionStore {
         CompanionSyncPayload(
             preferences: preferences,
             bestRecords: bestRecords,
+            personalBests: personalBests,
             campaignProgress: campaignProgress
         )
     }
@@ -207,6 +260,12 @@ final class CompanionStore {
     private func persistRemoteRecords() {
         if let data = try? JSONEncoder().encode(remoteBestRecords) {
             UserDefaults.standard.set(data, forKey: Self.remoteRecordsKey)
+        }
+    }
+
+    private func persistPersonalBests() {
+        if let data = try? JSONEncoder().encode(personalBests) {
+            UserDefaults.standard.set(data, forKey: Self.personalBestsKey)
         }
     }
 }
