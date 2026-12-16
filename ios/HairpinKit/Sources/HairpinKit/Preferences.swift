@@ -47,14 +47,33 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
     public static let rollMaxDegreesSteps: [Double] = [38.0, 34.0, 30.0, 26.0, 22.0]
     public static let rollMaxDegreesRange: ClosedRange<Double> = 22.0...38.0
 
+    public static let defaultPhoneTouchSensitivityScale: Double = 1.0
+    public static let phoneTouchSensitivityRange: ClosedRange<Double> = 0.6...1.6
+    public static let phoneTouchSensitivitySteps: [Double] = [0.6, 0.8, 1.0, 1.2, 1.4, 1.6]
+
+    public static let defaultPhoneTiltMaxDegrees: Double = 25.0
+    /// Ordered from lowest sensitivity (calmest, ±33°) to highest sensitivity (sharpest, ±17°).
+    public static let phoneTiltMaxDegreesSteps: [Double] = [33.0, 29.0, 25.0, 21.0, 17.0]
+    public static let phoneTiltMaxDegreesRange: ClosedRange<Double> = 17.0...33.0
+
     /// Visual appearance for iPhone Companion (Apple Watch always stays pure OLED dark).
     public var theme: AppTheme
     public var language: AppLanguage
     public var controlMode: ControlMode
     /// Digital Crown steering sensitivity multiplier (`0.6...1.6`, default `1.0`).
     public var crownSensitivityScale: Double
-    /// Wrist roll full-lock angle in degrees (`[33, 29, 25, 21, 18]`, default `25.0`; smaller = more sensitive).
+    /// Wrist roll full-lock angle in degrees (`[38, 34, 30, 26, 22]`, default `30.0`; smaller = more sensitive).
     public var rollMaxDegrees: Double
+    /// Active iPhone native steering mode (`.touch` default or `.tilt`).
+    public var phoneControlMode: PhoneControlMode
+    /// iPhone touch hold steering sensitivity multiplier (`0.6...1.6`, default `1.0`).
+    public var phoneTouchSensitivityScale: Double
+    /// iPhone landscape tilt full-lock angle in degrees (`[33, 29, 25, 21, 17]`, default `25.0`; smaller = more sensitive).
+    public var phoneTiltMaxDegrees: Double
+    /// Shows left/right touch zone hint overlays on race start (default `true`).
+    public var showTouchZoneHints: Bool
+    /// Enables CoreHaptics road/drift feedback on iPhone (default `true`).
+    public var phoneHapticsEnabled: Bool
     /// Active car livery & drift trail cosmetic loadout (unlocked via Campaign star milestones).
     public var cosmetics: CosmeticSelection
     /// Unix timestamp (seconds) of the latest local edit for last-write-wins merging.
@@ -66,6 +85,11 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         case controlMode
         case crownSensitivityScale
         case rollMaxDegrees
+        case phoneControlMode
+        case phoneTouchSensitivityScale
+        case phoneTiltMaxDegrees
+        case showTouchZoneHints
+        case phoneHapticsEnabled
         case cosmetics
         case updatedAt
     }
@@ -76,6 +100,11 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         controlMode: ControlMode = .crown,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
         rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
+        phoneControlMode: PhoneControlMode = .touch,
+        phoneTouchSensitivityScale: Double = HairpinPreferences.defaultPhoneTouchSensitivityScale,
+        phoneTiltMaxDegrees: Double = HairpinPreferences.defaultPhoneTiltMaxDegrees,
+        showTouchZoneHints: Bool = true,
+        phoneHapticsEnabled: Bool = true,
         cosmetics: CosmeticSelection = .default,
         updatedAt: TimeInterval = 0
     ) {
@@ -84,6 +113,11 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         self.controlMode = controlMode
         self.crownSensitivityScale = Self.clampedCrownSensitivity(crownSensitivityScale)
         self.rollMaxDegrees = Self.nearestRollMaxDegrees(rollMaxDegrees)
+        self.phoneControlMode = phoneControlMode
+        self.phoneTouchSensitivityScale = Self.clampedPhoneTouchSensitivity(phoneTouchSensitivityScale)
+        self.phoneTiltMaxDegrees = Self.nearestPhoneTiltMaxDegrees(phoneTiltMaxDegrees)
+        self.showTouchZoneHints = showTouchZoneHints
+        self.phoneHapticsEnabled = phoneHapticsEnabled
         self.cosmetics = cosmetics
         self.updatedAt = updatedAt
     }
@@ -99,6 +133,16 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
             ?? Self.defaultRollMaxDegrees
         self.crownSensitivityScale = Self.clampedCrownSensitivity(rawCrown)
         self.rollMaxDegrees = Self.nearestRollMaxDegrees(rawRoll)
+        self.phoneControlMode = try container.decodeIfPresent(PhoneControlMode.self, forKey: .phoneControlMode)
+            ?? .touch
+        let rawPhoneTouch = try container.decodeIfPresent(Double.self, forKey: .phoneTouchSensitivityScale)
+            ?? Self.defaultPhoneTouchSensitivityScale
+        let rawPhoneTilt = try container.decodeIfPresent(Double.self, forKey: .phoneTiltMaxDegrees)
+            ?? Self.defaultPhoneTiltMaxDegrees
+        self.phoneTouchSensitivityScale = Self.clampedPhoneTouchSensitivity(rawPhoneTouch)
+        self.phoneTiltMaxDegrees = Self.nearestPhoneTiltMaxDegrees(rawPhoneTilt)
+        self.showTouchZoneHints = try container.decodeIfPresent(Bool.self, forKey: .showTouchZoneHints) ?? true
+        self.phoneHapticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .phoneHapticsEnabled) ?? true
         self.cosmetics = try container.decodeIfPresent(CosmeticSelection.self, forKey: .cosmetics) ?? .default
         self.updatedAt = try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
     }
@@ -145,11 +189,60 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         )
     }
 
-    /// Normalized `[0, 1]` fill ratio for the Roll DPI progress bar (`0` = ±33° calm, `1` = ±18° sharp).
+    /// Normalized `[0, 1]` fill ratio for the Roll DPI progress bar (`0` = ±38° calm, `1` = ±22° sharp).
     public var rollSensitivityProgress: Double {
         let idx = Self.rollMaxDegreesSteps.firstIndex(of: Self.nearestRollMaxDegrees(rollMaxDegrees)) ?? 2
         guard Self.rollMaxDegreesSteps.count > 1 else { return 0.5 }
         return Double(idx) / Double(Self.rollMaxDegreesSteps.count - 1)
+    }
+
+    public static func clampedPhoneTouchSensitivity(_ value: Double) -> Double {
+        let clamped = Math2D.clamp(
+            value,
+            min: phoneTouchSensitivityRange.lowerBound,
+            max: phoneTouchSensitivityRange.upperBound
+        )
+        return (clamped * 10.0).rounded() / 10.0
+    }
+
+    public static func nearestPhoneTiltMaxDegrees(_ value: Double) -> Double {
+        phoneTiltMaxDegreesSteps.min(by: { abs($0 - value) < abs($1 - value) }) ?? defaultPhoneTiltMaxDegrees
+    }
+
+    /// Returns the next phone touch sensitivity scale when stepping by `delta` (`+1` = sharper, `-1` = calmer).
+    public static func steppedPhoneTouchSensitivity(from current: Double, by delta: Int) -> Double {
+        let clamped = clampedPhoneTouchSensitivity(current)
+        let idx = phoneTouchSensitivitySteps.enumerated().min(by: {
+            abs($0.element - clamped) < abs($1.element - clamped)
+        })?.offset ?? 2
+        let nextIdx = max(0, min(phoneTouchSensitivitySteps.count - 1, idx + delta))
+        return phoneTouchSensitivitySteps[nextIdx]
+    }
+
+    /// Returns the next phone tilt full-lock angle when stepping sensitivity by `delta` (`+1` = smaller angle / sharper).
+    public static func steppedPhoneTiltMaxDegrees(from current: Double, by delta: Int) -> Double {
+        let nearest = nearestPhoneTiltMaxDegrees(current)
+        let idx = phoneTiltMaxDegreesSteps.firstIndex(of: nearest) ?? 2
+        let nextIdx = max(0, min(phoneTiltMaxDegreesSteps.count - 1, idx + delta))
+        return phoneTiltMaxDegreesSteps[nextIdx]
+    }
+
+    /// Normalized `[0, 1]` fill ratio for the phone touch sensitivity progress bar.
+    public var phoneTouchSensitivityProgress: Double {
+        let span = Self.phoneTouchSensitivityRange.upperBound - Self.phoneTouchSensitivityRange.lowerBound
+        guard span > 0 else { return 0.5 }
+        return Math2D.clamp(
+            (phoneTouchSensitivityScale - Self.phoneTouchSensitivityRange.lowerBound) / span,
+            min: 0,
+            max: 1
+        )
+    }
+
+    /// Normalized `[0, 1]` fill ratio for the phone tilt sensitivity progress bar (`0` = ±33° calm, `1` = ±17° sharp).
+    public var phoneTiltSensitivityProgress: Double {
+        let idx = Self.phoneTiltMaxDegreesSteps.firstIndex(of: Self.nearestPhoneTiltMaxDegrees(phoneTiltMaxDegrees)) ?? 2
+        guard Self.phoneTiltMaxDegreesSteps.count > 1 else { return 0.5 }
+        return Double(idx) / Double(Self.phoneTiltMaxDegreesSteps.count - 1)
     }
 
     /// Last-write-wins merge: adopts `incoming` only if it is strictly newer.
@@ -158,23 +251,43 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
     }
 }
 
-/// Track best score & trace synced from Apple Watch to iPhone Companion.
+/// Track best score & trace synced between Apple Watch and iPhone Companion.
 public struct SyncedBestRecord: Codable, Equatable, Sendable {
     public let slotID: String
     public let bestScore: Int
     public let bestTrace: [TraceSample]
     public let updatedAt: TimeInterval
+    public let inputSource: InputSource
+
+    private enum CodingKeys: String, CodingKey {
+        case slotID
+        case bestScore
+        case bestTrace
+        case updatedAt
+        case inputSource
+    }
 
     public init(
         slotID: String,
         bestScore: Int,
         bestTrace: [TraceSample],
-        updatedAt: TimeInterval = 0
+        updatedAt: TimeInterval = 0,
+        inputSource: InputSource = .watchCrown
     ) {
         self.slotID = slotID
         self.bestScore = bestScore
         self.bestTrace = bestTrace
         self.updatedAt = updatedAt
+        self.inputSource = inputSource
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.slotID = try container.decode(String.self, forKey: .slotID)
+        self.bestScore = try container.decode(Int.self, forKey: .bestScore)
+        self.bestTrace = try container.decode([TraceSample].self, forKey: .bestTrace)
+        self.updatedAt = try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
+        self.inputSource = try container.decodeIfPresent(InputSource.self, forKey: .inputSource) ?? .watchCrown
     }
 }
 
@@ -193,21 +306,26 @@ public struct CompanionSyncPayload: Codable, Equatable, Sendable {
 
     public var preferences: HairpinPreferences
     public var bestRecords: [String: SyncedBestRecord]
+    /// Independent 30s Score Attack personal bests split by `(slotID, InputSource)`.
+    public var personalBests: PersonalBestStore
     public var campaignProgress: CampaignProgress
 
     private enum CodingKeys: String, CodingKey {
         case preferences
         case bestRecords
+        case personalBests
         case campaignProgress
     }
 
     public init(
         preferences: HairpinPreferences = HairpinPreferences(),
         bestRecords: [String: SyncedBestRecord] = [:],
+        personalBests: PersonalBestStore? = nil,
         campaignProgress: CampaignProgress = CampaignProgress()
     ) {
         self.preferences = preferences
         self.bestRecords = bestRecords
+        self.personalBests = personalBests ?? PersonalBestStore(legacyRecords: bestRecords)
         self.campaignProgress = campaignProgress
     }
 
@@ -215,13 +333,17 @@ public struct CompanionSyncPayload: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.preferences = try container.decodeIfPresent(HairpinPreferences.self, forKey: .preferences)
             ?? HairpinPreferences()
-        self.bestRecords = try container.decodeIfPresent([String: SyncedBestRecord].self, forKey: .bestRecords)
+        let decodedLegacy = try container.decodeIfPresent([String: SyncedBestRecord].self, forKey: .bestRecords)
             ?? [:]
+        self.bestRecords = decodedLegacy
+        self.personalBests = try container.decodeIfPresent(PersonalBestStore.self, forKey: .personalBests)
+            ?? PersonalBestStore(legacyRecords: decodedLegacy)
         self.campaignProgress = try container.decodeIfPresent(CampaignProgress.self, forKey: .campaignProgress)
             ?? CampaignProgress()
     }
 
-    /// Merges preferences via last-write-wins, 30s track records by highest score, and campaign progress monotonically.
+    /// Merges preferences via last-write-wins, 30s track records by highest score (both legacy and per-source),
+    /// and campaign progress monotonically.
     public func merging(incoming: CompanionSyncPayload) -> CompanionSyncPayload {
         let mergedPrefs = preferences.merging(incoming: incoming.preferences)
         var mergedRecords = bestRecords
@@ -235,10 +357,12 @@ public struct CompanionSyncPayload: Codable, Equatable, Sendable {
                 mergedRecords[slotID] = candidate
             }
         }
+        let mergedPersonalBests = personalBests.merging(incoming: incoming.personalBests)
         let mergedCampaign = campaignProgress.merging(incoming: incoming.campaignProgress)
         return CompanionSyncPayload(
             preferences: mergedPrefs,
             bestRecords: mergedRecords,
+            personalBests: mergedPersonalBests,
             campaignProgress: mergedCampaign
         )
     }

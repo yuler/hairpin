@@ -44,6 +44,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let wallTapCount: Int
     public let nitroCount: Int
     public let mode: ControlMode
+    public let inputSource: InputSource
     public let runMode: RunMode
     public let elapsedTime: Double
     public let starsEarned: Int
@@ -51,7 +52,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let ghost: GhostRecording?
 
     private enum CodingKeys: String, CodingKey {
-        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, runMode, elapsedTime, starsEarned, trace, ghost
+        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, inputSource, runMode, elapsedTime, starsEarned, trace, ghost
     }
 
     public init(
@@ -63,6 +64,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
         wallTapCount: Int,
         nitroCount: Int = 0,
         mode: ControlMode,
+        inputSource: InputSource? = nil,
         runMode: RunMode = .scoreAttack30s,
         elapsedTime: Double = RunEngine.runDuration,
         starsEarned: Int = 0,
@@ -77,6 +79,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.wallTapCount = wallTapCount
         self.nitroCount = nitroCount
         self.mode = mode
+        self.inputSource = inputSource ?? InputSource.watchStandalone(mode: mode)
         self.runMode = runMode
         self.elapsedTime = elapsedTime
         self.starsEarned = starsEarned
@@ -94,6 +97,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.wallTapCount = try container.decode(Int.self, forKey: .wallTapCount)
         self.nitroCount = try container.decodeIfPresent(Int.self, forKey: .nitroCount) ?? 0
         self.mode = try container.decode(ControlMode.self, forKey: .mode)
+        self.inputSource = try container.decodeIfPresent(InputSource.self, forKey: .inputSource)
+            ?? InputSource.watchStandalone(mode: self.mode)
         self.runMode = try container.decodeIfPresent(RunMode.self, forKey: .runMode) ?? .scoreAttack30s
         self.elapsedTime = try container.decodeIfPresent(Double.self, forKey: .elapsedTime) ?? RunEngine.runDuration
         self.starsEarned = try container.decodeIfPresent(Int.self, forKey: .starsEarned) ?? 0
@@ -119,6 +124,7 @@ public struct RunEngine: Sendable {
 
     public let track: DailyTouge
     public let mode: ControlMode
+    public let inputSource: InputSource
     public let runMode: RunMode
     public let starThresholds: StarThresholds?
     public let physicsConfig: DriftPhysicsConfig
@@ -205,6 +211,7 @@ public struct RunEngine: Sendable {
     public init(
         track: DailyTouge,
         mode: ControlMode,
+        inputSource: InputSource? = nil,
         runMode: RunMode = .scoreAttack30s,
         starThresholds: StarThresholds? = nil,
         physicsConfig: DriftPhysicsConfig = .default,
@@ -212,6 +219,7 @@ public struct RunEngine: Sendable {
     ) {
         self.track = track
         self.mode = mode
+        self.inputSource = inputSource ?? InputSource.watchStandalone(mode: mode)
         self.runMode = runMode
         self.starThresholds = starThresholds
         self.physicsConfig = physicsConfig
@@ -450,6 +458,7 @@ public struct RunEngine: Sendable {
             wallTapCount: wallTapCount,
             nitroCount: nitroCount,
             mode: mode,
+            inputSource: inputSource,
             runMode: runMode,
             elapsedTime: elapsedTime,
             starsEarned: stars,
