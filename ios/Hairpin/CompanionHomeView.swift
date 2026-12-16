@@ -72,9 +72,7 @@ struct CompanionHomeView: View {
             .background(palette.bgColor.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    plainNavTitle
-                }
+                leadingTitleToolbarItem
                 ToolbarItem(placement: .principal) {
                     PhoneGlassCapsule(strokeColor: syncManager.isReachable ? palette.accentGreen.opacity(0.5) : nil) {
                         Circle()
@@ -119,16 +117,21 @@ struct CompanionHomeView: View {
         }
     }
 
-    @ViewBuilder
-    private var plainNavTitle: some View {
+    @ToolbarContentBuilder
+    private var leadingTitleToolbarItem: some ToolbarContent {
         let label = Text("Hairpin")
             .font(.system(size: 22, weight: .heavy, design: .rounded))
             .foregroundStyle(palette.primaryText)
             .fixedSize(horizontal: true, vertical: false)
         if #available(iOS 26.0, *) {
-            label.sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .topBarLeading) {
+                label
+            }
+            .sharedBackgroundVisibility(.hidden)
         } else {
-            label
+            ToolbarItem(placement: .topBarLeading) {
+                label
+            }
         }
     }
 
