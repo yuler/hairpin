@@ -1,0 +1,833 @@
+/* Hairpin — Website Landing Page wireframe styles.
+   Uses board.css theme variables so light/dark mode works automatically. */
+
+/* ---------- Frame sizing overrides ---------- */
+.col-desktop .bf-browser {
+  width: 920px;
+  height: 600px;
+}
+.col-desktop .bf-browser.bf-tall {
+  height: 760px;
+}
+
+.col-tablet .bf-tablet {
+  width: 520px;
+  height: 660px;
+}
+.col-tablet .bf-tablet.bf-tall {
+  height: 820px;
+}
+
+.col-phone .bf-phone {
+  width: 310px;
+  height: 640px;
+}
+.col-phone .bf-phone.bf-tall {
+  height: 820px;
+}
+
+/* ---------- Annotation pins ---------- */
+.pin {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--pri);
+  color: var(--pri-fg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 8px var(--shadow);
+}
+
+.pin.on,
+body.inline-notes .pin {
+  z-index: 8;
+}
+
+.pin-r {
+  flex-direction: row-reverse;
+}
+
+.pin-inline {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+/* ---------- Below-frame copyable note list ---------- */
+.note {
+  margin-top: 10px;
+  padding-left: 18px;
+  max-width: 920px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--dim);
+}
+.col-tablet .note { max-width: 520px; }
+.col-phone .note  { max-width: 310px; }
+.note li { margin-bottom: 2px; }
+.note strong { color: var(--fg); font-weight: 600; }
+
+/* ---------- Page shell inside device frame ---------- */
+.wp {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.wp-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.wp-tablet .wp-scroll { padding: 14px 18px 18px; gap: 14px; }
+.wp-phone  .wp-scroll { padding: 12px 14px 14px; gap: 12px; }
+
+/* ---------- Placeholder primitives ---------- */
+.ph-box {
+  position: relative;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--dim);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 12px;
+}
+
+.ph-box-accent {
+  border-color: color-mix(in srgb, var(--pri) 50%, var(--line-strong));
+  background: color-mix(in srgb, var(--acc) 55%, var(--fill));
+}
+
+.ph-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--acc);
+  color: var(--acc-fg);
+  border: 1px solid color-mix(in srgb, var(--pri) 30%, transparent);
+}
+
+.ph-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.ph-sub {
+  font-size: 10px;
+  color: var(--dim);
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.bar {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 13%, transparent);
+}
+.bar.bar-lg { height: 12px; background: color-mix(in srgb, var(--fg) 22%, transparent); }
+.bar.bar-sm { height: 5px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+
+/* ---------- Buttons / controls ---------- */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.btn-pri {
+  background: var(--pri);
+  border-color: var(--pri);
+  color: var(--pri-fg);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.btn-sm {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 10.5px;
+  border-radius: 6px;
+}
+
+.btn-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.btn-block { width: 100%; }
+
+/* ---------- Sticky Header ---------- */
+.wp-header {
+  position: relative;
+  flex: none;
+  height: 46px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 92%, var(--surface));
+}
+.wp-tablet .wp-header { padding: 0 16px; height: 44px; }
+.wp-phone  .wp-header { padding: 0 12px; height: 42px; }
+
+.wp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.wp-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--fg);
+  color: var(--bg);
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.wp-nav {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.wp-tablet .wp-nav { gap: 10px; font-size: 11px; }
+
+.wp-actions {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Hero ---------- */
+.hero-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 24px;
+  align-items: center;
+}
+.wp-tablet .hero-grid {
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-content: start;
+}
+.wp-phone .hero-grid {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-content: start;
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.wp-phone .hero-copy { gap: 9px; }
+
+.hero-title {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.wp-tablet .hero-title { font-size: 22px; }
+.wp-phone  .hero-title { font-size: 18px; }
+
+.hero-ctas {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.wp-phone .hero-ctas {
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hero-meta {
+  font-size: 10.5px;
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.video-slot {
+  height: 290px;
+  width: 100%;
+  justify-content: center;
+}
+.wp-tablet .video-slot { height: 220px; }
+.wp-phone  .video-slot { height: 175px; }
+
+.play-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1.5px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  color: var(--fg);
+  box-shadow: 0 4px 12px var(--shadow);
+}
+.wp-phone .play-circle { width: 36px; height: 36px; font-size: 13px; }
+
+.video-bar {
+  margin-top: 8px;
+  width: 78%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--dim);
+}
+.video-progress {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.video-progress i {
+  display: block;
+  width: 34%;
+  height: 100%;
+  background: var(--pri);
+}
+
+/* ---------- Section Headings ---------- */
+.sec-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sec-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--pri);
+}
+.sec-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.wp-phone .sec-title { font-size: 14.5px; }
+
+/* ---------- Features Grid ---------- */
+.feat-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+.wp-tablet .feat-grid { gap: 10px; }
+.wp-phone  .feat-grid {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.feat-card {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wp-phone .feat-card {
+  flex-direction: row;
+  align-items: center;
+  padding: 9px;
+  gap: 10px;
+}
+
+.feat-media {
+  height: 92px;
+  border-radius: 8px;
+  flex: none;
+}
+.wp-tablet .feat-media { height: 76px; }
+.wp-phone  .feat-media {
+  width: 68px;
+  height: 68px;
+  padding: 6px;
+}
+
+.feat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.feat-name {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.wp-phone .feat-name { font-size: 11.5px; }
+
+/* ---------- Testimonials ---------- */
+.testi-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.wp-tablet .testi-grid { grid-template-columns: repeat(2, 1fr); }
+.wp-phone  .testi-grid { grid-template-columns: 1fr; }
+
+.testi-card {
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.testi-author {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fill);
+  border: 1px dashed var(--line-strong);
+  flex: none;
+}
+.author-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.author-name { font-size: 10.5px; font-weight: 600; }
+.author-role { font-size: 9.5px; color: var(--dim); }
+
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+.carousel-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.carousel-dots i.on {
+  width: 16px;
+  border-radius: 999px;
+  background: var(--pri);
+}
+
+/* ---------- FAQ Accordion ---------- */
+.faq-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.faq-item {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.faq-q {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.wp-phone .faq-q { font-size: 10.5px; }
+.faq-chev {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+  flex: none;
+}
+
+/* ---------- Footer ---------- */
+.wp-footer {
+  position: relative;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding: 14px 28px 12px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wp-tablet .wp-footer { padding: 12px 18px 10px; }
+.wp-phone  .wp-footer { padding: 10px 14px 10px; gap: 8px; }
+
+.footer-cols {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 14px;
+}
+.wp-tablet .footer-cols {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.wp-phone .footer-cols {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.footer-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.footer-col h4 {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--fg);
+  margin-bottom: 2px;
+}
+.footer-col span {
+  font-size: 10px;
+  color: var(--dim);
+}
+.footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  color: var(--dim);
+}
+
+/* ---------- Overlays / Modals / Drawers (Row 04) ---------- */
+.overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--canvas) 68%, transparent);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 3;
+}
+.wp-phone .overlay-backdrop.sheet-align {
+  align-items: flex-end;
+  padding: 10px;
+}
+
+.modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px var(--shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wp-phone .modal-card {
+  padding: 12px;
+  gap: 9px;
+  border-radius: 16px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.modal-title { font-size: 14px; font-weight: 700; }
+
+.step-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.step-pill {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 10px;
+  text-align: center;
+  color: var(--dim);
+}
+.step-pill.active {
+  border-color: var(--pri);
+  background: var(--acc);
+  color: var(--acc-fg);
+  font-weight: 700;
+}
+
+.demo-arena {
+  height: 150px;
+  border-radius: 10px;
+}
+.wp-phone .demo-arena { height: 120px; }
+
+.demo-score {
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--fg);
+}
+
+.dropdown-pop {
+  position: absolute;
+  top: 48px;
+  right: 98px;
+  z-index: 4;
+  width: 156px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px var(--shadow);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wp-tablet .dropdown-pop { right: 86px; }
+.dd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--fg);
+}
+.dd-item.on {
+  background: var(--acc);
+  color: var(--acc-fg);
+  font-weight: 600;
+}
+
+.mobile-drawer {
+  position: absolute;
+  inset: 42px 0 0 0;
+  z-index: 4;
+  background: var(--bg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.drawer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drawer-link {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+}
+.drawer-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 11px;
+}
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  gap: 2px;
+}
+.seg span {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  color: var(--dim);
+}
+.seg span.on {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* ---------- Legal / Support Subpage (Row 05) ---------- */
+.sub-tabs {
+  position: relative;
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sub-tab {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 10.5px;
+  color: var(--dim);
+}
+.sub-tab.on {
+  background: var(--acc);
+  border-color: var(--pri);
+  color: var(--acc-fg);
+  font-weight: 600;
+}
+
+.doc-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 18px;
+  min-height: 0;
+}
+.wp-tablet .doc-layout,
+.wp-phone  .doc-layout {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.doc-toc {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: start;
+}
+.doc-toc-item {
+  font-size: 10.5px;
+  color: var(--dim);
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.doc-toc-item.on {
+  background: var(--acc);
+  color: var(--acc-fg);
+  font-weight: 600;
+}
+
+.doc-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.doc-block {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.doc-h {
+  font-size: 12px;
+  font-weight: 700;
+}
