@@ -246,6 +246,13 @@ final class TrackRecordStore {
         persistPreferences()
     }
 
+    func setShowMiniMap(_ enabled: Bool) {
+        guard preferences.showMiniMap != enabled else { return }
+        preferences.showMiniMap = enabled
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
     func setRollMaxDegrees(_ degrees: Double) {
         let snapped = HairpinPreferences.nearestRollMaxDegrees(degrees)
         guard preferences.rollMaxDegrees != snapped else { return }

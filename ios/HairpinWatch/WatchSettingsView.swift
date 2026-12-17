@@ -13,6 +13,7 @@ struct WatchSettingsView: View {
     let curatedStageCount: Int
     let onSelectLanguage: (AppLanguage) -> Void
     let onSelectMode: (ControlMode) -> Void
+    let onToggleMiniMap: (Bool) -> Void
     let onSelectCosmetics: (CosmeticSelection) -> Void
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
@@ -93,6 +94,22 @@ struct WatchSettingsView: View {
                             onSelectMode(.roll)
                         }
                     }
+                }
+
+                // 2b. Live Mini-Map / Corner Progress Rail (synced with iPhone)
+                settingCardRow(title: "settings_live_minimap") {
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { preferences.showMiniMap },
+                            set: { newValue in
+                                WatchHaptics.play(.slideTexture)
+                                onToggleMiniMap(newValue)
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .tint(palette.green)
                 }
 
                 // 3. Guide & Calibration (unified dark row style + current sensitivity readout)

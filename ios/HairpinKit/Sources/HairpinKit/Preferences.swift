@@ -76,6 +76,8 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
     public var phoneHapticsEnabled: Bool
     /// Automatically fires Nitro as soon as charge reaches 100% (default `false` = manual tap/double-tap).
     public var autoTriggerNitro: Bool
+    /// Shows the live in-race mini-map (iPhone full card / Watch edge corner progress rail; default `true`).
+    public var showMiniMap: Bool
     /// Active car livery & drift trail cosmetic loadout (unlocked via Campaign star milestones).
     public var cosmetics: CosmeticSelection
     /// Unix timestamp (seconds) of the latest local edit for last-write-wins merging.
@@ -93,6 +95,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         case showTouchZoneHints
         case phoneHapticsEnabled
         case autoTriggerNitro
+        case showMiniMap
         case cosmetics
         case updatedAt
     }
@@ -109,6 +112,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         showTouchZoneHints: Bool = true,
         phoneHapticsEnabled: Bool = true,
         autoTriggerNitro: Bool = false,
+        showMiniMap: Bool = true,
         cosmetics: CosmeticSelection = .default,
         updatedAt: TimeInterval = 0
     ) {
@@ -123,6 +127,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         self.showTouchZoneHints = showTouchZoneHints
         self.phoneHapticsEnabled = phoneHapticsEnabled
         self.autoTriggerNitro = autoTriggerNitro
+        self.showMiniMap = showMiniMap
         self.cosmetics = cosmetics
         self.updatedAt = updatedAt
     }
@@ -149,6 +154,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         self.showTouchZoneHints = try container.decodeIfPresent(Bool.self, forKey: .showTouchZoneHints) ?? true
         self.phoneHapticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .phoneHapticsEnabled) ?? true
         self.autoTriggerNitro = try container.decodeIfPresent(Bool.self, forKey: .autoTriggerNitro) ?? false
+        self.showMiniMap = try container.decodeIfPresent(Bool.self, forKey: .showMiniMap) ?? true
         self.cosmetics = try container.decodeIfPresent(CosmeticSelection.self, forKey: .cosmetics) ?? .default
         self.updatedAt = try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
     }

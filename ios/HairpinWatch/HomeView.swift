@@ -25,6 +25,7 @@ struct HomeView: View {
     let onStartDaily: () -> Void
     let onSelectLanguage: (AppLanguage) -> Void
     let onSelectMode: (ControlMode) -> Void
+    let onToggleMiniMap: (Bool) -> Void
     let onSelectCosmetics: (CosmeticSelection) -> Void
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
@@ -52,6 +53,7 @@ struct HomeView: View {
                 curatedStageCount: curatedStageCount,
                 onSelectLanguage: onSelectLanguage,
                 onSelectMode: onSelectMode,
+                onToggleMiniMap: onToggleMiniMap,
                 onSelectCosmetics: onSelectCosmetics,
                 onOpenOnboarding: onOpenOnboarding,
                 onOpenCuratedStages: onOpenCuratedStages

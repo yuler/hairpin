@@ -28,6 +28,7 @@ struct RemoteRaceView: View {
     @State private var controller: RemoteRaceController
     @State private var finalSummary: RunSummary?
     @State private var isNewBest: Bool = false
+    @State private var miniMapData: LiveMiniMapData
 
     init(
         slot: TrackSlot,
@@ -47,6 +48,7 @@ struct RemoteRaceView: View {
         self.onDismiss = onDismiss
         self._activeInputSource = State(initialValue: initialInputSource)
         self._phase = State(initialValue: initialInputSource.isPhoneNative ? .countdown : .lobby)
+        self._miniMapData = State(initialValue: track.makeLiveMiniMapData())
         self._controller = State(
             initialValue: RemoteRaceController(
                 track: track,
@@ -128,6 +130,7 @@ struct RemoteRaceView: View {
 
     private func handleSlotTransition(to newSlot: TrackSlot) {
         countdownTask?.cancel()
+        miniMapData = track.makeLiveMiniMapData()
         if activeInputSource.isPhoneNative {
             startCountdown(notifyWatch: false)
         } else if syncManager.isReachable {
@@ -153,6 +156,12 @@ struct RemoteRaceView: View {
     }
 
     // MARK: - Live Stage (Countdown + Running + Paused Overlay)
+
+    private func ghostWorldPosition(at elapsedTime: Double) -> Vec2? {
+        slot.campaignLevel
+            .flatMap { store.campaignProgress.records[$0.number]?.bestGhost }
+            .flatMap { $0.sample(at: elapsedTime)?.position }
+    }
 
     private var raceStageView: some View {
         let darkStagePalette = CompanionPalette(isDark: true)
@@ -251,6 +260,25 @@ struct RemoteRaceView: View {
                         .padding(.horizontal, 18)
                         .padding(.top, 10)
                         .padding(.bottom, 10)
+
+                        if store.showMiniMap && (phase == .running || phase == .countdown) {
+                            VStack {
+                                HStack {
+                                    Spacer()
+                                    RaceMiniMapView(
+                                        data: miniMapData,
+                                        playerWorldPosition: eng.car.position,
+                                        progress: eng.lastQuery.progress,
+                                        isCountdown: phase == .countdown,
+                                        ghostWorldPosition: ghostWorldPosition(at: eng.elapsedTime)
+                                    )
+                                }
+                                Spacer()
+                            }
+                            .padding(.top, 56)
+                            .padding(.trailing, 18)
+                            .allowsHitTesting(false)
+                        }
                     }
                 }
             }
