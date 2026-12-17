@@ -40,6 +40,7 @@ final class GameCenterMatchManager: NSObject {
     private var localSlot: PKPlayerSlot = .host
     private var pendingHostIntent: Bool = false
     private var hasStartedHandshake: Bool = false
+    private var opponentPlayerID: String = ""
     private var opponentDisplayName: String = ""
     private var preferredWinMode: PKWinMode = .driftScore30s
     private var preferredStageSlot: TrackSlot = .daily(DailySeed.forDate(.now))
@@ -150,13 +151,8 @@ final class GameCenterMatchManager: NSObject {
         hasStartedHandshake = true
         record("handshake")
 
-        let localID = GKLocalPlayer.local.gamePlayerID
-        if localID != remotePlayerID {
-            localSlot = localID < remotePlayerID ? .host : .guest
-        } else {
-            localSlot = pendingHostIntent ? .host : .guest
-        }
-
+        localSlot = PKPlayerSlot.initialSlot(isHostIntent: pendingHostIntent)
+        opponentPlayerID = remotePlayerID
         opponentDisplayName = remoteDisplayName
         isOpponentDisconnected = false
         isDisconnectProtectionActive = false
@@ -255,6 +251,7 @@ final class GameCenterMatchManager: NSObject {
         activeConfig = nil
         hasStartedHandshake = false
         pendingHostIntent = false
+        opponentPlayerID = ""
         localHandshake = nil
         currentRttMs = nil
         connectionQuality = .good
@@ -311,6 +308,35 @@ final class GameCenterMatchManager: NSObject {
         }
 
         opponentControlMode = remote.controlMode
+
+        // Resolve rare seat collision (e.g. both peers created or both joined the same room code).
+        if localSlot == remote.slot {
+            let resolved = PKPlayerSlot.resolveSlotCollision(
+                localPlayerID: GKLocalPlayer.local.gamePlayerID,
+                remotePlayerID: opponentPlayerID,
+                fallbackHostIntent: pendingHostIntent
+            )
+            localSlot = resolved
+            if resolved == .host {
+                let hostPacket = PKHandshakePacket(
+                    physicsVersion: FixedTimestep.physicsVersion,
+                    slot: .host,
+                    winMode: preferredWinMode,
+                    stageSeed: UInt64(preferredStageSlot.seed.rawValue),
+                    stageSlotID: preferredStageSlot.id,
+                    ready: true,
+                    controlMode: localControlMode
+                )
+                localHandshake = hostPacket
+                send(.handshake(hostPacket))
+                return
+            }
+            if remote.slot != .host {
+                // Both were guests and we lost tie-break; wait for the new host's packet.
+                return
+            }
+            // Both were hosts and we became guest; fall through to adopt remote host's config.
+        }
 
         if localSlot == .guest && remote.slot == .host {
             let adopted = PKHandshakePacket(

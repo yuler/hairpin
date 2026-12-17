@@ -191,24 +191,19 @@ struct PKLobbyView: View {
                 break
             }
         }
-        .sheet(isPresented: $showStageConfigSheet, onDismiss: {
-            if screen == .create, readyConfig == nil, activePKMatch == nil {
-                startHostRoom()
-            }
-        }) {
+        .sheet(isPresented: $showStageConfigSheet) {
             PKStageConfigSheet(
                 selectedWinMode: $selectedWinMode,
                 selectedScoreSlot: $selectedScoreSlot,
                 selectedTimeTrialSlot: $selectedTimeTrialSlot,
                 scoreAttackSlots: scoreAttackSlots,
                 timeTrialSlots: timeTrialSlots,
+                isDark: isDark,
                 palette: palette,
-                onRegenerateCode: {
-                    hostRoomCode = PKRoomCode.generate()
-                    didCopyInvite = false
-                },
                 onApply: {
-                    showStageConfigSheet = false
+                    if screen == .create, readyConfig == nil, activePKMatch == nil {
+                        startHostRoom()
+                    }
                 }
             )
             .preferredColorScheme(isDark ? .dark : .light)
@@ -239,11 +234,55 @@ struct PKLobbyView: View {
 
     private var createRoomContent: some View {
         VStack(spacing: 14) {
-            PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 18) {
+            PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 16) {
                 VStack(spacing: 14) {
-                    Text("pk_room_code_label")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.secondaryText)
+                    HStack(spacing: 8) {
+                        Text("pk_room_code_label")
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(palette.secondaryText)
+
+                        Spacer()
+
+                        HStack(spacing: 8) {
+                            roomCardIconButton(
+                                systemName: "arrow.clockwise",
+                                labelKey: "pk_regenerate_code",
+                                isAccent: false
+                            ) {
+                                hostRoomCode = PKRoomCode.generate()
+                                didCopyInvite = false
+                                startHostRoom()
+                            }
+
+                            roomCardIconButton(
+                                systemName: didCopyInvite ? "checkmark" : "doc.on.doc",
+                                labelKey: didCopyInvite ? "pk_copied_short" : "pk_copy_short",
+                                isAccent: false
+                            ) {
+                                copyInviteToClipboard()
+                            }
+                            .disabled(!matchManager.isSearching)
+                            .opacity(matchManager.isSearching ? 1 : 0.45)
+
+                            if let shareURL = PKRoomCode.deepLinkURL(for: hostRoomCode) {
+                                ShareLink(
+                                    item: shareURL,
+                                    subject: Text("pk_share_subject"),
+                                    message: Text(shareMessageText)
+                                ) {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(palette.accentCyan)
+                                        .frame(width: 34, height: 34)
+                                        .background(palette.accentCyan.opacity(isDark ? 0.20 : 0.14), in: Circle())
+                                        .overlay(Circle().stroke(palette.accentCyan.opacity(0.55), lineWidth: 1))
+                                }
+                                .accessibilityLabel(Text("pk_share_link"))
+                                .disabled(!matchManager.isSearching)
+                                .opacity(matchManager.isSearching ? 1 : 0.45)
+                            }
+                        }
+                    }
 
                     PKRoomCodeDigitsRow(
                         code: hostRoomCode,
@@ -251,68 +290,29 @@ struct PKLobbyView: View {
                         isDark: isDark,
                         palette: palette
                     )
-
-                    Button {
-                        showStageConfigSheet = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("\(pkSlotDisplayName(activeStageSlot)) · 1v1 · \(String(localized: "pk_collision_tag"))")
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundStyle(palette.secondaryText)
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(palette.secondaryText.opacity(0.75))
-                        }
-                    }
-                    .buttonStyle(.plain)
                 }
                 .frame(maxWidth: .infinity)
             }
 
-            HStack(spacing: 10) {
-                PhoneGlassPillButton(variant: .ghost, isDark: isDark) {
-                    copyInviteToClipboard()
-                } label: {
-                    Image(systemName: didCopyInvite ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(didCopyInvite ? "pk_copied_short" : "pk_copy_short")
+            PKStageSummaryCard(
+                winMode: selectedWinMode,
+                stageSlot: activeStageSlot,
+                isLocked: false,
+                isDark: isDark,
+                palette: palette,
+                onTapChange: {
+                    showStageConfigSheet = true
                 }
-
-                if let shareURL = PKRoomCode.deepLinkURL(for: hostRoomCode) {
-                    ShareLink(
-                        item: shareURL,
-                        subject: Text("pk_share_subject"),
-                        message: Text(shareMessageText)
-                    ) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 13, weight: .semibold))
-                            Text("pk_share_link")
-                        }
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(isDark ? Color(red: 0.45, green: 0.85, blue: 1.0) : Color(red: 0.02, green: 0.48, blue: 0.76))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(
-                            Color(red: 0.22, green: 0.74, blue: 0.97).opacity(isDark ? 0.20 : 0.16),
-                            in: Capsule()
-                        )
-                        .overlay(
-                            Capsule().stroke(Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.65), lineWidth: 1.2)
-                        )
-                    }
-                }
-            }
-            .disabled(!matchManager.isSearching)
-            .opacity(matchManager.isSearching ? 1 : 0.45)
+            )
 
             if matchManager.isMatching {
                 PKPlayerSlotRow(
                     avatarText: localAvatarInitial,
                     avatarTint: palette.accentGold,
                     isDimmed: false,
-                    title: String(localized: "pk_slot_you_host"),
-                    subtitle: nil,
+                    title: String(localized: "pk_slot_you"),
+                    hostBadge: String(localized: "pk_host_badge"),
+                    subtitle: String(localized: "pk_host_controls_stage"),
                     trailing: .pulseDot(palette.accentGreen),
                     isDark: isDark,
                     palette: palette
@@ -331,6 +331,36 @@ struct PKLobbyView: View {
             }
             Spacer(minLength: 8)
         }
+    }
+
+    private func roomCardIconButton(
+        systemName: String,
+        labelKey: LocalizedStringKey,
+        isAccent: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(isAccent ? palette.accentCyan : palette.primaryText)
+                .frame(width: 34, height: 34)
+                .background(
+                    isAccent
+                        ? palette.accentCyan.opacity(isDark ? 0.20 : 0.14)
+                        : (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle().stroke(
+                        isAccent
+                            ? palette.accentCyan.opacity(0.55)
+                            : (isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.10)),
+                        lineWidth: 1
+                    )
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(labelKey))
     }
 
     private var waitingSlotTitle: String {
