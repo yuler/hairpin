@@ -6,22 +6,22 @@ import Testing
 struct Phase2MechanicsTests {
     @Test("Chapters progressively introduce boost pads, surface zones, and obstacles")
     func chaptersIntroduceProgressiveFeatures() {
-        // Ch 1 (Lv 1-6): pure asphalt onboarding, no obstacles, no boost pads
-        for n in 1...6 {
+        // Ch 1 (Lv 1-4): pure asphalt onboarding, no obstacles, no boost pads
+        for n in 1...4 {
             let t = CampaignCatalog.generateTrack(for: n)
             #expect(t.boostPads.isEmpty)
             #expect(t.obstacles.isEmpty)
             #expect(t.points.allSatisfy { $0.surface == .asphalt })
         }
-        // Ch 1 late (Lv 7-10): early taste of boost pads and light wet surface, still no obstacles
-        #expect(!CampaignCatalog.generateTrack(for: 7).boostPads.isEmpty)
-        #expect(CampaignCatalog.generateTrack(for: 8).points.contains { $0.surface == .wet })
-        #expect(CampaignCatalog.generateTrack(for: 10).obstacles.isEmpty)
+        // Ch 1 mid/late (Lv 5-10): early introduction of boost pads (Lv 5), water (Lv 6), and obstacles (Lv 9)
+        #expect(!CampaignCatalog.generateTrack(for: 5).boostPads.isEmpty)
+        #expect(CampaignCatalog.generateTrack(for: 6).points.contains { $0.surface == .wet })
+        #expect(!CampaignCatalog.generateTrack(for: 9).obstacles.isEmpty)
 
-        // Ch 2 (Canyon): boost pads present
+        // Ch 2 (Canyon): boost pads and regular obstacles present
         let ch2Track = CampaignCatalog.generateTrack(for: 12)
         #expect(!ch2Track.boostPads.isEmpty)
-        #expect(ch2Track.obstacles.isEmpty)
+        #expect(!ch2Track.obstacles.isEmpty)
 
         // Ch 3 (Monsoon): wet surface present
         let ch3Track = CampaignCatalog.generateTrack(for: 22)
@@ -120,8 +120,20 @@ struct Phase2MechanicsTests {
 
         // Campaign level mechanic tags match level pacing.
         #expect(CampaignCatalog.level(1).mechanicTags.isEmpty)
-        #expect(CampaignCatalog.level(7).mechanicTags.contains(.boostPad))
-        #expect(CampaignCatalog.level(8).mechanicTags.contains(.wet))
+        #expect(CampaignCatalog.level(5).mechanicTags.contains(.boostPad))
+        #expect(CampaignCatalog.level(6).mechanicTags.contains(.wet))
+        #expect(CampaignCatalog.level(9).mechanicTags.contains(.obstacle))
         #expect(CampaignCatalog.level(45).mechanicTags.contains(.ice))
+
+        // Curated stages S1 stays pure asphalt; S2-S4 include featured elements.
+        #expect(TrackSlot.curated(.warmupFlow).generateTrack().mechanicTags.isEmpty)
+        #expect(TrackSlot.curated(.classicTouge).generateTrack().mechanicTags.contains(.wet))
+        #expect(TrackSlot.curated(.hairpinRush).generateTrack().mechanicTags.contains(.gravel))
+        #expect(TrackSlot.curated(.razorGorge).generateTrack().mechanicTags.contains(.ice))
+
+        // Surface HUD labels use unified full words.
+        #expect(SurfaceType.wet.hudShortCode == "WATER")
+        #expect(SurfaceType.wet.watchShortCode == "WATER")
+        #expect(SurfaceType.gravel.watchShortCode == "GRAVEL")
     }
 }

@@ -54,6 +54,9 @@ public struct PKMatchResult: Sendable, Equatable, Codable {
     public let guestProgress: Double
     public let hostFinishedTrack: Bool
     public let guestFinishedTrack: Bool
+    public let collisionCount: Int
+    public let hostApexCount: Int
+    public let guestApexCount: Int
 
     public init(
         winner: PKPlayerSlot?,
@@ -69,7 +72,10 @@ public struct PKMatchResult: Sendable, Equatable, Codable {
         hostProgress: Double,
         guestProgress: Double,
         hostFinishedTrack: Bool,
-        guestFinishedTrack: Bool
+        guestFinishedTrack: Bool,
+        collisionCount: Int = 0,
+        hostApexCount: Int = 0,
+        guestApexCount: Int = 0
     ) {
         self.winner = winner
         self.winMode = winMode
@@ -85,6 +91,9 @@ public struct PKMatchResult: Sendable, Equatable, Codable {
         self.guestProgress = guestProgress
         self.hostFinishedTrack = hostFinishedTrack
         self.guestFinishedTrack = guestFinishedTrack
+        self.collisionCount = collisionCount
+        self.hostApexCount = hostApexCount
+        self.guestApexCount = guestApexCount
     }
 }
 
@@ -368,7 +377,10 @@ public struct MatchEngine: Sendable {
             hostProgress: host.lastQuery.progress,
             guestProgress: guest.lastQuery.progress,
             hostFinishedTrack: hostFinishedTrack,
-            guestFinishedTrack: guestFinishedTrack
+            guestFinishedTrack: guestFinishedTrack,
+            collisionCount: collisionCount,
+            hostApexCount: host.apexCount,
+            guestApexCount: guest.apexCount
         )
     }
 }

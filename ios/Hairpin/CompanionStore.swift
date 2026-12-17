@@ -36,6 +36,7 @@ final class CompanionStore {
     var language: AppLanguage { preferences.language }
     var controlMode: ControlMode { preferences.controlMode }
     var phoneControlMode: PhoneControlMode { preferences.phoneControlMode }
+    var autoTriggerNitro: Bool { preferences.autoTriggerNitro }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.preferencesKey),
@@ -132,6 +133,8 @@ final class CompanionStore {
             maxSlipDegrees: summary.maxSlipDegrees,
             apexCount: summary.apexCount,
             wallTapCount: summary.wallTapCount,
+            driftChainCount: summary.driftChainCount,
+            wallHitCount: summary.wallHitCount,
             nitroCount: summary.nitroCount,
             mode: summary.mode,
             inputSource: .watchRemote,
@@ -228,6 +231,13 @@ final class CompanionStore {
     func setPhoneHapticsEnabled(_ enabled: Bool) {
         guard preferences.phoneHapticsEnabled != enabled else { return }
         preferences.phoneHapticsEnabled = enabled
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setAutoTriggerNitro(_ enabled: Bool) {
+        guard preferences.autoTriggerNitro != enabled else { return }
+        preferences.autoTriggerNitro = enabled
         preferences.updatedAt = Date().timeIntervalSince1970
         persistPreferences()
     }

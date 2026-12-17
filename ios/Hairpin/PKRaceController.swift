@@ -15,9 +15,12 @@ final class PKRaceController {
     var lastFrameDate: Date?
     var didReportFinish: Bool = false
 
-    // Live UI telemetry mirrored from local touch zones.
+    // Live UI telemetry mirrored from local touch zones & collision callout.
     var leftTouchActive: Bool = false
     var rightTouchActive: Bool = false
+    var flickVisualTimer: Double = 0
+    var flickVisualSide: Int = 0
+    var collisionCalloutTimer: Double = 0
 
     // Smooth track-up camera state following local car.
     var cameraPosition: Vec2
@@ -73,6 +76,9 @@ final class PKRaceController {
         self.didReportFinish = false
         self.leftTouchActive = false
         self.rightTouchActive = false
+        self.flickVisualTimer = 0
+        self.flickVisualSide = 0
+        self.collisionCalloutTimer = 0
     }
 
     func startInput() {
@@ -105,6 +111,14 @@ final class PKRaceController {
         }
     }
 
+    func updateBrakeButton(_ pressed: Bool) {
+        if let touch = inputProvider as? TouchRaceInputProvider {
+            touch.setBrakeButton(pressed)
+        } else if let tilt = inputProvider as? TiltRaceInputProvider {
+            tilt.setBrakeButton(pressed)
+        }
+    }
+
     func triggerLocalNitro() {
         if let touch = inputProvider as? TouchRaceInputProvider {
             touch.triggerNitro()
@@ -131,6 +145,7 @@ final class PKRaceController {
         to now: Date,
         cameraMode: RemoteCameraMode,
         hapticsEnabled: Bool,
+        autoTriggerNitro: Bool,
         onSendInput: (PKInputBundlePacket) -> Void,
         onSendChecksum: (UInt32, UInt64) -> Void,
         onFinish: @escaping @MainActor (PKMatchResult) -> Void
@@ -149,9 +164,31 @@ final class PKRaceController {
             return
         }
 
+        if collisionCalloutTimer > 0 {
+            collisionCalloutTimer = max(0, collisionCalloutTimer - dt)
+        }
+        if flickVisualTimer > 0 {
+            flickVisualTimer = max(0, flickVisualTimer - dt)
+            if flickVisualTimer == 0 {
+                flickVisualSide = 0
+            }
+        }
+
         accumulator.advance(deltaTime: dt) { stepDt in
             guard !session.engine.isFinished else { return }
-            let input = inputProvider.nextFrame(dt: stepDt)
+            var input = inputProvider.nextFrame(dt: stepDt)
+            if autoTriggerNitro && localEngine.isNitroReady && !input.nitroBoost {
+                input = SteeringFrame(
+                    steering: input.steering,
+                    flickImpulse: input.flickImpulse,
+                    handbrake: input.handbrake,
+                    nitroBoost: true
+                )
+            }
+            if abs(input.flickImpulse) > 0.1 {
+                flickVisualSide = input.flickImpulse < 0 ? -1 : 1
+                flickVisualTimer = 0.55
+            }
             let tickResult = session.advanceLocalTick(input: input)
             onSendInput(tickResult.outboundInputPacket)
 
@@ -162,6 +199,7 @@ final class PKRaceController {
                 haptics.play(cue, enabled: hapticsEnabled)
             }
             if let collision = tickResult.stepEvents.collision {
+                collisionCalloutTimer = 0.85
                 spawnCollisionSparks(for: collision)
                 haptics.play(.wallHit, enabled: hapticsEnabled)
             }

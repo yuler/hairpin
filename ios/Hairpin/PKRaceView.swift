@@ -80,10 +80,29 @@ struct PKRaceView: View {
                         inputSource: controller.inputSource,
                         leftPressed: controller.leftTouchActive,
                         rightPressed: controller.rightTouchActive,
+                        isHandbrakeActive: controller.isHandbrakeActive,
+                        flickSide: controller.flickVisualSide,
                         showOnboardingHints: showOnboardingHints,
                         palette: darkPalette
                     )
                     .ignoresSafeArea()
+
+                    if controller.collisionCalloutTimer > 0 && phase == .running {
+                        VStack {
+                            Spacer()
+                            Text("pk_bump_callout")
+                                .font(.system(size: 13, weight: .black, design: .rounded))
+                                .foregroundStyle(darkPalette.accentGold)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 5)
+                                .background(Color.black.opacity(0.72), in: Capsule())
+                                .overlay(Capsule().stroke(darkPalette.accentGold.opacity(0.8), lineWidth: 1.3))
+                                .shadow(color: darkPalette.accentGold.opacity(0.45), radius: 10)
+                                .padding(.bottom, 110)
+                        }
+                        .allowsHitTesting(false)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    }
 
                     RaceMultiTouchPad(
                         mode: touchCaptureMode,
@@ -126,6 +145,9 @@ struct PKRaceView: View {
                                 maxTiltDegrees: controller.activeTiltMaxDegrees,
                                 isHandbrakeActive: controller.isHandbrakeActive,
                                 palette: darkPalette,
+                                onBrakeChanged: { pressed in
+                                    controller.updateBrakeButton(pressed)
+                                },
                                 onTriggerNitro: {
                                     controller.triggerLocalNitro()
                                 }
@@ -229,6 +251,7 @@ struct PKRaceView: View {
             to: now,
             cameraMode: store.remoteCameraMode,
             hapticsEnabled: store.preferences.phoneHapticsEnabled,
+            autoTriggerNitro: store.autoTriggerNitro,
             onSendInput: { bundle in
                 matchManager.send(.inputBundle(bundle))
             },

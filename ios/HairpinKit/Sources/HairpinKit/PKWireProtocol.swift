@@ -64,6 +64,7 @@ public struct PKHandshakePacket: Equatable, Hashable, Sendable {
     public let stageSeed: UInt64
     public let stageSlotID: String
     public let ready: Bool
+    public let controlMode: PhoneControlMode
 
     public init(
         physicsVersion: UInt16 = FixedTimestep.physicsVersion,
@@ -71,7 +72,8 @@ public struct PKHandshakePacket: Equatable, Hashable, Sendable {
         winMode: PKWinMode,
         stageSeed: UInt64,
         stageSlotID: String,
-        ready: Bool
+        ready: Bool,
+        controlMode: PhoneControlMode = .touch
     ) {
         self.physicsVersion = physicsVersion
         self.slot = slot
@@ -79,6 +81,7 @@ public struct PKHandshakePacket: Equatable, Hashable, Sendable {
         self.stageSeed = stageSeed
         self.stageSlotID = stageSlotID
         self.ready = ready
+        self.controlMode = controlMode
     }
 }
 
@@ -138,6 +141,7 @@ public enum PKPacket: Equatable, Sendable {
         case pong = 5
         case rematchRequest = 6
         case forfeit = 7
+        case startRace = 8
     }
 
     case handshake(PKHandshakePacket)
@@ -147,6 +151,7 @@ public enum PKPacket: Equatable, Sendable {
     case pong(sequence: UInt32, echoedSentAtMs: UInt64)
     case rematchRequest(ready: Bool)
     case forfeit
+    case startRace
 
     public func encode() -> Data {
         var writer = BinaryWriter()
@@ -163,6 +168,7 @@ public enum PKPacket: Equatable, Sendable {
             let utf8 = Array(packet.stageSlotID.utf8.prefix(PKHandshakePacket.maxStageSlotIDBytes))
             writer.writeUInt16(UInt16(utf8.count))
             writer.writeBytes(utf8)
+            writer.writeUInt8(packet.controlMode == .touch ? 0 : 1)
 
         case let .inputBundle(bundle):
             writer.writeUInt8(PacketType.inputBundle.rawValue)
@@ -196,6 +202,9 @@ public enum PKPacket: Equatable, Sendable {
 
         case .forfeit:
             writer.writeUInt8(PacketType.forfeit.rawValue)
+
+        case .startRace:
+            writer.writeUInt8(PacketType.startRace.rawValue)
         }
 
         return Data(writer.bytes)
@@ -230,6 +239,15 @@ public enum PKPacket: Equatable, Sendable {
             else {
                 return nil
             }
+            let controlMode: PhoneControlMode
+            if reader.isAtEnd {
+                controlMode = .touch
+            } else {
+                guard let rawControlMode = reader.readUInt8(), rawControlMode <= 1 else {
+                    return nil
+                }
+                controlMode = rawControlMode == 0 ? .touch : .tilt
+            }
             let winMode: PKWinMode = rawWinMode == 0 ? .driftScore30s : .timeTrial
             packet = .handshake(
                 PKHandshakePacket(
@@ -238,7 +256,8 @@ public enum PKPacket: Equatable, Sendable {
                     winMode: winMode,
                     stageSeed: stageSeed,
                     stageSlotID: stageSlotID,
-                    ready: rawReady == 1
+                    ready: rawReady == 1,
+                    controlMode: controlMode
                 )
             )
 
@@ -300,6 +319,9 @@ public enum PKPacket: Equatable, Sendable {
 
         case .forfeit:
             packet = .forfeit
+
+        case .startRace:
+            packet = .startRace
         }
 
         // Reject packets with unexpected trailing bytes.

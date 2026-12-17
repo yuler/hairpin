@@ -42,6 +42,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let maxSlipDegrees: Int
     public let apexCount: Int
     public let wallTapCount: Int
+    public let driftChainCount: Int
+    public let wallHitCount: Int
     public let nitroCount: Int
     public let mode: ControlMode
     public let inputSource: InputSource
@@ -52,7 +54,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let ghost: GhostRecording?
 
     private enum CodingKeys: String, CodingKey {
-        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, inputSource, runMode, elapsedTime, starsEarned, trace, ghost
+        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, driftChainCount, wallHitCount, nitroCount, mode, inputSource, runMode, elapsedTime, starsEarned, trace, ghost
     }
 
     public init(
@@ -62,6 +64,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
         maxSlipDegrees: Int,
         apexCount: Int,
         wallTapCount: Int,
+        driftChainCount: Int = 0,
+        wallHitCount: Int = 0,
         nitroCount: Int = 0,
         mode: ControlMode,
         inputSource: InputSource? = nil,
@@ -77,6 +81,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.maxSlipDegrees = maxSlipDegrees
         self.apexCount = apexCount
         self.wallTapCount = wallTapCount
+        self.driftChainCount = driftChainCount
+        self.wallHitCount = wallHitCount
         self.nitroCount = nitroCount
         self.mode = mode
         self.inputSource = inputSource ?? InputSource.watchStandalone(mode: mode)
@@ -95,6 +101,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.maxSlipDegrees = try container.decode(Int.self, forKey: .maxSlipDegrees)
         self.apexCount = try container.decode(Int.self, forKey: .apexCount)
         self.wallTapCount = try container.decode(Int.self, forKey: .wallTapCount)
+        self.driftChainCount = try container.decodeIfPresent(Int.self, forKey: .driftChainCount) ?? 0
+        self.wallHitCount = try container.decodeIfPresent(Int.self, forKey: .wallHitCount) ?? 0
         self.nitroCount = try container.decodeIfPresent(Int.self, forKey: .nitroCount) ?? 0
         self.mode = try container.decode(ControlMode.self, forKey: .mode)
         self.inputSource = try container.decodeIfPresent(InputSource.self, forKey: .inputSource)
@@ -144,6 +152,8 @@ public struct RunEngine: Sendable {
     public private(set) var maxSlipDegrees: Double = 0
     public private(set) var apexCount: Int = 0
     public private(set) var wallTapCount: Int = 0
+    public private(set) var driftChainCount: Int = 0
+    public private(set) var wallHitCount: Int = 0
     /// Drift-charged nitro gauge in `[0, 1]`.
     public private(set) var nitroCharge: Double = 0
     /// Remaining burst duration in seconds (`> 0` while Nitro Boost is active).
@@ -197,6 +207,7 @@ public struct RunEngine: Sendable {
     private var kissedApexIDs: Set<Int> = []
     private var triggeredBoostPadIDs: Set<Int> = []
     private var lastWallTapTime: Double = -10
+    private var lastWallHitCountTime: Double = -10
     private var lastSlideHapticTime: Double = -10
     private var lastTraceSampleTime: Double = -10
     private var lastGhostSampleTime: Double = -10
@@ -337,6 +348,10 @@ public struct RunEngine: Sendable {
         // 1. Wall hit / obstacle hit / spin-out resets combo (forgiving: never ends the run).
         if result.didHitWall || result.didHitObstacle || result.didSpinOut {
             resetCombo()
+            if elapsedTime - lastWallHitCountTime >= 0.45 {
+                lastWallHitCountTime = elapsedTime
+                wallHitCount += 1
+            }
             wallAlertTimer = 0.75
             hapticPlanner.enqueue(.wallHit)
             if let contact = result.wallContactPoint {
@@ -351,11 +366,13 @@ public struct RunEngine: Sendable {
                 hapticPlanner.enqueue(.driftStart)
                 // Chained drift: transitioned directly from left to right (or vice versa) within 0.65s.
                 if lastDriftSign != 0 && driftSign != lastDriftSign && timeSinceDrift <= 0.65 {
+                    driftChainCount += 1
                     advanceCombo()
                     score += 180 * combo
                 }
             } else if driftSign != lastDriftSign && lastDriftSign != 0 {
                 // Direct pendulum transition without straightening out.
+                driftChainCount += 1
                 advanceCombo()
                 score += 220 * combo
                 hapticPlanner.enqueue(.driftStart)
@@ -477,6 +494,8 @@ public struct RunEngine: Sendable {
             maxSlipDegrees: Int(maxSlipDegrees.rounded()),
             apexCount: apexCount,
             wallTapCount: wallTapCount,
+            driftChainCount: driftChainCount,
+            wallHitCount: wallHitCount,
             nitroCount: nitroCount,
             mode: mode,
             inputSource: inputSource,

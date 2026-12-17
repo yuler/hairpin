@@ -10,6 +10,7 @@ struct PKMatchLaunchConfig: Identifiable, Equatable, Sendable {
     let roomCode: String
     let localSlot: PKPlayerSlot
     let opponentName: String
+    let opponentControlMode: PhoneControlMode
     let winMode: PKWinMode
     let stageSlot: TrackSlot
     let stageSeed: UInt64
@@ -36,6 +37,8 @@ final class GameCenterMatchManager: NSObject {
         case idle
         case searching(roomCode: String)
         case handshaking(opponentName: String)
+        /// Both players connected and handshake validated; waiting on `pk-ready` screen for Host to launch race.
+        case lobbyReady(PKMatchLaunchConfig)
         case readyToRace(PKMatchLaunchConfig)
         case versionMismatch(local: UInt16, remote: UInt16)
         case failed(message: String)
@@ -68,6 +71,8 @@ final class GameCenterMatchManager: NSObject {
     private var opponentDisplayName: String = ""
     private var preferredWinMode: PKWinMode = .driftScore30s
     private var preferredStageSlot: TrackSlot = .daily(DailySeed.forDate(.now))
+    private var localControlMode: PhoneControlMode = .touch
+    private var opponentControlMode: PhoneControlMode = .touch
     private var localHandshake: PKHandshakePacket?
 
     private var matchmakingTask: Task<Void, Never>?
@@ -137,7 +142,8 @@ final class GameCenterMatchManager: NSObject {
         roomCode: String,
         isHostIntent: Bool,
         winMode: PKWinMode,
-        stageSlot: TrackSlot
+        stageSlot: TrackSlot,
+        localControlMode: PhoneControlMode = .touch
     ) {
         guard let normalized = PKRoomCode.normalize(roomCode),
               let playerGroup = PKRoomCode.playerGroup(for: normalized) else {
@@ -156,6 +162,7 @@ final class GameCenterMatchManager: NSObject {
         pendingHostIntent = isHostIntent
         preferredWinMode = winMode
         preferredStageSlot = stageSlot
+        self.localControlMode = localControlMode
         phase = .searching(roomCode: normalized)
 
         let request = GKMatchRequest()
@@ -224,7 +231,8 @@ final class GameCenterMatchManager: NSObject {
             winMode: preferredWinMode,
             stageSeed: UInt64(preferredStageSlot.seed.rawValue),
             stageSlotID: preferredStageSlot.id,
-            ready: localSlot == .host
+            ready: localSlot == .host,
+            controlMode: localControlMode
         )
         localHandshake = packet
         send(.handshake(packet))
@@ -235,7 +243,12 @@ final class GameCenterMatchManager: NSObject {
         connectionTimeoutTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.connectionTimeoutSeconds))
             guard !Task.isCancelled, let self, self.activeMatch != nil else { return }
-            if case .readyToRace = self.phase { return }
+            switch self.phase {
+            case .lobbyReady, .readyToRace:
+                return
+            default:
+                break
+            }
             self.cancelOrLeaveMatch(sendForfeit: false)
             self.phase = .failed(message: String(localized: "pk_error_connection_lost"))
         }
@@ -249,7 +262,7 @@ final class GameCenterMatchManager: NSObject {
         switch packet {
         case .inputBundle, .ping, .pong, .checksum:
             mode = .unreliable
-        case .handshake, .rematchRequest, .forfeit:
+        case .handshake, .rematchRequest, .forfeit, .startRace:
             mode = .reliable
         }
         let payload = packet.encode()
@@ -257,6 +270,13 @@ final class GameCenterMatchManager: NSObject {
     }
 
     // MARK: - Rematch & Teardown
+
+    /// Called by Host on `pk-ready` when tapping「双方就绪 · 横屏发车」to start the race in sync.
+    func launchRaceFromLobby() {
+        guard case .lobbyReady(let config) = phase, config.localSlot == .host else { return }
+        send(.startRace)
+        phase = .readyToRace(config)
+    }
 
     func requestRematch() {
         guard activeMatch != nil, !isOpponentDisconnected else { return }
@@ -324,6 +344,10 @@ final class GameCenterMatchManager: NSObject {
             triggerRematchIfBothReady()
         case .forfeit:
             onOpponentForfeit?()
+        case .startRace:
+            if case .lobbyReady(let config) = phase {
+                phase = .readyToRace(config)
+            }
         }
     }
 
@@ -335,6 +359,8 @@ final class GameCenterMatchManager: NSObject {
             return
         }
 
+        opponentControlMode = remote.controlMode
+
         if localSlot == .guest && remote.slot == .host {
             let adopted = PKHandshakePacket(
                 physicsVersion: FixedTimestep.physicsVersion,
@@ -342,14 +368,15 @@ final class GameCenterMatchManager: NSObject {
                 winMode: remote.winMode,
                 stageSeed: remote.stageSeed,
                 stageSlotID: remote.stageSlotID,
-                ready: true
+                ready: true,
+                controlMode: localControlMode
             )
             localHandshake = adopted
             let validation = RollbackSession.validateHandshake(local: adopted, remote: remote)
             guard handleValidationOutcome(validation) else { return }
             send(.handshake(adopted))
             if remote.ready {
-                finalizeLaunch(from: adopted)
+                finalizeLobbyReady(from: adopted)
             }
         } else if localSlot == .host && remote.slot == .guest {
             guard let hostPacket = localHandshake else { return }
@@ -359,7 +386,7 @@ final class GameCenterMatchManager: NSObject {
             }
             let validation = RollbackSession.validateHandshake(local: hostPacket, remote: remote)
             guard handleValidationOutcome(validation) else { return }
-            finalizeLaunch(from: hostPacket)
+            finalizeLobbyReady(from: hostPacket)
         }
     }
 
@@ -378,7 +405,7 @@ final class GameCenterMatchManager: NSObject {
         }
     }
 
-    private func finalizeLaunch(from agreed: PKHandshakePacket) {
+    private func finalizeLobbyReady(from agreed: PKHandshakePacket) {
         connectionTimeoutTask?.cancel()
         connectionTimeoutTask = nil
         let resolvedSlot = TrackSlot.from(slotID: agreed.stageSlotID)
@@ -388,12 +415,13 @@ final class GameCenterMatchManager: NSObject {
             roomCode: activeRoomCode,
             localSlot: localSlot,
             opponentName: opponentDisplayName,
+            opponentControlMode: opponentControlMode,
             winMode: agreed.winMode,
             stageSlot: resolvedSlot,
             stageSeed: agreed.stageSeed
         )
         activeConfig = config
-        phase = .readyToRace(config)
+        phase = .lobbyReady(config)
     }
 
     private func triggerRematchIfBothReady() {
@@ -405,6 +433,7 @@ final class GameCenterMatchManager: NSObject {
             roomCode: current.roomCode,
             localSlot: current.localSlot,
             opponentName: current.opponentName,
+            opponentControlMode: current.opponentControlMode,
             winMode: current.winMode,
             stageSlot: current.stageSlot,
             stageSeed: current.stageSeed

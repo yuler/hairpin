@@ -24,24 +24,43 @@ public extension DailyTouge {
         return tags
     }
 
-    /// Deterministically assigns rotating Daily Touge surface zones, boost pads, and obstacles
-    /// for calendar `YYYYMMDD` seeds while keeping the start lead-in and finish runoff clean.
+    /// Deterministically assigns rotating Daily Touge surface zones, or curated S2–S4 featured surfaces,
+    /// while keeping the start lead-in and finish runoff clean.
     internal static func dailyRotationSurfaces(
         seed: DailySeed,
         pointCount: Int
     ) -> [SurfaceType]? {
-        guard seed.rawValue >= 10_000_000, pointCount > 90 else { return nil }
-        let rotation = abs(seed.rawValue) % 5
-        let primarySurface: SurfaceType? = switch rotation {
-        case 0: .wet
-        case 1: .gravel
-        case 2: nil // Boost + Obstacles focus day
-        case 3: .ice
-        default: .gravel
-        }
-        let secondarySurface: SurfaceType? = switch rotation {
-        case 3: .wet
-        default: nil
+        guard pointCount > 90 else { return nil }
+        let primarySurface: SurfaceType?
+        let secondarySurface: SurfaceType?
+
+        if seed.rawValue >= 10_000_000 {
+            let rotation = abs(seed.rawValue) % 5
+            primarySurface = switch rotation {
+            case 0: .wet
+            case 1: .gravel
+            case 2: nil // Boost + Obstacles focus day
+            case 3: .ice
+            default: .gravel
+            }
+            secondarySurface = switch rotation {
+            case 3: .wet
+            default: nil
+            }
+        } else {
+            switch seed {
+            case CuratedStage.classicTouge.seed:
+                primarySurface = .wet
+                secondarySurface = nil
+            case CuratedStage.hairpinRush.seed:
+                primarySurface = .gravel
+                secondarySurface = nil
+            case CuratedStage.razorGorge.seed:
+                primarySurface = .ice
+                secondarySurface = nil
+            default:
+                return nil
+            }
         }
 
         var surfaces = Array(repeating: SurfaceType.asphalt, count: pointCount)
@@ -75,11 +94,23 @@ public extension DailyTouge {
         seed: DailySeed,
         points: [TrackPoint]
     ) -> (boostPads: [BoostPad], obstacles: [TrackObstacle]) {
-        guard seed.rawValue >= 10_000_000, points.count > 90 else {
+        guard points.count > 90 else {
             return ([], [])
         }
-        let rotation = abs(seed.rawValue) % 5
-        let includeObstacles = (rotation == 2 || rotation == 4)
+        let includeObstacles: Bool
+        if seed.rawValue >= 10_000_000 {
+            let rotation = abs(seed.rawValue) % 5
+            includeObstacles = (rotation == 2 || rotation == 4)
+        } else {
+            switch seed {
+            case CuratedStage.classicTouge.seed:
+                includeObstacles = false
+            case CuratedStage.hairpinRush.seed, CuratedStage.razorGorge.seed:
+                includeObstacles = true
+            default:
+                return ([], [])
+            }
+        }
 
         let playableStart = 32
         let playableEnd = max(playableStart + 20, points.count - 52)
@@ -146,8 +177,8 @@ public extension CampaignChapter {
     /// Representative mechanic tags introduced or featured in this chapter.
     var mechanicTags: [TrackMechanicTag] {
         switch self {
-        case .academy: return [.boostPad, .wet]
-        case .canyon: return [.boostPad]
+        case .academy: return [.boostPad, .wet, .obstacle]
+        case .canyon: return [.boostPad, .obstacle]
         case .monsoon: return [.wet, .gravel, .boostPad]
         case .gorge: return [.gravel, .obstacle, .boostPad]
         case .summit: return [.ice, .wet, .obstacle, .boostPad]

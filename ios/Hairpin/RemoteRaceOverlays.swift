@@ -123,9 +123,15 @@ struct RaceCountdownOverlay: View {
             HStack(spacing: 36) {
                 if inputSource == .phoneTilt {
                     VStack(spacing: 8) {
-                        Image(systemName: "gyroscope")
-                            .font(.system(size: 28, weight: .semibold))
-                            .foregroundStyle(palette.accentGreen)
+                        ZStack {
+                            Circle()
+                                .fill(Color.white.opacity(0.08))
+                                .frame(width: 52, height: 52)
+                                .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 1.2))
+                            Image(systemName: "gyroscope")
+                                .font(.system(size: 24, weight: .semibold))
+                                .foregroundStyle(palette.accentGreen)
+                        }
                         Text("race_tilt_hold_posture")
                             .font(.system(size: 15, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
@@ -139,9 +145,11 @@ struct RaceCountdownOverlay: View {
                     Text("\(countdownValue)")
                         .font(.system(size: 84, weight: .black, design: .monospaced))
                         .foregroundStyle(palette.accentGold)
-                    Text(inputSource == .watchRemote ? "remote_countdown_hint" : "race_ready_badge")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.9))
+                    if inputSource != .phoneTilt {
+                        Text(inputSource == .watchRemote ? "remote_countdown_hint" : "race_ready_badge")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
                 }
             }
         }
@@ -166,22 +174,32 @@ struct RemotePausedOverlay: View {
 
             VStack(spacing: 18) {
                 if isDisconnectedPause {
-                    VStack(spacing: 8) {
-                        Image(systemName: "applewatch.slash")
-                            .font(.system(size: 34, weight: .semibold))
-                            .foregroundStyle(palette.accentRed)
-
-                        Text("remote_disconnected_short")
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
-                            .foregroundStyle(palette.accentRed)
-
-                        Text("remote_disconnected_wait_hint")
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.76))
-                            .multilineTextAlignment(.center)
-                    }
-
+                    // Prototype 04 Row 05 `disconnected`: single horizontal row with pure-icon glass circles
                     HStack(spacing: 24) {
+                        HStack(spacing: 12) {
+                            ZStack {
+                                Circle()
+                                    .fill(palette.accentRed.opacity(0.16))
+                                    .frame(width: 48, height: 48)
+                                    .overlay(Circle().stroke(palette.accentRed.opacity(0.75), lineWidth: 1.4))
+                                Image(systemName: "applewatch.slash")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(palette.accentRed)
+                            }
+                            Text("remote_disconnected_short")
+                                .font(.system(size: 16, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.white)
+                        }
+
+                        PhoneGlassActionIconButton(
+                            systemName: "hand.tap.fill",
+                            iconSize: 22,
+                            diameter: 58,
+                            style: .primary(tint: palette.accentCyan, iconColor: palette.accentCyan),
+                            accessibilityKey: "remote_fallback_touch_cta",
+                            action: onFallbackToTouch
+                        )
+
                         PhoneGlassActionIconButton(
                             systemName: "xmark",
                             iconSize: 20,
@@ -190,35 +208,9 @@ struct RemotePausedOverlay: View {
                             accessibilityKey: "remote_exit",
                             action: onExit
                         )
-
-                        Button(action: onFallbackToTouch) {
-                            HStack(spacing: 7) {
-                                Image(systemName: "hand.tap.fill")
-                                    .font(.system(size: 15, weight: .bold))
-                                Text("remote_fallback_touch_cta")
-                                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                            }
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 20)
-                            .frame(height: 52)
-                            .background(palette.accentCyan, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-
-                        PhoneGlassActionIconButton(
-                            systemName: "arrow.counterclockwise",
-                            iconSize: 20,
-                            diameter: 54,
-                            style: .glass(tint: nil, iconColor: .white),
-                            accessibilityKey: "remote_restart",
-                            action: onRestart
-                        )
                     }
                 } else {
-                    Text("remote_paused_title")
-                        .font(.system(size: 18, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-
+                    // Prototype 04 Row 05 `paused`: pure icons only (no title)
                     HStack(spacing: 32) {
                         PhoneGlassActionIconButton(
                             systemName: "xmark",
@@ -253,15 +245,15 @@ struct RemotePausedOverlay: View {
             if !isDisconnectedPause && inputSource.isPhoneNative {
                 VStack {
                     Spacer()
-                    phoneModeSwitchCapsule
+                    phoneModeSwitchChips
                         .padding(.bottom, 22)
                 }
             }
         }
     }
 
-    private var phoneModeSwitchCapsule: some View {
-        HStack(spacing: 6) {
+    private var phoneModeSwitchChips: some View {
+        HStack(spacing: 10) {
             modeChip(
                 mode: .touch,
                 titleKey: "phone_mode_touch_short",
@@ -275,9 +267,6 @@ struct RemotePausedOverlay: View {
                 isActive: inputSource == .phoneTilt
             )
         }
-        .padding(4)
-        .background(Color.white.opacity(0.08), in: Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
     }
 
     private func modeChip(mode: PhoneControlMode, titleKey: LocalizedStringKey, icon: String, isActive: Bool) -> some View {
@@ -289,12 +278,13 @@ struct RemotePausedOverlay: View {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .bold))
                 Text(titleKey)
-                    .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
             }
-            .foregroundStyle(isActive ? .black : .white.opacity(0.82))
+            .foregroundStyle(isActive ? tint : .white.opacity(0.76))
             .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(isActive ? tint : Color.clear, in: Capsule())
+            .padding(.vertical, 8)
+            .background(isActive ? tint.opacity(0.16) : Color.white.opacity(0.08), in: Capsule())
+            .overlay(Capsule().stroke(isActive ? tint.opacity(0.75) : Color.white.opacity(0.22), lineWidth: 1.1))
         }
         .buttonStyle(.plain)
     }
@@ -326,129 +316,117 @@ struct RemoteResultView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                PhoneGlassCircleButton(
-                    systemName: "chevron.left",
-                    iconSize: 15,
-                    diameter: 36,
-                    accessibilityKey: "remote_back",
-                    action: onExit
-                )
+        ZStack {
+            Color.black.opacity(0.68).ignoresSafeArea()
 
-                Spacer()
-
-                Text("remote_result_nav_title")
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-
-                Spacer()
-
-                if isNewRemoteBest {
-                    PhoneGlassCapsule(strokeColor: palette.accentGold.opacity(0.7)) {
-                        Text("remote_new_best_short")
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                            .foregroundStyle(palette.accentGold)
-                    }
-                } else {
-                    Color.clear.frame(width: 36, height: 36)
-                }
-            }
-
-            HStack(spacing: 24) {
+            HStack(alignment: .center, spacing: 28) {
                 if let summary {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if isNewRemoteBest {
+                            HStack(spacing: 5) {
+                                Text("🏆")
+                                    .font(.system(size: 12))
+                                Text("remote_new_best_short")
+                                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(palette.accentGold)
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 5)
+                            .background(palette.accentGold.opacity(0.18), in: Capsule())
+                            .overlay(Capsule().stroke(palette.accentGold.opacity(0.65), lineWidth: 1))
+                        }
+
                         if summary.runMode == .timeTrial {
                             HStack(alignment: .firstTextBaseline, spacing: 14) {
                                 Text(String(format: "%.2fs", summary.elapsedTime))
-                                    .font(.system(size: 44, weight: .black, design: .monospaced))
+                                    .font(.system(size: 48, weight: .black, design: .monospaced))
                                     .monospacedDigit()
-                                    .foregroundStyle(palette.accentGold)
+                                    .foregroundStyle(.white)
 
-                                HStack(spacing: 6) {
+                                HStack(spacing: 5) {
                                     ForEach(1...3, id: \.self) { idx in
                                         Image(systemName: idx <= summary.starsEarned ? "star.fill" : "star")
                                             .font(.system(size: 20, weight: .bold))
-                                            .foregroundStyle(idx <= summary.starsEarned ? palette.accentGold : palette.secondaryText.opacity(0.4))
+                                            .foregroundStyle(idx <= summary.starsEarned ? palette.accentGold : .white.opacity(0.32))
                                     }
                                 }
-
-                                sourceBadge(summary.inputSource)
                             }
                         } else {
-                            HStack(alignment: .center, spacing: 12) {
-                                Text(summary.score.formatted(.number.grouping(.automatic)))
-                                    .font(.system(size: 44, weight: .black, design: .monospaced))
-                                    .monospacedDigit()
-                                    .foregroundStyle(palette.accentGold)
-
-                                sourceBadge(summary.inputSource)
-                            }
+                            Text(summary.score.formatted(.number.grouping(.automatic)))
+                                .font(.system(size: 52, weight: .black, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
                         }
 
-                        HStack(spacing: 10) {
-                            statBox(value: "×\(summary.maxCombo)", labelKey: "remote_stat_combo", tint: palette.accentGold)
-                            statBox(value: "\(summary.nitroCount)", labelKey: "remote_stat_nitro", tint: palette.accentCyan)
-                            statBox(value: "\(summary.maxSlipDegrees)°", labelKey: "remote_stat_slip", tint: palette.accentGreen)
+                        // Compact Prototype 04 summary line: 最高 ×5 · 擦弯心 9 · 连漂 4 · 撞墙 1
+                        Text(summaryMetricsLine(for: summary))
+                            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.82))
+
+                        HStack(spacing: 8) {
+                            sourceBadge(summary.inputSource)
+                            Text("result_source_tagged_note")
+                                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.55))
                         }
+                        .padding(.top, 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                VStack(spacing: 10) {
+                // Right column: stacked pure-icon Liquid Glass circles (Prototype 04 Row 05)
+                VStack(spacing: 14) {
                     if let onNextLevel, summary?.runMode == .timeTrial {
-                        Button(action: onNextLevel) {
-                            Text("campaign_next_level")
-                                .font(.system(size: 15, weight: .heavy, design: .rounded))
-                                .foregroundStyle(.black)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 48)
-                                .background(palette.accentGold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
+                        PhoneGlassActionIconButton(
+                            systemName: "play.fill",
+                            iconSize: 22,
+                            diameter: 60,
+                            style: .primary(tint: palette.accentGreen, iconColor: palette.accentGreen),
+                            accessibilityKey: "campaign_next_level",
+                            action: onNextLevel
+                        )
                     }
 
-                    Button(action: onPlayAgain) {
-                        Text("remote_play_again")
-                            .font(.system(size: 15, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.black)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 48)
-                            .background(palette.accentCyan, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
+                    PhoneGlassActionIconButton(
+                        systemName: "arrow.counterclockwise",
+                        iconSize: 22,
+                        diameter: 62,
+                        style: .primary(tint: palette.accentGold, iconColor: palette.accentGold),
+                        accessibilityKey: "remote_play_again",
+                        action: onPlayAgain
+                    )
+
+                    PhoneGlassActionIconButton(
+                        systemName: "chevron.left",
+                        iconSize: 20,
+                        diameter: 54,
+                        style: .glass(tint: nil, iconColor: .white),
+                        accessibilityKey: "remote_back",
+                        action: onExit
+                    )
                 }
-                .frame(width: 210)
             }
-            .frame(maxHeight: .infinity)
+            .padding(.horizontal, 36)
+            .padding(.vertical, 20)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 14)
+    }
+
+    private func summaryMetricsLine(for summary: RunSummary) -> String {
+        let comboStr = "\(String(localized: "result_metric_max_combo")) ×\(summary.maxCombo)"
+        let apexStr = "\(String(localized: "result_metric_apex")) \(summary.apexCount)"
+        let chainStr = "\(String(localized: "result_metric_chain")) \(summary.driftChainCount)"
+        let wallStr = "\(String(localized: "result_metric_wall")) \(summary.wallHitCount)"
+        return "\(comboStr) · \(apexStr) · \(chainStr) · \(wallStr)"
     }
 
     private func sourceBadge(_ source: InputSource) -> some View {
-        PhoneGlassCapsule {
+        PhoneGlassCapsule(forceDarkSurface: true) {
             Image(systemName: source.iconName)
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(source == .phoneTilt ? palette.accentGold : palette.accentCyan)
             Text(source.badgeTitleKey)
                 .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                .foregroundStyle(palette.primaryText)
+                .foregroundStyle(.white)
         }
-    }
-
-    private func statBox(value: String, labelKey: LocalizedStringKey, tint: Color) -> some View {
-        VStack(spacing: 3) {
-            Text(value)
-                .font(.system(size: 18, weight: .heavy, design: .monospaced))
-                .foregroundStyle(tint)
-            Text(labelKey)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(palette.secondaryText)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
     }
 }

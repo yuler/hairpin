@@ -83,23 +83,12 @@ struct PKTopHUD: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
             } else {
-                // Local metric (white dot)
-                HStack(spacing: 5) {
-                    Circle().fill(Color.white).frame(width: 7, height: 7)
-                    Text(metricString(for: localEngine))
-                        .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                }
-
-                Divider().frame(height: 14).overlay(Color.white.opacity(0.24))
-
-                // Clock
+                // Prototype 04 `pk-race` center HUD order: Clock | Local Score | Opponent Initial + Score
                 if winMode == .driftScore30s {
-                    Text(String(format: "%.1fs", localEngine.remainingTime))
+                    Text(formatRaceClock(localEngine.remainingTime))
                         .font(.system(size: 14, weight: .black, design: .monospaced))
                         .monospacedDigit()
-                        .foregroundStyle(localEngine.remainingTime <= 5.0 ? palette.accentRed : palette.accentGold)
+                        .foregroundStyle(localEngine.remainingTime <= 5.0 ? palette.accentRed : .white)
                 } else {
                     Text(String(format: "%.2fs", localEngine.elapsedTime))
                         .font(.system(size: 14, weight: .black, design: .monospaced))
@@ -109,13 +98,21 @@ struct PKTopHUD: View {
 
                 Divider().frame(height: 14).overlay(Color.white.opacity(0.24))
 
-                // Opponent metric (cyan dot)
-                HStack(spacing: 5) {
+                Text(metricString(for: localEngine))
+                    .font(.system(size: 14, weight: .heavy, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+
+                Divider().frame(height: 14).overlay(Color.white.opacity(0.24))
+
+                HStack(spacing: 4) {
+                    Text(opponentName.first.map { String($0).uppercased() } ?? "P")
+                        .font(.system(size: 11.5, weight: .black, design: .rounded))
+                        .foregroundStyle(palette.accentCyan.opacity(0.85))
                     Text(metricString(for: opponentEngine))
                         .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.accentCyan)
-                    Circle().fill(palette.accentCyan).frame(width: 7, height: 7)
                 }
             }
         }
@@ -124,9 +121,9 @@ struct PKTopHUD: View {
     private var rttBadgeCapsule: some View {
         let color = rttColor
         return PhoneGlassCapsule(forceDarkSurface: true, strokeColor: color.opacity(0.65)) {
-            Circle()
-                .fill(color)
-                .frame(width: 7, height: 7)
+            Image(systemName: "wifi")
+                .font(.system(size: 10.5, weight: .bold))
+                .foregroundStyle(color)
             if let rttMs {
                 Text("\(Int(rttMs.rounded()))ms")
                     .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
@@ -254,154 +251,113 @@ struct PKResultOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.76).ignoresSafeArea()
+            Color.black.opacity(0.72).ignoresSafeArea()
 
-            VStack(spacing: 14) {
-                VStack(spacing: 4) {
-                    Text(bannerTitleKey)
-                        .font(.system(size: 32, weight: .black, design: .rounded))
-                        .foregroundStyle(bannerTint)
+            HStack(alignment: .center, spacing: 28) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 6) {
+                        if outcome == .win {
+                            Text("🏆").font(.system(size: 13))
+                        }
+                        Text(bannerTitleKey)
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(bannerTint)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(bannerTint.opacity(0.18), in: Capsule())
+                    .overlay(Capsule().stroke(bannerTint.opacity(0.65), lineWidth: 1))
 
                     if opponentForfeited {
                         Text("pk_result_opponent_forfeited")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.78))
                     }
-                }
 
-                if let result {
-                    HStack(spacing: 12) {
-                        playerScoreCard(
-                            titleKey: "pk_you_label",
-                            tint: .white,
-                            score: localSlot == .host ? result.hostScore : result.guestScore,
-                            maxCombo: localSlot == .host ? result.hostMaxCombo : result.guestMaxCombo,
-                            elapsedTime: localSlot == .host ? result.hostElapsedTime : result.guestElapsedTime,
-                            progress: localSlot == .host ? result.hostProgress : result.guestProgress,
-                            finishedTrack: localSlot == .host ? result.hostFinishedTrack : result.guestFinishedTrack,
-                            winMode: result.winMode,
-                            isWinner: result.winner == localSlot
-                        )
+                    if let result {
+                        let localScore = localSlot == .host ? result.hostScore : result.guestScore
+                        let oppScore = localSlot == .host ? result.guestScore : result.hostScore
+                        let localTime = localSlot == .host ? result.hostElapsedTime : result.guestElapsedTime
+                        let oppTime = localSlot == .host ? result.guestElapsedTime : result.hostElapsedTime
+                        let localApex = localSlot == .host ? result.hostApexCount : result.guestApexCount
+                        let oppApex = localSlot == .host ? result.guestApexCount : result.hostApexCount
 
-                        playerScoreCard(
-                            titleText: opponentName,
-                            tint: palette.accentCyan,
-                            score: localSlot == .host ? result.guestScore : result.hostScore,
-                            maxCombo: localSlot == .host ? result.guestMaxCombo : result.hostMaxCombo,
-                            elapsedTime: localSlot == .host ? result.guestElapsedTime : result.hostElapsedTime,
-                            progress: localSlot == .host ? result.guestProgress : result.hostProgress,
-                            finishedTrack: localSlot == .host ? result.guestFinishedTrack : result.hostFinishedTrack,
-                            winMode: result.winMode,
-                            isWinner: result.winner == localSlot.opponent
-                        )
+                        // Side-by-side bare scores matching Prototype 04 `pk-result`
+                        HStack(alignment: .firstTextBaseline, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("pk_you_label")
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.72))
+                                Text(
+                                    result.winMode == .driftScore30s
+                                        ? localScore.formatted(.number.grouping(.automatic))
+                                        : String(format: "%.2fs", localTime)
+                                )
+                                .font(.system(size: 46, weight: .black, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                            }
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(opponentName)
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .foregroundStyle(palette.accentCyan.opacity(0.85))
+                                    .lineLimit(1)
+                                Text(
+                                    result.winMode == .driftScore30s
+                                        ? oppScore.formatted(.number.grouping(.automatic))
+                                        : String(format: "%.2fs", oppTime)
+                                )
+                                .font(.system(size: 30, weight: .heavy, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.accentCyan)
+                            }
+                        }
+
+                        // Compact collision & apex line: 碰撞 3 次 · 擦弯心 9 vs 7
+                        Text("\(String(localized: "pk_result_collisions")) \(result.collisionCount) · \(String(localized: "result_metric_apex")) \(localApex) vs \(oppApex)")
+                            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.82))
+                    }
+
+                    if localRematchReady || remoteRematchReady {
+                        Text(localRematchReady ? "pk_rematch_waiting" : "pk_rematch_opponent_ready")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.accentGold)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Subtle rollback / determinism telemetry line.
-                Text("Rollback: \(rollbackCount) (max \(maxRollbackDepth)f) · \(desyncCount == 0 ? "Sync OK" : "Desync \(desyncCount)")")
-                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.5))
-
-                HStack(spacing: 12) {
-                    Button(action: onExit) {
-                        Text("pk_exit_room")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 12)
-                            .background(Color.white.opacity(0.12), in: Capsule())
-                            .overlay(Capsule().stroke(Color.white.opacity(0.24), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-
+                // Right column: 2 stacked pure-icon Liquid Glass circles (Rematch + Exit)
+                VStack(spacing: 16) {
                     if !isOpponentDisconnected {
-                        Button(action: onRematch) {
-                            HStack(spacing: 8) {
-                                if localRematchReady {
-                                    ProgressView().controlSize(.small).tint(.black)
-                                    Text("pk_rematch_waiting")
-                                } else {
-                                    Image(systemName: "arrow.clockwise")
-                                    Text(remoteRematchReady ? "pk_rematch_opponent_ready" : "pk_rematch_action")
+                        PhoneGlassActionIconButton(
+                            systemName: "arrow.counterclockwise",
+                            iconSize: 22,
+                            diameter: 62,
+                            style: .primary(tint: palette.accentGold, iconColor: palette.accentGold),
+                            accessibilityKey: "pk_rematch_action",
+                            action: {
+                                if !localRematchReady {
+                                    onRematch()
                                 }
                             }
-                            .font(.system(size: 14, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 22)
-                            .padding(.vertical, 12)
-                            .background(palette.accentCyan, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(localRematchReady)
+                        )
+                        .opacity(localRematchReady ? 0.5 : 1.0)
                     }
+
+                    PhoneGlassActionIconButton(
+                        systemName: "xmark",
+                        iconSize: 20,
+                        diameter: 54,
+                        style: .glass(tint: nil, iconColor: .white),
+                        accessibilityKey: "pk_exit_room",
+                        action: onExit
+                    )
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 36)
             .padding(.vertical, 20)
-            .frame(maxWidth: 460)
-            .background(Color(red: 16 / 255, green: 16 / 255, blue: 20 / 255).opacity(0.95), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(bannerTint.opacity(0.45), lineWidth: 1.2))
         }
-    }
-
-    private func playerScoreCard(
-        titleKey: LocalizedStringKey? = nil,
-        titleText: String? = nil,
-        tint: Color,
-        score: Int,
-        maxCombo: Int,
-        elapsedTime: Double,
-        progress: Double,
-        finishedTrack: Bool,
-        winMode: PKWinMode,
-        isWinner: Bool
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Circle().fill(tint).frame(width: 8, height: 8)
-                if let titleKey {
-                    Text(titleKey)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(tint)
-                        .lineLimit(1)
-                } else if let titleText {
-                    Text(titleText)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(tint)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 2)
-                if isWinner {
-                    Image(systemName: "crown.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.accentGold)
-                }
-            }
-
-            if winMode == .driftScore30s {
-                Text(score.formatted(.number.grouping(.automatic)))
-                    .font(.system(size: 22, weight: .black, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Text("MAX ×\(maxCombo)")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.65))
-            } else {
-                Text(finishedTrack ? String(format: "%.2fs", elapsedTime) : "\(Int((progress * 100.0).rounded()))%")
-                    .font(.system(size: 22, weight: .black, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Text(finishedTrack ? "FINISH" : "DNF")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(finishedTrack ? palette.accentGreen : palette.accentGold)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(isWinner ? palette.accentGold.opacity(0.65) : Color.white.opacity(0.14), lineWidth: 1)
-        )
     }
 }

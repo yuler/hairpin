@@ -1996,6 +1996,23 @@
           }
         }
       }
+    },
+    "watch_nitro_double_tap_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-tap ⚡ NITRO"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双击释放 ⚡ NITRO"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

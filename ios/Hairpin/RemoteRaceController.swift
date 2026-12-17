@@ -17,6 +17,8 @@ final class RemoteRaceController {
     // Live UI telemetry mirrored from the active provider for overlay rendering.
     var leftTouchActive: Bool = false
     var rightTouchActive: Bool = false
+    var flickVisualTimer: Double = 0
+    var flickVisualSide: Int = 0 // -1 left, +1 right, 0 none
 
     // Smooth track-up camera state (eliminates sudden tangent jumps and keeps car centered).
     var cameraPosition: Vec2
@@ -94,6 +96,8 @@ final class RemoteRaceController {
         self.didReportFinish = false
         self.leftTouchActive = false
         self.rightTouchActive = false
+        self.flickVisualTimer = 0
+        self.flickVisualSide = 0
     }
 
     /// Hot-switches the active `RaceInputProvider` mid-session (e.g., Pause Touch <-> Tilt, or Watch disconnect -> Touch).
@@ -150,6 +154,14 @@ final class RemoteRaceController {
         }
     }
 
+    func updateBrakeButton(_ pressed: Bool) {
+        if let touch = inputProvider as? TouchRaceInputProvider {
+            touch.setBrakeButton(pressed)
+        } else if let tilt = inputProvider as? TiltRaceInputProvider {
+            tilt.setBrakeButton(pressed)
+        }
+    }
+
     func triggerPhoneNitro() {
         if let touch = inputProvider as? TouchRaceInputProvider {
             touch.triggerNitro()
@@ -174,6 +186,7 @@ final class RemoteRaceController {
         to now: Date,
         cameraMode: RemoteCameraMode,
         hapticsEnabled: Bool,
+        autoTriggerNitro: Bool,
         transport: any RemoteControlTransport,
         onDisconnect: @escaping @MainActor () -> Void,
         onFinish: @escaping @MainActor (RunSummary) -> Void
@@ -197,7 +210,25 @@ final class RemoteRaceController {
             return
         }
 
-        let input = inputProvider.nextFrame(dt: dt)
+        var input = inputProvider.nextFrame(dt: dt)
+        if autoTriggerNitro && engine.isNitroReady && !input.nitroBoost {
+            input = SteeringFrame(
+                steering: input.steering,
+                flickImpulse: input.flickImpulse,
+                handbrake: input.handbrake,
+                nitroBoost: true
+            )
+        }
+
+        if abs(input.flickImpulse) > 0.1 {
+            flickVisualSide = input.flickImpulse < 0 ? -1 : 1
+            flickVisualTimer = 0.55
+        } else if flickVisualTimer > 0 {
+            flickVisualTimer = max(0, flickVisualTimer - dt)
+            if flickVisualTimer == 0 {
+                flickVisualSide = 0
+            }
+        }
 
         if let cue = engine.step(input: input, dt: dt) {
             haptics.play(cue, enabled: hapticsEnabled)
@@ -254,6 +285,8 @@ final class RemoteRaceController {
                 maxSlipDegrees: baseSummary.maxSlipDegrees,
                 apexCount: baseSummary.apexCount,
                 wallTapCount: baseSummary.wallTapCount,
+                driftChainCount: baseSummary.driftChainCount,
+                wallHitCount: baseSummary.wallHitCount,
                 nitroCount: baseSummary.nitroCount,
                 mode: baseSummary.mode,
                 inputSource: activeSource,

@@ -213,6 +213,7 @@ struct RootView: View {
                         neutralRoll: neutralRoll,
                         crownSensitivityScale: store.crownSensitivityScale,
                         rollMaxDegrees: store.rollMaxDegrees,
+                        autoTriggerNitro: store.preferences.autoTriggerNitro,
                         rollMonitor: rollMonitor,
                         onRestart: {
                             refreshDailyTrackIfNeeded()

@@ -202,21 +202,21 @@ public enum CampaignCatalog {
                 .init(kind: .straight, length: 180, halfWidth: medWide),
             ]
         case 5:
-            // Lv 5: Holding the golden sweet-spot drift arc
+            // Lv 5: Holding the golden sweet-spot drift arc + early Boost Pad introduction
             segments = [
                 .init(kind: .straight, length: 160, halfWidth: medWide),
                 .init(kind: .doubleApex, length: 440, angleDegrees: 105, halfWidth: medWide),
-                .init(kind: .straight, length: 160, halfWidth: medWide),
+                .init(kind: .straight, length: 180, halfWidth: medWide, hasBoostPad: true),
                 .init(kind: .doubleApex, length: 440, angleDegrees: -105, halfWidth: medWide),
                 .init(kind: .straight, length: 200, halfWidth: medWide),
             ]
         case 6:
-            // Lv 6: Clipping the inner Apex for exit speed boost
+            // Lv 6: Clipping the inner Apex + first Water (WATER) surface grip zone
             segments = [
                 .init(kind: .straight, length: 160, halfWidth: medWide),
                 .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: std + 2),
                 .init(kind: .straight, length: 150, halfWidth: medWide),
-                .init(kind: .gentleCurve, length: 280, angleDegrees: 115, halfWidth: std + 2),
+                .init(kind: .gentleCurve, length: 280, angleDegrees: 115, halfWidth: std + 2, surface: .wet),
                 .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: std + 2),
                 .init(kind: .straight, length: 220, halfWidth: medWide),
             ]
@@ -240,11 +240,11 @@ public enum CampaignCatalog {
                 .init(kind: .straight, length: 180, halfWidth: medWide, hasBoostPad: true),
             ]
         case 9:
-            // Lv 9: Charge Nitro through bends, unleash across boost pad on the long finish straight
+            // Lv 9: First Obstacle avoidance + charge Nitro & unleash across finish boost pad
             segments = [
                 .init(kind: .straight, length: 140, halfWidth: std + 2),
                 .init(kind: .hairpin180, length: 300, angleDegrees: -135, halfWidth: std + 2),
-                .init(kind: .hairpin180, length: 300, angleDegrees: 150, halfWidth: std + 2),
+                .init(kind: .hairpin180, length: 300, angleDegrees: 150, halfWidth: std + 2, obstacleSide: 1),
                 .init(kind: .gentleCurve, length: 240, angleDegrees: -75, halfWidth: std + 2),
                 .init(kind: .straight, length: 440, halfWidth: medWide, hasBoostPad: true),
             ]
@@ -371,6 +371,9 @@ public enum CampaignCatalog {
                 break
             case .canyon:
                 segBoostPad = (idx % 3 == 1) || kind == .straight
+                if kind != .chokePoint && kind != .straight && (idx % 4 == 2) {
+                    segObstacleSide = (idx % 2 == 0) ? 1 : -1
+                }
             case .monsoon:
                 segBoostPad = (idx % 3 == 2)
                 if idx % 3 == 0 {

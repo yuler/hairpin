@@ -28,6 +28,7 @@ final class TouchRaceInputProvider: RaceInputProvider {
     private var filter: TouchSteeringFilter
     private var leftPressed: Bool = false
     private var rightPressed: Bool = false
+    private var brakeButtonPressed: Bool = false
     private var pendingNitro: Bool = false
 
     private(set) var currentSteering: Double = 0
@@ -50,6 +51,10 @@ final class TouchRaceInputProvider: RaceInputProvider {
         rightPressed = right
     }
 
+    func setBrakeButton(_ pressed: Bool) {
+        brakeButtonPressed = pressed
+    }
+
     func triggerNitro() {
         pendingNitro = true
     }
@@ -69,11 +74,18 @@ final class TouchRaceInputProvider: RaceInputProvider {
     func nextFrame(dt: Double) -> SteeringFrame {
         let nitro = pendingNitro
         pendingNitro = false
-        let frame = filter.update(
+        let baseFrame = filter.update(
             leftPressed: leftPressed,
             rightPressed: rightPressed,
             dt: dt,
             nitroBoost: nitro
+        )
+        let combinedHandbrake = baseFrame.handbrake || brakeButtonPressed
+        let frame = SteeringFrame(
+            steering: baseFrame.steering,
+            flickImpulse: baseFrame.flickImpulse,
+            handbrake: combinedHandbrake,
+            nitroBoost: baseFrame.nitroBoost
         )
         currentSteering = frame.steering
         isHandbrakeActive = frame.handbrake
@@ -84,6 +96,7 @@ final class TouchRaceInputProvider: RaceInputProvider {
         filter.reset()
         leftPressed = false
         rightPressed = false
+        brakeButtonPressed = false
         pendingNitro = false
         currentSteering = 0
         isHandbrakeActive = false
@@ -100,6 +113,7 @@ final class TiltRaceInputProvider: RaceInputProvider {
     private var filter: LandscapeTiltSteeringFilter
     private var latestTiltRadians: Double?
     private var handbrakePressed: Bool = false
+    private var brakeButtonPressed: Bool = false
     private var pendingNitro: Bool = false
     private var isRunning: Bool = false
 
@@ -122,6 +136,10 @@ final class TiltRaceInputProvider: RaceInputProvider {
         handbrakePressed = pressed
     }
 
+    func setBrakeButton(_ pressed: Bool) {
+        brakeButtonPressed = pressed
+    }
+
     func triggerNitro() {
         pendingNitro = true
     }
@@ -130,6 +148,7 @@ final class TiltRaceInputProvider: RaceInputProvider {
         guard !isRunning else { return }
         isRunning = true
         handbrakePressed = false
+        brakeButtonPressed = false
         pendingNitro = false
         filter.resetCalibration()
 
@@ -155,6 +174,7 @@ final class TiltRaceInputProvider: RaceInputProvider {
             isRunning = false
         }
         handbrakePressed = false
+        brakeButtonPressed = false
         pendingNitro = false
         isHandbrakeActive = false
         currentSteering = 0
@@ -177,7 +197,7 @@ final class TiltRaceInputProvider: RaceInputProvider {
         let frame = filter.update(
             tiltRadians: tilt,
             dt: dt,
-            handbrake: handbrakePressed,
+            handbrake: handbrakePressed || brakeButtonPressed,
             nitroBoost: nitro
         )
         let deltaDeg = Math2D.radiansToDegrees(Math2D.normalizeAngle(tilt - filter.neutralTilt))
