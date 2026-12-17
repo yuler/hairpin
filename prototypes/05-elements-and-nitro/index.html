@@ -1,0 +1,104 @@
+<!doctype html>
+<!--
+  PROTOTYPE layout board, from prototype-layout-board v1.
+  Open this file directly in a browser. Press ? on the board for mouse and keyboard controls.
+  board.js / board.css are the canvas shell; screens.js / screens*.css are this project's prototype.
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hairpin · 赛道元素视觉 &amp; 氮气加速交互 — Layout Board</title>
+  <link rel="stylesheet" href="./board.css" />
+  <link rel="stylesheet" href="./screens.css" />
+  <link rel="stylesheet" href="./screens-land.css" />
+  <link rel="stylesheet" href="./screens-extra.css" />
+</head>
+<body class="light">
+  <h1 class="board-title">Hairpin · Track Elements &amp; Nitro <span>v1</span></h1>
+
+  <!-- Icons: Lucide (ISC), inlined. -->
+  <div class="toolbar" id="toolbar" aria-label="Canvas tools">
+    <button class="icon" data-act="out" title="Zoom out (-)" aria-label="Zoom out">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+    </button>
+    <span class="zoom-label" id="zoom-label">100%</span>
+    <button class="icon" data-act="in" title="Zoom in (+)" aria-label="Zoom in">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+    </button>
+    <span class="page-label" id="page-label" hidden></span>
+    <i class="tb-sep"></i>
+    <button class="icon" data-act="fit" title="Fit to screen (F)" aria-label="Fit to screen">
+      <svg viewBox="0 0 24 24"><polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" /><line x1="14" x2="21" y1="10" y2="3" /><line x1="3" x2="10" y1="21" y2="14" /></svg>
+    </button>
+    <button class="icon" data-act="actual" title="Actual size 100% (0)" aria-label="Actual size">
+      <svg viewBox="0 0 24 24"><path d="M4 9l2.5-2V17" /><path d="M12 10h.01" /><path d="M12 14h.01" /><path d="M17.5 9 20 7v10" /></svg>
+    </button>
+    <i class="tb-sep"></i>
+    <button class="icon" data-act="nav" id="nav-btn" title="Navigate pages & pins" aria-label="Navigate pages and pins" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></svg>
+    </button>
+    <button class="icon" data-act="inline" id="inline-btn" title="Notes: pins · click to show note text inline (N)" aria-label="Toggle inline notes" aria-pressed="false">
+      <svg class="i-show" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M8 9h8" /><path d="M8 13h5" /></svg>
+      <svg class="i-hide" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M8 9h8" /><path d="M8 13h5" /><path d="m2 2 20 20" /></svg>
+    </button>
+    <button class="icon" data-act="mode" id="mode-btn" data-mode="light">
+      <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>
+      <svg class="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+    </button>
+    <button class="icon" data-act="help" title="Help (?)" aria-label="Help">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
+    </button>
+  </div>
+
+  <div class="help" id="help" role="dialog" aria-label="Controls" hidden>
+    <div class="help-desk">
+      <h2>Keys</h2>
+      <dl>
+        <dt><kbd>↑</kbd><kbd>↓</kbd> <kbd>←</kbd><kbd>→</kbd></dt><dd>Jump between pages</dd>
+        <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in / out</dd>
+        <dt><kbd>F</kbd></dt><dd>Fit to screen</dd>
+        <dt><kbd>N</kbd></dt><dd>Notes: pins / inline text</dd>
+        <dt><kbd>T</kbd></dt><dd>Light / dark board</dd>
+        <dt><kbd>?</kbd></dt><dd>Show this help</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="nav-pages" id="nav-pages" role="menu" aria-label="Pages" hidden></div>
+
+  <div class="nav-bar" id="nav-bar" role="region" aria-label="Page and pin navigation" hidden>
+    <div class="nav-variants" id="nav-variants" hidden></div>
+    <div class="nav-row">
+      <button class="icon" data-nav="prev-page" aria-label="Previous page">
+        <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <button class="nav-cur" id="nav-page-btn" data-nav="pages" aria-expanded="false">—</button>
+      <button class="icon" data-nav="next-page" aria-label="Next page">
+        <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+      <i class="tb-sep"></i>
+      <button class="icon" data-nav="prev-pin" aria-label="Previous pin">
+        <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <span class="nav-pin-label" id="nav-pin-label">#</span>
+      <button class="icon" data-nav="next-pin" aria-label="Next pin">
+        <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <main class="canvas" id="canvas">
+    <div class="board" id="board"></div>
+  </main>
+
+  <script src="./screens/tracks.js"></script>
+  <script src="./screens/helpers.js"></script>
+  <script src="./screens/elements.js"></script>
+  <script src="./screens/nitro.js"></script>
+  <script src="./screens.js"></script>
+  <script src="./board.js"></script>
+</body>
+</html>
