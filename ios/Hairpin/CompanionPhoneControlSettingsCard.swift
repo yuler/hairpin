@@ -141,6 +141,29 @@ struct CompanionPhoneControlSettingsCard: View {
 
             Divider().overlay(palette.cardStroke)
 
+            // Live Mini-Map Toggle (synced to Apple Watch)
+            Toggle(
+                isOn: Binding(
+                    get: { store.preferences.showMiniMap },
+                    set: { newValue in
+                        store.setShowMiniMap(newValue)
+                        syncManager.push(store.makeSyncPayload())
+                    }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("settings_live_minimap")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(palette.primaryText)
+                    Text("settings_live_minimap_sub")
+                        .font(.system(size: 11, weight: .regular, design: .rounded))
+                        .foregroundStyle(palette.secondaryText)
+                }
+            }
+            .tint(palette.accentGreen)
+
+            Divider().overlay(palette.cardStroke)
+
             // Touch Zone Hints Toggle
             Toggle(
                 isOn: Binding(

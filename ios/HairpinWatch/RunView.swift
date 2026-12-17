@@ -123,6 +123,7 @@ struct RunView: View {
     let chapterTheme: ChapterTheme?
     let ghostRecording: GhostRecording?
     let cosmetics: CosmeticSelection
+    let showMiniMap: Bool
     let neutralRoll: Double
     let rollMonitor: WristRollMonitor
     let onRestart: () -> Void
@@ -130,6 +131,7 @@ struct RunView: View {
     let onFinish: @MainActor (RunSummary) -> Void
 
     @State private var controller: RunSimulationController
+    @State private var miniMapData: LiveMiniMapData
     @State private var crownValue: Double = 0
     @State private var wakePolicy = ScreenWakePolicy()
     @State private var shouldRecalibrateOnResume = false
@@ -150,6 +152,7 @@ struct RunView: View {
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
         rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
         autoTriggerNitro: Bool = false,
+        showMiniMap: Bool = true,
         rollMonitor: WristRollMonitor,
         onRestart: @escaping () -> Void,
         onExit: @escaping () -> Void,
@@ -160,6 +163,7 @@ struct RunView: View {
         self.chapterTheme = chapterTheme
         self.ghostRecording = ghostRecording
         self.cosmetics = cosmetics
+        self.showMiniMap = showMiniMap
         self.neutralRoll = neutralRoll
         self.rollMonitor = rollMonitor
         self.onRestart = onRestart
@@ -177,6 +181,7 @@ struct RunView: View {
                 autoTriggerNitro: autoTriggerNitro
             )
         )
+        self._miniMapData = State(initialValue: track.makeLiveMiniMapData())
     }
 
     private var shouldMonitorKeepAwake: Bool {
@@ -229,9 +234,11 @@ struct RunView: View {
                             }
                     )
 
-                    // Safe-area-respecting floating HUD & steering gauge
+                    // Full-bleed edge-hugged floating HUD pills + optional ultra-thin right corner progress rail
                     VStack(spacing: 0) {
                         topHudBar(engine: eng, isWallAlert: isWallAlert)
+                            .padding(.top, 28)
+                            .padding(.horizontal, 10)
 
                         Spacer()
 
@@ -251,8 +258,27 @@ struct RunView: View {
                             isSweet: eng.isInSweetSpot,
                             isNitroActive: eng.isNitroActive
                         )
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 6)
                     }
+                    .ignoresSafeArea(.container, edges: [.top, .bottom])
                     .allowsHitTesting(false)
+
+                    if showMiniMap {
+                        HStack {
+                            Spacer()
+                            WatchCornerRailView(
+                                ticks: miniMapData.hairpinTicks,
+                                progress: eng.lastQuery.progress,
+                                ghostProgress: ghostProgress(for: eng)
+                            )
+                            .padding(.trailing, 3)
+                            .padding(.top, 56)
+                            .padding(.bottom, 32)
+                        }
+                        .ignoresSafeArea(.container, edges: [.top, .bottom])
+                        .allowsHitTesting(false)
+                    }
                 }
             }
 
@@ -313,6 +339,11 @@ struct RunView: View {
                 }
             }
         }
+    }
+
+    private func ghostProgress(for eng: RunEngine) -> Double? {
+        guard let frame = ghostRecording?.sample(at: eng.elapsedTime) else { return nil }
+        return track.query(point: frame.position, hintIndex: eng.car.trackSegmentIndex).progress
     }
 
     private func advanceIfActive(at date: Date) {
@@ -415,18 +446,18 @@ struct RunView: View {
 
     private func topHudBar(engine: RunEngine, isWallAlert: Bool) -> some View {
         let isBoost = engine.isApexBoostActive || engine.isNitroActive || engine.isBoostPadActive
-        let rightTag: (text: String, color: Color) = {
+        let rightBadge: (text: String, color: Color, stroke: Color?)? = {
             if isWallAlert {
-                return ("x\(engine.combo)", palette.red)
+                return ("WALL", palette.red, palette.red.opacity(0.75))
             }
             if engine.isNitroActive || engine.isBoostPadActive {
-                return ("⚡ BOOST", palette.cyan)
+                return ("⚡ BOOST", palette.cyan, palette.cyan.opacity(0.75))
             }
             if engine.isNitroReady {
-                return ("⚡ 100%", palette.cyan)
+                return ("⚡ 100%", palette.cyan, palette.cyan.opacity(0.75))
             }
             if engine.isApexBoostActive {
-                return ("APEX+", palette.cyan)
+                return ("APEX+", palette.cyan, palette.cyan.opacity(0.75))
             }
             if let surfCode = engine.activeSurface.watchShortCode {
                 let surfColor: Color = switch engine.activeSurface {
@@ -435,40 +466,58 @@ struct RunView: View {
                 case .gravel: Color(red: 0.96, green: 0.76, blue: 0.44)
                 case .ice: Color(red: 0.72, green: 0.95, blue: 1.0)
                 }
-                return (surfCode, surfColor)
+                return (surfCode, surfColor, surfColor.opacity(0.72))
             }
-            return ("x\(engine.combo)", palette.gold)
+            if engine.combo > 1 {
+                return ("×\(engine.combo)", palette.gold, palette.gold.opacity(0.65))
+            }
+            if engine.runMode == .timeTrial && !showMiniMap {
+                return ("\(Int((engine.lastQuery.progress * 100.0).rounded()))%", palette.gold, nil)
+            }
+            return nil
         }()
 
-        return HStack {
-            if engine.runMode == .timeTrial {
-                Text(HPFormat.lapTime(engine.elapsedTime))
-                    .foregroundStyle(isBoost ? palette.cyan : palette.primaryText)
-                Spacer()
-                Text("\(Int((engine.lastQuery.progress * 100.0).rounded()))%")
-                    .foregroundStyle(palette.gold)
-                Spacer()
-                Text(rightTag.text)
-                    .foregroundStyle(rightTag.color)
-            } else {
-                Text(HPFormat.seconds(engine.remainingTime))
-                    .foregroundStyle(palette.cyan)
-                Spacer()
-                Text(HPFormat.score(engine.score))
-                    .foregroundStyle(palette.primaryText)
-                Spacer()
-                Text(rightTag.text)
-                    .foregroundStyle(rightTag.color)
+        return HStack(spacing: 6) {
+            // Left floating pill: elapsed time (Time Trial) or remaining time + score (30s Score Attack).
+            HStack(spacing: 5) {
+                if engine.runMode == .timeTrial {
+                    Text(HPFormat.lapTime(engine.elapsedTime))
+                        .foregroundStyle(isBoost ? palette.cyan : palette.primaryText)
+                } else {
+                    Text(HPFormat.seconds(engine.remainingTime))
+                        .foregroundStyle(palette.cyan)
+                    Rectangle()
+                        .fill(Color.white.opacity(0.24))
+                        .frame(width: 1, height: 9)
+                    Text(HPFormat.score(engine.score))
+                        .foregroundStyle(palette.primaryText)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(Color(red: 14 / 255, green: 16 / 255, blue: 22 / 255).opacity(0.72), in: Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(Color.white.opacity(0.16), lineWidth: 1)
+            )
+
+            Spacer(minLength: 4)
+
+            // Right floating pill: Boost / Surface / Combo>1 / fallback % (hidden when idle).
+            if let badge = rightBadge {
+                Text(badge.text)
+                    .foregroundStyle(badge.color)
+                    .padding(.horizontal, 8)
+                    .frame(height: 20)
+                    .background(Color(red: 14 / 255, green: 16 / 255, blue: 22 / 255).opacity(0.72), in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(badge.stroke ?? Color.white.opacity(0.16), lineWidth: 1)
+                    )
             }
         }
-        .font(.system(size: 10, weight: .bold, design: .monospaced))
+        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
         .monospacedDigit()
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .background(palette.barBackground.opacity(0.78))
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.hairline).frame(height: 1)
-        }
     }
 
     private var watchNitroReadyPill: some View {
@@ -569,7 +618,7 @@ struct RunView: View {
     }
 
     private func steeringBar(steering: Double, isWallAlert: Bool, isSweet: Bool, isNitroActive: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Text("L")
             GeometryReader { geo in
                 let w = max(20, geo.size.width)
@@ -584,7 +633,7 @@ struct RunView: View {
 
                     // Golden 20°-55° sweet-spot highlight zone
                     Capsule()
-                        .fill(palette.gold.opacity(isSweet ? 0.70 : 0.40))
+                        .fill(palette.gold.opacity(isSweet ? 0.72 : 0.44))
                         .frame(width: sweetWidth, height: 5)
                         .offset(x: sweetOffset)
 
@@ -599,14 +648,15 @@ struct RunView: View {
             .frame(height: 12)
             Text("R")
         }
-        .font(.system(size: 9, weight: .bold, design: .monospaced))
+        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
         .foregroundStyle(palette.sub)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 4)
-        .background(palette.barBackground.opacity(0.78))
-        .overlay(alignment: .top) {
-            Rectangle().fill(palette.hairline).frame(height: 1)
-        }
+        .padding(.horizontal, 9)
+        .frame(height: 20)
+        .background(Color(red: 14 / 255, green: 16 / 255, blue: 22 / 255).opacity(0.74), in: Capsule())
+        .overlay(
+            Capsule()
+                .stroke(Color.white.opacity(0.14), lineWidth: 1)
+        )
     }
 
     // 60fps Canvas renderer moved to sibling file: RunStageRenderer.swift

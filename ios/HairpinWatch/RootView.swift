@@ -144,6 +144,10 @@ struct RootView: View {
                             store.setControlMode(mode)
                             syncManager.push(store.makeSyncPayload())
                         },
+                        onToggleMiniMap: { enabled in
+                            store.setShowMiniMap(enabled)
+                            syncManager.push(store.makeSyncPayload())
+                        },
                         onSelectCosmetics: { cosmetics in
                             store.setCosmetics(cosmetics)
                             syncManager.push(store.makeSyncPayload())
@@ -214,6 +218,7 @@ struct RootView: View {
                         crownSensitivityScale: store.crownSensitivityScale,
                         rollMaxDegrees: store.rollMaxDegrees,
                         autoTriggerNitro: store.preferences.autoTriggerNitro,
+                        showMiniMap: store.preferences.showMiniMap,
                         rollMonitor: rollMonitor,
                         onRestart: {
                             refreshDailyTrackIfNeeded()

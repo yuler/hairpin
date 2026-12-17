@@ -24,6 +24,7 @@ struct PKRaceView: View {
     @State private var showOnboardingHints: Bool = false
     @State private var finalResult: PKMatchResult?
     @State private var opponentForfeited: Bool = false
+    @State private var miniMapData: LiveMiniMapData
 
     init(
         initialConfig: PKMatchLaunchConfig,
@@ -34,14 +35,14 @@ struct PKRaceView: View {
         self.matchManager = matchManager
         self.store = store
         self.onExit = onExit
-        self._config = State(initialValue: initialConfig)
-        self._controller = State(
-            initialValue: PKRaceController(
-                config: initialConfig,
-                preferences: store.preferences,
-                cameraMode: store.remoteCameraMode
-            )
+        let ctrl = PKRaceController(
+            config: initialConfig,
+            preferences: store.preferences,
+            cameraMode: store.remoteCameraMode
         )
+        self._config = State(initialValue: initialConfig)
+        self._miniMapData = State(initialValue: ctrl.localEngine.track.makeLiveMiniMapData())
+        self._controller = State(initialValue: ctrl)
     }
 
     private var darkPalette: CompanionPalette { CompanionPalette(isDark: true) }
@@ -154,6 +155,25 @@ struct PKRaceView: View {
                             )
                             .padding(.bottom, 12)
                         }
+                    }
+
+                    if store.showMiniMap && (phase == .running || phase == .countdown) {
+                        VStack {
+                            HStack {
+                                Spacer()
+                                RaceMiniMapView(
+                                    data: miniMapData,
+                                    playerWorldPosition: controller.localEngine.car.position,
+                                    progress: controller.localEngine.lastQuery.progress,
+                                    isCountdown: phase == .countdown,
+                                    opponentWorldPosition: controller.opponentEngine.car.position
+                                )
+                            }
+                            Spacer()
+                        }
+                        .padding(.top, 56)
+                        .padding(.trailing, 18)
+                        .allowsHitTesting(false)
                     }
                 }
             }
@@ -336,6 +356,7 @@ struct PKRaceView: View {
                 preferences: store.preferences,
                 cameraMode: store.remoteCameraMode
             )
+            miniMapData = controller.localEngine.track.makeLiveMiniMapData()
             startCountdown()
         }
     }

@@ -1,0 +1,462 @@
+/* 06-minimap-and-watch-hud · Live Mini Map (iPhone & Watch) + Watch RunView Top/Bottom HUD Redesign */
+
+/* Compact lower-corner touch steering zones */
+.l-zone {
+  top: auto;
+  bottom: 16px;
+  height: 50%;
+  width: 18%;
+  border-radius: 18px;
+}
+.l-zone.left { left: 10px; }
+.l-zone.right { right: 10px; }
+.l-zone .l-chev { font-size: 32px; }
+
+/* iPhone Top HUD */
+.l-hud-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.l-hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.surf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(10, 12, 18, 0.78);
+  backdrop-filter: blur(12px);
+}
+.surf-pill.wet { color: #57c7ff; border: 1.2px solid rgba(87, 199, 255, 0.8); }
+.surf-pill.gravel { color: #f5c270; border: 1.2px solid rgba(245, 194, 112, 0.8); }
+.surf-pill.ice { color: #b8f2ff; border: 1.2px solid rgba(184, 242, 255, 0.85); }
+
+/* iPhone Bottom Telemetry Dock */
+.l-bottom-dock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.l-telem-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 12px;
+  width: 224px;
+  border-radius: 15px;
+  background: rgba(0, 0, 0, 0.70);
+  border: 1.1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+.l-telem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.l-steer-inline {
+  position: relative;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.l-steer-inline .l-steer-sweet { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: rgba(251, 191, 36, 0.42); }
+.l-steer-inline .l-steer-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255, 255, 255, 0.38); }
+.l-steer-inline .l-steer-thumb {
+  position: absolute;
+  top: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #fbbf24;
+  transform: translateX(-50%);
+}
+.nitro-fab {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(12, 14, 20, 0.72);
+  border: 1.2px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.78);
+  flex-shrink: 0;
+}
+.nitro-fab .nf-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.nitro-fab .nf-bolt { font-size: 14px; line-height: 1; }
+.nitro-fab .nf-txt { font-size: 8.5px; font-weight: 900; }
+.brake-fab {
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: rgba(12, 14, 20, 0.72);
+  border: 1.2px solid rgba(248, 113, 113, 0.45);
+  color: rgba(254, 202, 202, 0.9);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  flex-shrink: 0;
+}
+.brake-fab .bf-txt { font-size: 8px; font-weight: 900; }
+
+/* iPhone Live Mini Map — Dark Glass Card (Right Upper-Middle, non-interactive) */
+.mm-iphone-card {
+  position: absolute;
+  top: 56px;
+  right: 18px;
+  z-index: 6;
+  width: 62px;
+  height: 168px;
+  border-radius: 16px;
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px 5px;
+  pointer-events: none;
+}
+.mm-iphone-card svg {
+  width: 52px;
+  height: 142px;
+  display: block;
+}
+.mm-iphone-foot {
+  margin-top: 1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: rgba(251, 191, 36, 0.92);
+  letter-spacing: 0.3px;
+}
+
+/* iPhone Countdown Overlay */
+.l-countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 5, 8, 0.34);
+  pointer-events: none;
+}
+.l-countdown-num {
+  font-size: 86px;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #fbbf24;
+  line-height: 1;
+  text-shadow: 0 0 36px rgba(251, 191, 36, 0.55);
+}
+.l-countdown-sub {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+  letter-spacing: 1px;
+}
+
+/* Apple Watch Stage */
+.w-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #050507;
+  color: #ffffff;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", system-ui, sans-serif;
+}
+.w-real-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+/* Highlight guides for Before screenshot */
+.w-gap-callout {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  border: 1.2px dashed rgba(248, 113, 113, 0.85);
+  background: rgba(248, 113, 113, 0.14);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 6;
+}
+.w-gap-tag {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 7.5px;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #fca5a5;
+  background: rgba(0, 0, 0, 0.76);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+/* Watch BEFORE (legacy safe-area pushed HUD) */
+.w-clock {
+  position: absolute;
+  top: 7px;
+  right: 12px;
+  z-index: 6;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.w-pause-old {
+  position: absolute;
+  top: 5px;
+  left: 10px;
+  z-index: 6;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(24, 26, 32, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.w-pause-old svg { width: 10px; height: 10px; fill: #fff; }
+.w-top-old {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(10, 12, 16, 0.80);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+.w-bottom-old {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  background: rgba(10, 12, 16, 0.80);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Watch AFTER (Expanded Viewport + System Clock Safe + Floating Pills + Borderless Mini Map) */
+.w-pause-new {
+  position: absolute;
+  top: 5px;
+  left: 10px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(14, 16, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.w-pause-new svg { width: 9px; height: 9px; fill: #fff; }
+.w-top-new {
+  position: absolute;
+  top: 28px;
+  left: 10px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.w-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(14, 16, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+}
+.w-hud-pill.boost {
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+}
+.w-hud-sep {
+  width: 1px;
+  height: 9px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Watch Ultra-Thin Edge Corner Progress Rail (Right Bezel, ~14px total) */
+.mm-watch-rail {
+  position: absolute;
+  top: 56px;
+  right: 3px;
+  z-index: 5;
+  width: 14px;
+  height: 118px;
+  pointer-events: none;
+  opacity: 0.88;
+}
+.mm-watch-rail svg {
+  width: 14px;
+  height: 118px;
+  display: block;
+}
+
+/* Watch Bottom Floating Sweet-Spot Capsule (Lowered to 6pt from bottom bezel) */
+.w-bottom-new {
+  position: absolute;
+  bottom: 6px;
+  left: 16px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(14, 16, 22, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.58);
+}
+.w-steer-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  position: relative;
+}
+.w-steer-bar .w-sweet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.52);
+}
+.w-steer-bar .w-thumb {
+  position: absolute;
+  top: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #fbbf24;
+  box-shadow: 0 0 6px #fbbf24;
+  transform: translateX(-50%);
+}
+
+/* Watch Settings List */
+.w-settings {
+  padding: 30px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  box-sizing: border-box;
+}
+.w-settings-title {
+  position: absolute;
+  top: 7px;
+  left: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fbbf24;
+}
+.w-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+}
+.w-set-row.highlight {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(251, 191, 36, 0.10);
+}
+.w-toggle {
+  width: 26px;
+  height: 15px;
+  border-radius: 999px;
+  background: #30d158;
+  position: relative;
+  flex-shrink: 0;
+}
+.w-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: #fff;
+}
+.w-toggle.off { background: rgba(255, 255, 255, 0.22); }
+.w-toggle.off::after { right: auto; left: 2px; }

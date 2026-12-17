@@ -37,6 +37,7 @@ final class CompanionStore {
     var controlMode: ControlMode { preferences.controlMode }
     var phoneControlMode: PhoneControlMode { preferences.phoneControlMode }
     var autoTriggerNitro: Bool { preferences.autoTriggerNitro }
+    var showMiniMap: Bool { preferences.showMiniMap }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.preferencesKey),
@@ -238,6 +239,13 @@ final class CompanionStore {
     func setAutoTriggerNitro(_ enabled: Bool) {
         guard preferences.autoTriggerNitro != enabled else { return }
         preferences.autoTriggerNitro = enabled
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setShowMiniMap(_ enabled: Bool) {
+        guard preferences.showMiniMap != enabled else { return }
+        preferences.showMiniMap = enabled
         preferences.updatedAt = Date().timeIntervalSince1970
         persistPreferences()
     }

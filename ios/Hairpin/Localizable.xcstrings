@@ -3445,6 +3445,40 @@
         }
       }
     },
+    "settings_live_minimap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Mini-Map"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时小地图"
+          }
+        }
+      }
+    },
+    "settings_live_minimap_sub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show track silhouette, sharp hairpins, and rivals (synced with Watch)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示全程路线、急弯与对手位置（双端同步）"
+          }
+        }
+      }
+    },
     "pk_create_nav_title": {
       "extractionState": "manual",
       "localizations": {

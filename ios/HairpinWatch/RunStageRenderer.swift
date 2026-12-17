@@ -295,7 +295,7 @@ enum RunStageRenderer {
     ) {
         let isLeft = turnDirection < 0
         let baseX: CGFloat = isLeft ? size.width * 0.34 : size.width * 0.66
-        let baseY: CGFloat = max(56, size.height * 0.25)
+        let baseY: CGFloat = max(64, size.height * 0.27)
         let dir: CGFloat = isLeft ? -1 : 1
 
         for offsetIndex in 0..<2 {
