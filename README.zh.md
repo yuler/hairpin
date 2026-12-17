@@ -2,9 +2,17 @@
   <img src="assets/logo-rounded.png" alt="Hairpin logo" width="128" />
 </p>
 
-# Hairpin
+<h1 align="center">Hairpin</h1>
 
-[English](README.md) | [简体中文](README.zh.md)
+<p align="center">
+  <a href="https://hairpin.yuler.dev"><img src="https://img.shields.io/badge/Website-hairpin.yuler.dev-000000?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
+  <img src="https://img.shields.io/badge/SwiftUI_%2F_SpriteKit-F05138?style=flat-square&logo=swift&logoColor=white" alt="SwiftUI / SpriteKit" />
+  <a href="https://github.com/yuler/hairpin/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/yuler/hairpin/pages.yml?branch=main&style=flat-square&label=Website%20Deploy" alt="Website Deploy" /></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> | <a href="README.zh.md">简体中文</a>
+</p>
 
 **一款以 Apple Watch 为核心的极简 OLED 漂移小游戏：用数码表冠或单手旋腕切过连续发卡弯，用 Taptic Engine 感受轮胎抓地力，抬腕 30 秒来一把纯粹的漂移心流。**
 
@@ -89,24 +97,7 @@
 
 ## 路线图（Roadmap）
 
-### Phase 1 — 手表端核心 MVP（当前焦点）
-- [x] **UI 布局原型看板：** 已定稿单方案（[`prototypes/01-mvp`](prototypes/01-mvp/index.html)，可通过 `mise run prototypes` 预览）
-- [ ] **2D 侧滑物理引擎：** 4 变量确定性模型 + 甜点区吸附算法
-- [ ] **表冠精控模式：** 阻尼自动回正 + 关闭默认棘轮震动 + 自定义 Taptic Engine 分层反馈 + 轻点手刹
-- [ ] **纯单手旋腕模式：** 起跑 `(0, 0)` 零点校准 + ±25° 小角度满舵 + 快速甩腕自动起漂
-- [ ] **每日山道（Daily Touge）：** 固定种子 30 秒弯道生成 + 动态前瞻镜头 + 撞墙不中断计分闭环
-
-### Phase 2 — iPhone 协同与留存（远期）
-- [ ] **轻量轨迹同步：** 通过 `WatchConnectivity` 仅同步 2–5 KB 操控种子，iPhone 用同套确定性引擎重演导出**胎痕艺术海报**与 60fps 竖屏回放视频
-- [ ] **车库、手感调校与表盘复杂功能（WidgetKit）：** 调参同步至手表、表盘直达今日发车格、每日幽灵车（Daily Ghost）与手绘赛道工坊
-
-### Phase 3 — 局域网双设备玩法（远期）
-- [ ] **低延迟 LAN UDP 架构：** Bonjour 房间发现（`_hairpin._udp`）+ 16 字节 30–60Hz UDP 操控包（5–15ms 延迟）
-- [ ] **桌面手柄派对模式**（1–4 块手表控 iPhone/iPad 大屏）与**双人合体模式**（手表打方向 + iPhone 线性油门/离合弹射/手刹）
-
-### Phase 4 — 跨网联机追走与网页大屏（远期）
-- [ ] 轻量 WebSocket / UDP 中继服务端 + 20Hz 状态同步与插值
-- [ ] 2–4 人领漂/追漂（Online Tandem）与手表/手机混排、浏览器网页版大屏房间
+完整开发进度、已完成里程碑与待办事项请查看 [TODO.md](TODO.md)。
 
 ---
 

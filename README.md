@@ -2,9 +2,17 @@
   <img src="assets/logo-rounded.png" alt="Hairpin logo" width="128" />
 </p>
 
-# Hairpin
+<h1 align="center">Hairpin</h1>
 
-[English](README.md) | [简体中文](README.zh.md)
+<p align="center">
+  <a href="https://hairpin.yuler.dev"><img src="https://img.shields.io/badge/Website-hairpin.yuler.dev-000000?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
+  <img src="https://img.shields.io/badge/SwiftUI_%2F_SpriteKit-F05138?style=flat-square&logo=swift&logoColor=white" alt="SwiftUI / SpriteKit" />
+  <a href="https://github.com/yuler/hairpin/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/yuler/hairpin/pages.yml?branch=main&style=flat-square&label=Website%20Deploy" alt="Website Deploy" /></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> | <a href="README.zh.md">简体中文</a>
+</p>
 
 **A minimalist OLED drift game built for Apple Watch: carve consecutive hairpins with the Digital Crown or one-handed wrist roll, feel tire grip through the Taptic Engine, and enjoy pure 30-second drift flow straight from your wrist.**
 
@@ -89,24 +97,7 @@ Before writing watchOS code, six key hardware and OS risks were evaluated along 
 
 ## Roadmap
 
-### Phase 1 — Watch Core MVP *(Current Focus)*
-- [x] **UI Layout Prototype Board:** Finalized single-variant layout ([`prototypes/01-mvp`](prototypes/01-mvp/index.html), preview via `mise run prototypes`)
-- [ ] **2D Slip-Angle Physics Engine:** 4-variable deterministic model + sweet-spot assist
-- [ ] **Crown Precision Mode:** Damped auto-centering + disabled system clicks + layered Taptic Engine feedback + tap handbrake
-- [ ] **One-Handed Roll Mode:** Launch `(0, 0)` calibration + ±25° full lock + flick-to-drift
-- [ ] **Daily Touge:** Seeded 30s track generator + look-ahead camera + no-interrupt scoring loop
-
-### Phase 2 — iPhone Companion & Retention *(Future)*
-- [ ] **Lightweight Replay Sync:** Transfer only 2–5 KB of deterministic input seeds via `WatchConnectivity` so iPhone replays them locally to export **Drift Trace Posters** and 60fps vertical highlight clips
-- [ ] **Garage, Tuning & Complications:** Sync tuning sliders to Watch, launch directly from a WidgetKit complication, race Daily Ghosts, and draw custom tracks in Track Studio
-
-### Phase 3 — Local LAN Multiplayer & Co-Op *(Future)*
-- [ ] **Low-Latency LAN UDP:** Bonjour discovery (`_hairpin._udp`) + 16-byte 30–60Hz UDP input packets (5–15ms latency)
-- [ ] **Tabletop Party Mode** (1–4 watches controlling an iPhone/iPad screen) & **Co-Op Two-Player Mode** (Watch steers + iPhone controls throttle/clutch/handbrake)
-
-### Phase 4 — Online Tandem & Web Big Screen *(Future)*
-- [ ] Lightweight WebSocket/UDP relay with 20Hz state sync and client-side interpolation
-- [ ] 2–4 player Lead/Chase tandem rooms supporting mixed Watch + iPhone touch players and browser big-screen hosts
+See [TODO.md](TODO.md) for the full roadmap, completed milestones, and upcoming tasks.
 
 ---
 
