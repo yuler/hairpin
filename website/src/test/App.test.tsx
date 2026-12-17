@@ -46,8 +46,9 @@ describe('Hairpin Website', () => {
     expect(window.localStorage.getItem('hairpin.website.locale')).toBe('zh')
   })
 
-  it('opens Video Demo dialog with Remotion Player and TestFlight placeholder dialog', async () => {
+  it('opens Video Demo dialog with Remotion Player and TestFlight invite link', async () => {
     const user = userEvent.setup()
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: /Watch Demo Video/i }))
@@ -58,7 +59,13 @@ describe('Hairpin Website', () => {
     expect(screen.queryByTestId('remotion-player-container')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /TestFlight \(iOS\)/i }))
-    expect(screen.getByText('TestFlight Beta Coming Soon')).toBeInTheDocument()
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://testflight.apple.com/join/4j9VHNrr',
+      '_blank',
+      'noopener,noreferrer',
+    )
+    expect(screen.queryByText('TestFlight Beta Coming Soon')).not.toBeInTheDocument()
+    openSpy.mockRestore()
   })
 
   it('expands first FAQ item by default and toggles another item on click', async () => {
