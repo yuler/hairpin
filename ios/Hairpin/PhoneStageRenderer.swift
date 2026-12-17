@@ -1,7 +1,7 @@
 import HairpinKit
 import SwiftUI
 
-/// Pure 60fps portrait-first Canvas renderer for the iPhone Remote Control race stage.
+/// Pure 60fps landscape-first Canvas renderer for the unified iPhone race stage.
 /// Supports smooth track-up rotation and continuous zoom interpolation between Close and Overview modes.
 enum PhoneStageRenderer {
     static func drawStage(
@@ -17,10 +17,18 @@ enum PhoneStageRenderer {
         cameraWorldRotation: Double,
         cameraZoomNormalized: Double
     ) {
-        let closeScale = max(1.55, min(size.width / 195.0, 2.05))
-        let overviewScale = max(0.92, min(size.width / 335.0, 1.22))
+        let isLandscape = size.width > size.height
+        let referenceSpan = min(size.width, size.height)
+        let closeScale = isLandscape
+            ? max(1.45, min(referenceSpan / 210.0, 1.95))
+            : max(1.55, min(size.width / 195.0, 2.05))
+        let overviewScale = isLandscape
+            ? max(0.88, min(referenceSpan / 335.0, 1.18))
+            : max(0.92, min(size.width / 335.0, 1.22))
         let scale = CGFloat(Math2D.lerp(Double(closeScale), Double(overviewScale), t: cameraZoomNormalized))
-        let anchorYRatio = CGFloat(Math2D.lerp(0.62, 0.56, t: cameraZoomNormalized))
+        let anchorYRatio = isLandscape
+            ? CGFloat(Math2D.lerp(0.60, 0.54, t: cameraZoomNormalized))
+            : CGFloat(Math2D.lerp(0.62, 0.56, t: cameraZoomNormalized))
         let screenAnchor = CGPoint(x: size.width * 0.5, y: size.height * anchorYRatio)
 
         let cosR = cos(cameraWorldRotation)
@@ -46,8 +54,8 @@ enum PhoneStageRenderer {
         let pts = engine.track.points
         guard pts.count >= 2 else { return }
         let idx = engine.car.trackSegmentIndex
-        let startIdx = max(0, idx - 54)
-        let endIdx = min(pts.count - 1, idx + 128)
+        let startIdx = max(0, idx - 64)
+        let endIdx = min(pts.count - 1, idx + 148)
 
         let roadWallColor = chapterTheme.map {
             Color(red: $0.rail.r, green: $0.rail.g, blue: $0.rail.b, opacity: $0.rail.a)
@@ -270,7 +278,7 @@ enum PhoneStageRenderer {
         ctx.stroke(path, with: .color(tint.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5 * scale, dash: [4 * scale, 3 * scale]))
     }
 
-    private static func drawBoostPad(
+    static func drawBoostPad(
         context: GraphicsContext,
         pad: BoostPad,
         scale: CGFloat,
@@ -290,7 +298,7 @@ enum PhoneStageRenderer {
         }
     }
 
-    private static func drawCheckeredGate(
+    static func drawCheckeredGate(
         context: GraphicsContext,
         point: TrackPoint,
         toScreen: (Vec2) -> CGPoint
@@ -316,7 +324,7 @@ enum PhoneStageRenderer {
         }
     }
 
-    private static func drawCar(
+    static func drawCar(
         context: GraphicsContext,
         center: CGPoint,
         heading: Double,
@@ -371,7 +379,7 @@ enum PhoneStageRenderer {
         ctx.fill(Path(roundedRect: rightTail, cornerRadius: 1 * scale), with: .color(tailColor))
     }
 
-    private static func drawNitroSpeedLines(
+    static func drawNitroSpeedLines(
         context: GraphicsContext,
         size: CGSize,
         elapsed: Double,
@@ -388,17 +396,20 @@ enum PhoneStageRenderer {
         }
     }
 
-    private static func drawCornerChevrons(
+    static func drawCornerChevrons(
         context: GraphicsContext,
         size: CGSize,
         turnDirection: Double,
         color: Color
     ) {
+        let isLandscape = size.width > size.height
         let isRight = turnDirection > 0
-        let xEdge: CGFloat = isRight ? size.width - 26 : 26
+        let edgeInset: CGFloat = isLandscape ? 46 : 26
+        let xEdge: CGFloat = isRight ? size.width - edgeInset : edgeInset
         let dir: CGFloat = isRight ? 1 : -1
+        let startY = size.height * (isLandscape ? 0.34 : 0.26)
         for i in 0..<3 {
-            let cy = size.height * 0.26 + CGFloat(i) * 20
+            let cy = startY + CGFloat(i) * 18
             var chevron = Path()
             chevron.move(to: CGPoint(x: xEdge - dir * 8, y: cy - 7))
             chevron.addLine(to: CGPoint(x: xEdge + dir * 2, y: cy))

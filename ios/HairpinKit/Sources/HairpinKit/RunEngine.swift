@@ -44,6 +44,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let wallTapCount: Int
     public let nitroCount: Int
     public let mode: ControlMode
+    public let inputSource: InputSource
     public let runMode: RunMode
     public let elapsedTime: Double
     public let starsEarned: Int
@@ -51,7 +52,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
     public let ghost: GhostRecording?
 
     private enum CodingKeys: String, CodingKey {
-        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, runMode, elapsedTime, starsEarned, trace, ghost
+        case seed, score, maxCombo, maxSlipDegrees, apexCount, wallTapCount, nitroCount, mode, inputSource, runMode, elapsedTime, starsEarned, trace, ghost
     }
 
     public init(
@@ -63,6 +64,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
         wallTapCount: Int,
         nitroCount: Int = 0,
         mode: ControlMode,
+        inputSource: InputSource? = nil,
         runMode: RunMode = .scoreAttack30s,
         elapsedTime: Double = RunEngine.runDuration,
         starsEarned: Int = 0,
@@ -77,6 +79,7 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.wallTapCount = wallTapCount
         self.nitroCount = nitroCount
         self.mode = mode
+        self.inputSource = inputSource ?? InputSource.watchStandalone(mode: mode)
         self.runMode = runMode
         self.elapsedTime = elapsedTime
         self.starsEarned = starsEarned
@@ -94,6 +97,8 @@ public struct RunSummary: Sendable, Equatable, Codable {
         self.wallTapCount = try container.decode(Int.self, forKey: .wallTapCount)
         self.nitroCount = try container.decodeIfPresent(Int.self, forKey: .nitroCount) ?? 0
         self.mode = try container.decode(ControlMode.self, forKey: .mode)
+        self.inputSource = try container.decodeIfPresent(InputSource.self, forKey: .inputSource)
+            ?? InputSource.watchStandalone(mode: self.mode)
         self.runMode = try container.decodeIfPresent(RunMode.self, forKey: .runMode) ?? .scoreAttack30s
         self.elapsedTime = try container.decodeIfPresent(Double.self, forKey: .elapsedTime) ?? RunEngine.runDuration
         self.starsEarned = try container.decodeIfPresent(Int.self, forKey: .starsEarned) ?? 0
@@ -105,6 +110,10 @@ public struct RunSummary: Sendable, Equatable, Codable {
 /// Orchestrates a complete Daily Touge (30s) or Campaign Time Trial run: physics, scoring,
 /// combos, Apex Exit Boost, skid/spark ring buffers, look-ahead camera, and throttled haptics.
 public struct RunEngine: Sendable {
+    public static let fixedSimulationRateHz: Int = FixedTimestep.simulationRateHz
+    public static let fixedStepDt: Double = FixedTimestep.stepDt
+    public static let physicsVersion: UInt16 = FixedTimestep.physicsVersion
+
     public static let runDuration: Double = 30.0
     public static let maxTimeTrialDuration: Double = 180.0
     public static let nitroDuration: Double = 1.5
@@ -119,11 +128,13 @@ public struct RunEngine: Sendable {
 
     public let track: DailyTouge
     public let mode: ControlMode
+    public let inputSource: InputSource
     public let runMode: RunMode
     public let starThresholds: StarThresholds?
     public let physicsConfig: DriftPhysicsConfig
 
     public private(set) var car: CarState
+    public private(set) var tick: UInt32 = 0
     public private(set) var elapsedTime: Double = 0
     public private(set) var isFinished: Bool = false
 
@@ -205,13 +216,16 @@ public struct RunEngine: Sendable {
     public init(
         track: DailyTouge,
         mode: ControlMode,
+        inputSource: InputSource? = nil,
         runMode: RunMode = .scoreAttack30s,
         starThresholds: StarThresholds? = nil,
         physicsConfig: DriftPhysicsConfig = .default,
-        hapticInterval: Double = 0.095
+        hapticInterval: Double = 0.095,
+        initialLateralOffset: Double = 0
     ) {
         self.track = track
         self.mode = mode
+        self.inputSource = inputSource ?? InputSource.watchStandalone(mode: mode)
         self.runMode = runMode
         self.starThresholds = starThresholds
         self.physicsConfig = physicsConfig
@@ -226,8 +240,11 @@ public struct RunEngine: Sendable {
             curvature: 0
         )
         let startHeading = startPoint.tangent.angle
+        let maxStartOffset = max(0, startPoint.halfWidth - physicsConfig.carHalfWidth - 1.0)
+        let clampedOffset = Math2D.clamp(initialLateralOffset, min: -maxStartOffset, max: maxStartOffset)
+        let startPosition = startPoint.position + startPoint.normal * clampedOffset
         self.car = CarState(
-            position: startPoint.position,
+            position: startPosition,
             carHeading: startHeading,
             velocityAngle: startHeading,
             slipAngle: 0,
@@ -235,7 +252,15 @@ public struct RunEngine: Sendable {
             speed: 86.0,
             trackSegmentIndex: 0
         )
-        self.lastQuery = track.query(point: startPoint.position, hintIndex: 0)
+        self.lastQuery = track.query(point: startPosition, hintIndex: 0)
+    }
+
+    /// Steps the run forward by one exact fixed 60Hz tick and increments `tick`.
+    @discardableResult
+    public mutating func stepFixed(input: SteeringFrame) -> HapticCue? {
+        guard !isFinished else { return nil }
+        tick &+= 1
+        return step(input: input, dt: Self.fixedStepDt)
     }
 
     /// Steps the 30-second run forward by `dt` seconds and returns any emitted haptic cue.
@@ -412,11 +437,15 @@ public struct RunEngine: Sendable {
 
         switch runMode {
         case .scoreAttack30s:
-            if elapsedTime >= Self.runDuration {
+            if elapsedTime >= Self.runDuration - 1e-9 {
+                elapsedTime = Self.runDuration
                 isFinished = true
             }
         case .timeTrial:
-            if result.query.isPastFinish || elapsedTime >= Self.maxTimeTrialDuration {
+            if result.query.isPastFinish || elapsedTime >= Self.maxTimeTrialDuration - 1e-9 {
+                if elapsedTime >= Self.maxTimeTrialDuration - 1e-9 {
+                    elapsedTime = Self.maxTimeTrialDuration
+                }
                 isFinished = true
                 hapticPlanner.enqueue(.apexKiss)
             }
@@ -450,12 +479,59 @@ public struct RunEngine: Sendable {
             wallTapCount: wallTapCount,
             nitroCount: nitroCount,
             mode: mode,
+            inputSource: inputSource,
             runMode: runMode,
             elapsedTime: elapsedTime,
             starsEarned: stars,
             trace: normalizedTraceSamples(),
             ghost: runMode == .timeTrial && !ghostFrames.isEmpty ? GhostRecording(frames: ghostFrames) : nil
         )
+    }
+
+    // MARK: - Internal PK Collision Integration
+
+    /// Applies a resolved 2D car-to-car collision without breaking active Combo.
+    internal mutating func applyCarCollision(
+        position: Vec2,
+        velocityAngle: Double,
+        speed: Double,
+        contactPoint: Vec2,
+        normal: Vec2
+    ) {
+        var resolvedPos = position
+        var query = track.query(point: resolvedPos, hintIndex: car.trackSegmentIndex)
+        let maxLateral = max(4.0, query.halfWidth - physicsConfig.carHalfWidth)
+        if abs(query.lateralOffset) > maxLateral {
+            let side: Double = query.lateralOffset >= 0 ? 1.0 : -1.0
+            resolvedPos = query.centerlinePoint + query.normal * (side * (maxLateral - 1.0))
+            query = track.query(point: resolvedPos, hintIndex: query.segmentIndex)
+        }
+
+        car.position = resolvedPos
+        car.trackSegmentIndex = query.segmentIndex
+        car.velocityAngle = Math2D.normalizeAngle(velocityAngle)
+        car.speed = Math2D.clamp(
+            speed,
+            min: physicsConfig.minSpeed,
+            max: physicsConfig.maxSpeed * physicsConfig.nitroSpeedMultiplier
+        )
+
+        // Keep slip angle within a recoverable pocket so a tandem bump never triggers a false spin-out.
+        let rawSlip = Math2D.normalizeAngle(car.carHeading - car.velocityAngle)
+        let maxSafeSlip = Math2D.degreesToRadians(
+            max(physicsConfig.sweetSpotMaxDegrees, physicsConfig.spinOutDegrees - 12.0)
+        )
+        if abs(rawSlip) > maxSafeSlip {
+            let clampedSlip = Math2D.clamp(rawSlip, min: -maxSafeSlip, max: maxSafeSlip)
+            car.carHeading = Math2D.normalizeAngle(car.velocityAngle + clampedSlip)
+            car.slipAngle = clampedSlip
+        } else {
+            car.slipAngle = rawSlip
+        }
+
+        lastQuery = query
+        wallAlertTimer = max(wallAlertTimer, 0.35)
+        spawnSparks(at: contactPoint, normal: normal, count: 6, isGold: false)
     }
 
     // MARK: - Private Helpers

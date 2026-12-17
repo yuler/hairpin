@@ -1,22 +1,36 @@
 import Foundation
 
 /// Per-level persistent record for the 50-level Campaign.
-/// Unlock & star rating are shared between Apple Watch and iPhone Remote Control,
-/// while Watch-standalone and Remote-Control best finish times are tracked separately.
+/// Unlock & star rating are shared across devices, while best finish times are tracked
+/// independently per `InputSource` (touch / tilt / watch remote / watch crown / watch roll).
 public struct CampaignLevelRecord: Codable, Equatable, Sendable {
     public let levelNumber: Int
     public var bestStars: Int
     public var watchBestTime: Double?
     public var remoteBestTime: Double?
+    /// Independent best finish times keyed by `InputSource.rawValue`.
+    public var bestTimesBySource: [String: Double]
     public var bestTrace: [TraceSample]
     public var bestGhost: GhostRecording?
     public var updatedAt: TimeInterval
+
+    private enum CodingKeys: String, CodingKey {
+        case levelNumber
+        case bestStars
+        case watchBestTime
+        case remoteBestTime
+        case bestTimesBySource
+        case bestTrace
+        case bestGhost
+        case updatedAt
+    }
 
     public init(
         levelNumber: Int,
         bestStars: Int = 0,
         watchBestTime: Double? = nil,
         remoteBestTime: Double? = nil,
+        bestTimesBySource: [String: Double] = [:],
         bestTrace: [TraceSample] = [],
         bestGhost: GhostRecording? = nil,
         updatedAt: TimeInterval = 0
@@ -25,25 +39,83 @@ public struct CampaignLevelRecord: Codable, Equatable, Sendable {
         self.bestStars = max(0, min(3, bestStars))
         self.watchBestTime = watchBestTime
         self.remoteBestTime = remoteBestTime
+        var normalized = bestTimesBySource
+        if let watchBestTime, normalized[InputSource.watchCrown.rawValue] == nil && normalized[InputSource.watchRoll.rawValue] == nil {
+            normalized[InputSource.watchCrown.rawValue] = watchBestTime
+        }
+        if let remoteBestTime, normalized[InputSource.watchRemote.rawValue] == nil {
+            normalized[InputSource.watchRemote.rawValue] = remoteBestTime
+        }
+        self.bestTimesBySource = normalized
         self.bestTrace = bestTrace
         self.bestGhost = bestGhost
         self.updatedAt = updatedAt
     }
 
-    /// Fastest finish time across both Watch standalone and iPhone Remote Control.
-    public var overallBestTime: Double? {
-        switch (watchBestTime, remoteBestTime) {
-        case let (w?, r?): return min(w, r)
-        case let (w?, nil): return w
-        case let (nil, r?): return r
-        case (nil, nil): return nil
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let levelNumber = try container.decode(Int.self, forKey: .levelNumber)
+        let bestStars = try container.decodeIfPresent(Int.self, forKey: .bestStars) ?? 0
+        let watchBestTime = try container.decodeIfPresent(Double.self, forKey: .watchBestTime)
+        let remoteBestTime = try container.decodeIfPresent(Double.self, forKey: .remoteBestTime)
+        let decodedBySource = try container.decodeIfPresent([String: Double].self, forKey: .bestTimesBySource) ?? [:]
+        let bestTrace = try container.decodeIfPresent([TraceSample].self, forKey: .bestTrace) ?? []
+        let bestGhost = try container.decodeIfPresent(GhostRecording.self, forKey: .bestGhost)
+        let updatedAt = try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
+        self.init(
+            levelNumber: levelNumber,
+            bestStars: bestStars,
+            watchBestTime: watchBestTime,
+            remoteBestTime: remoteBestTime,
+            bestTimesBySource: decodedBySource,
+            bestTrace: bestTrace,
+            bestGhost: bestGhost,
+            updatedAt: updatedAt
+        )
+    }
+
+    /// Best finish time for an exact `InputSource`, if recorded.
+    public func bestTime(for source: InputSource) -> Double? {
+        bestTimesBySource[source.rawValue]
+    }
+
+    /// Updates the best finish time for an exact `InputSource` and keeps legacy watch/remote mirrors in sync.
+    public mutating func setBestTime(_ time: Double?, for source: InputSource) {
+        bestTimesBySource[source.rawValue] = time
+        switch source {
+        case .watchCrown, .watchRoll:
+            watchBestTime = Self.minOptional(
+                bestTimesBySource[InputSource.watchCrown.rawValue],
+                bestTimesBySource[InputSource.watchRoll.rawValue]
+            )
+        case .watchRemote:
+            remoteBestTime = time
+        case .phoneTouch, .phoneTilt:
+            break
         }
+    }
+
+    /// Fastest finish time across all `InputSource`s.
+    public var overallBestTime: Double? {
+        var candidates = Array(bestTimesBySource.values)
+        if let watchBestTime { candidates.append(watchBestTime) }
+        if let remoteBestTime { candidates.append(remoteBestTime) }
+        return candidates.min()
     }
 
     public func merging(incoming: CampaignLevelRecord) -> CampaignLevelRecord {
         let mergedStars = max(bestStars, incoming.bestStars)
         let mergedWatch: Double? = Self.minOptional(watchBestTime, incoming.watchBestTime)
         let mergedRemote: Double? = Self.minOptional(remoteBestTime, incoming.remoteBestTime)
+
+        var mergedBySource = bestTimesBySource
+        for (sourceKey, candidateTime) in incoming.bestTimesBySource {
+            if let existingTime = mergedBySource[sourceKey] {
+                mergedBySource[sourceKey] = min(existingTime, candidateTime)
+            } else {
+                mergedBySource[sourceKey] = candidateTime
+            }
+        }
 
         let incomingOverall = incoming.overallBestTime
         let localOverall = overallBestTime
@@ -59,6 +131,7 @@ public struct CampaignLevelRecord: Codable, Equatable, Sendable {
             bestStars: mergedStars,
             watchBestTime: mergedWatch,
             remoteBestTime: mergedRemote,
+            bestTimesBySource: mergedBySource,
             bestTrace: useIncomingTrace ? incoming.bestTrace : bestTrace,
             bestGhost: useIncomingTrace ? (incoming.bestGhost ?? bestGhost) : (bestGhost ?? incoming.bestGhost),
             updatedAt: max(updatedAt, incoming.updatedAt)
@@ -109,29 +182,25 @@ public struct CampaignProgress: Codable, Equatable, Sendable {
         max(1, min(CampaignCatalog.totalLevels, highestUnlockedLevel))
     }
 
-    /// Records a completed Time Trial run and returns `(isNewBestTime, starsEarned, unlockedNext)`.
+    /// Records a completed Time Trial run for an explicit `InputSource` and returns `(isNewBestTime, starsEarned, unlockedNext)`.
     @discardableResult
     public mutating func recordCompletion(
         levelNumber: Int,
         elapsedTime: Double,
         trace: [TraceSample],
         ghost: GhostRecording? = nil,
-        isRemote: Bool,
+        inputSource: InputSource,
         now: TimeInterval = Date().timeIntervalSince1970
     ) -> (isNewBestTime: Bool, starsEarned: Int, unlockedNext: Bool) {
         let lvl = CampaignCatalog.level(levelNumber)
         let starsEarned = lvl.starThresholds.stars(for: elapsedTime)
         var existing = records[levelNumber] ?? CampaignLevelRecord(levelNumber: levelNumber)
 
-        let prevDeviceTime = isRemote ? existing.remoteBestTime : existing.watchBestTime
-        let isNewBestTime = prevDeviceTime == nil || elapsedTime < (prevDeviceTime ?? .infinity)
+        let prevSourceTime = existing.bestTime(for: inputSource)
+        let isNewBestTime = prevSourceTime == nil || elapsedTime < (prevSourceTime ?? .infinity)
 
         if isNewBestTime {
-            if isRemote {
-                existing.remoteBestTime = elapsedTime
-            } else {
-                existing.watchBestTime = elapsedTime
-            }
+            existing.setBestTime(elapsedTime, for: inputSource)
             let overallPrev = existing.overallBestTime
             if overallPrev == nil || elapsedTime <= (overallPrev ?? .infinity) {
                 existing.bestTrace = trace
@@ -152,6 +221,26 @@ public struct CampaignProgress: Codable, Equatable, Sendable {
         }
 
         return (isNewBestTime, starsEarned, unlockedNext)
+    }
+
+    /// Legacy overload recording a Watch standalone (`.watchCrown`) or Watch Remote (`.watchRemote`) completion.
+    @discardableResult
+    public mutating func recordCompletion(
+        levelNumber: Int,
+        elapsedTime: Double,
+        trace: [TraceSample],
+        ghost: GhostRecording? = nil,
+        isRemote: Bool,
+        now: TimeInterval = Date().timeIntervalSince1970
+    ) -> (isNewBestTime: Bool, starsEarned: Int, unlockedNext: Bool) {
+        recordCompletion(
+            levelNumber: levelNumber,
+            elapsedTime: elapsedTime,
+            trace: trace,
+            ghost: ghost,
+            inputSource: isRemote ? .watchRemote : .watchCrown,
+            now: now
+        )
     }
 
     /// Monotonic merge: highest unlocked level + best stars + fastest device times.

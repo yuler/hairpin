@@ -4,22 +4,36 @@ import SwiftUI
 /// iPhone Companion 50-Level Campaign section: Continue hero card + 5-Chapter × 10-Level selector.
 struct CompanionCampaignSection: View {
     let progress: CampaignProgress
+    let selectedInputSource: InputSource
+    let isWatchPaired: Bool
     let palette: CompanionPalette
-    let onStartRemoteLevel: (Int) -> Void
+    let onStartLevel: (Int, InputSource) -> Void
 
     @State private var selectedChapter: CampaignChapter
 
     init(
         progress: CampaignProgress,
+        selectedInputSource: InputSource,
+        isWatchPaired: Bool,
         palette: CompanionPalette,
-        onStartRemoteLevel: @escaping (Int) -> Void
+        onStartLevel: @escaping (Int, InputSource) -> Void
     ) {
         self.progress = progress
+        self.selectedInputSource = selectedInputSource
+        self.isWatchPaired = isWatchPaired
         self.palette = palette
-        self.onStartRemoteLevel = onStartRemoteLevel
+        self.onStartLevel = onStartLevel
         self._selectedChapter = State(
             initialValue: CampaignChapter.chapter(for: progress.continueLevelNumber)
         )
+    }
+
+    private var sourceAccent: Color {
+        switch selectedInputSource {
+        case .phoneTouch: palette.accentCyan
+        case .phoneTilt: palette.accentGold
+        case .watchRemote, .watchCrown, .watchRoll: palette.accentGreen
+        }
     }
 
     private let columns = [
@@ -33,7 +47,7 @@ struct CompanionCampaignSection: View {
         VStack(alignment: .leading, spacing: 14) {
             // Continue Hero Card
             Button {
-                onStartRemoteLevel(continueLvl.number)
+                onStartLevel(continueLvl.number, selectedInputSource)
             } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -140,10 +154,11 @@ struct CompanionCampaignSection: View {
         let record = progress.records[level.number]
         let stars = record?.bestStars ?? 0
         let isCurrent = level.number == progress.continueLevelNumber
+        let sourceTime = record?.bestTime(for: selectedInputSource)
 
         return Button {
             guard unlocked else { return }
-            onStartRemoteLevel(level.number)
+            onStartLevel(level.number, selectedInputSource)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -168,14 +183,14 @@ struct CompanionCampaignSection: View {
                     }
                 }
 
-                HStack(spacing: 6) {
-                    Text(record?.watchBestTime.map { String(format: "⌚ %.2fs", $0) } ?? "⌚ --")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(record?.watchBestTime != nil ? palette.accentGold : palette.secondaryText)
-                        .lineLimit(1)
-                    Text(record?.remoteBestTime.map { String(format: "🎮 %.2fs", $0) } ?? "🎮 --")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(record?.remoteBestTime != nil ? palette.accentCyan : palette.secondaryText)
+                HStack(spacing: 5) {
+                    Image(systemName: selectedInputSource.iconName)
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(sourceTime != nil ? sourceAccent : palette.secondaryText)
+                    Text(sourceTime.map { String(format: "%.2fs", $0) } ?? "--")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(sourceTime != nil ? sourceAccent : palette.secondaryText)
                         .lineLimit(1)
                 }
             }
@@ -193,5 +208,14 @@ struct CompanionCampaignSection: View {
         }
         .buttonStyle(.plain)
         .disabled(!unlocked)
+        .contextMenu {
+            if unlocked && isWatchPaired && selectedInputSource != .watchRemote {
+                Button {
+                    onStartLevel(level.number, .watchRemote)
+                } label: {
+                    Label("mode_remote_play_title", systemImage: "applewatch")
+                }
+            }
+        }
     }
 }
