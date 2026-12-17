@@ -73,15 +73,21 @@ final class RunSimulationController {
         let fireNitro = (pendingNitroTrigger || autoTriggerNitro) && engine.isNitroReady
         pendingNitroTrigger = false
 
-        let input: SteeringFrame
+        let baseInput: SteeringFrame
         switch engine.mode {
         case .crown:
             let delta = crownValue - lastCrownValue
             lastCrownValue = crownValue
-            input = crownFilter.update(crownDelta: delta, dt: dt, handbrake: handbrakeActive, nitroBoost: fireNitro)
+            baseInput = crownFilter.update(crownDelta: delta, dt: dt, handbrake: handbrakeActive)
         case .roll:
-            input = rollFilter.update(rollRadians: rollRadians, dt: dt, handbrake: handbrakeActive, nitroBoost: fireNitro)
+            baseInput = rollFilter.update(rollRadians: rollRadians, dt: dt, handbrake: handbrakeActive)
         }
+        let input = SteeringFrame(
+            steering: baseInput.steering,
+            flickImpulse: baseInput.flickImpulse,
+            handbrake: baseInput.handbrake,
+            nitroBoost: fireNitro
+        )
 
         if let cue = engine.step(input: input, dt: dt) {
             WatchHaptics.play(cue)
@@ -129,6 +135,7 @@ struct RunView: View {
     @State private var shouldRecalibrateOnResume = false
     @State private var showingKeepAwakeNudge = false
     @State private var touchActivityToken = 0
+    @State private var handbrakeDelayTask: Task<Void, Never>?
     @FocusState private var isCrownFocused: Bool
 
     init(
@@ -207,13 +214,14 @@ struct RunView: View {
                                 handleHandbrakePress()
                             }
                             .onEnded { _ in
-                                controller.handbrakeActive = false
+                                releaseHandbrake()
                             }
                     )
                     .simultaneousGesture(
                         TapGesture(count: 2)
                             .onEnded {
                                 guard !wakePolicy.isSimulationPaused else { return }
+                                releaseHandbrake()
                                 if controller.engine.isNitroReady {
                                     controller.triggerNitro()
                                     recordTouchActivity()
@@ -278,6 +286,8 @@ struct RunView: View {
             }
         }
         .onDisappear {
+            handbrakeDelayTask?.cancel()
+            handbrakeDelayTask = nil
             if mode == .roll {
                 rollMonitor.stop()
             }
@@ -317,11 +327,31 @@ struct RunView: View {
 
     private func handleHandbrakePress() {
         guard !wakePolicy.isSimulationPaused, !wakePolicy.isWakeTapGuarded() else { return }
-        if !controller.handbrakeActive {
+        guard !controller.handbrakeActive, handbrakeDelayTask == nil else { return }
+        if controller.engine.isNitroReady {
+            // Brief grace window when Nitro is ready so double-tapping to ignite doesn't blip handbrake.
+            handbrakeDelayTask = Task {
+                try? await Task.sleep(for: .milliseconds(140))
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    handbrakeDelayTask = nil
+                    guard !wakePolicy.isSimulationPaused else { return }
+                    controller.handbrakeActive = true
+                    WatchHaptics.play(.slideTexture)
+                    recordTouchActivity()
+                }
+            }
+        } else {
             controller.handbrakeActive = true
             WatchHaptics.play(.slideTexture)
             recordTouchActivity()
         }
+    }
+
+    private func releaseHandbrake() {
+        handbrakeDelayTask?.cancel()
+        handbrakeDelayTask = nil
+        controller.handbrakeActive = false
     }
 
     private func recordTouchActivity() {

@@ -235,14 +235,20 @@ public enum PKPacket: Equatable, Sendable {
                   let idLength = reader.readUInt16(),
                   Int(idLength) <= PKHandshakePacket.maxStageSlotIDBytes,
                   let idBytes = reader.readBytes(Int(idLength)),
-                  let stageSlotID = String(bytes: idBytes, encoding: .utf8),
-                  let rawControlMode = reader.readUInt8(),
-                  rawControlMode <= 1
+                  let stageSlotID = String(bytes: idBytes, encoding: .utf8)
             else {
                 return nil
             }
+            let controlMode: PhoneControlMode
+            if reader.isAtEnd {
+                controlMode = .touch
+            } else {
+                guard let rawControlMode = reader.readUInt8(), rawControlMode <= 1 else {
+                    return nil
+                }
+                controlMode = rawControlMode == 0 ? .touch : .tilt
+            }
             let winMode: PKWinMode = rawWinMode == 0 ? .driftScore30s : .timeTrial
-            let controlMode: PhoneControlMode = rawControlMode == 0 ? .touch : .tilt
             packet = .handshake(
                 PKHandshakePacket(
                     physicsVersion: physicsVersion,
