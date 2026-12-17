@@ -41,6 +41,7 @@ public extension DailyTouge {
         // carve authentic mountain-pass hairpins without ever looping back across earlier road.
         let maxHeadingDeviation = Math2D.degreesToRadians(112.0)
 
+        var lastBaselineHalfWidth = startHalfWidth
         for seg in blueprint.segments {
             let startIdx = positions.count
             let steps = max(4, Int((seg.length / stepSpacing).rounded()))
@@ -68,17 +69,21 @@ public extension DailyTouge {
                 pos = pos + Vec2.fromAngle(heading, length: stepSpacing)
                 positions.append(pos)
 
-                // Smoothly shape choke points narrower in the middle of the segment.
+                // Smoothly shape choke points narrower in the middle of the segment from local baseline.
                 let t = Double(s + 1) / Double(steps)
                 let segHW: Double
                 if seg.kind == .chokePoint {
                     let pinch = sin(t * .pi)
-                    segHW = Math2D.lerp(blueprint.defaultHalfWidth, seg.halfWidth, t: pinch)
+                    segHW = Math2D.lerp(lastBaselineHalfWidth, seg.halfWidth, t: pinch)
                 } else {
                     segHW = seg.halfWidth
                 }
                 rawHalfWidths.append(segHW)
                 surfaces.append(seg.surface)
+            }
+
+            if seg.kind != .chokePoint {
+                lastBaselineHalfWidth = seg.halfWidth
             }
 
             let endIdx = max(startIdx, positions.count - 1)
@@ -100,8 +105,8 @@ public extension DailyTouge {
             surfaces.append(.asphalt)
         }
 
-        // Smooth road half-width transitions so width changes feel organic.
-        let smoothedHalfWidths = smoothScalarSeries(rawHalfWidths, radius: 4)
+        // Smooth road half-width transitions so lane drops feel organic (~140u taper).
+        let smoothedHalfWidths = smoothScalarSeries(rawHalfWidths, radius: 7)
         let trackPoints = buildTrackPoints(
             from: positions,
             defaultHalfWidth: blueprint.defaultHalfWidth,
@@ -137,16 +142,17 @@ public extension DailyTouge {
                     distance: padPt.distance,
                     length: 34.0,
                     lateralOffset: 0,
-                    width: min(22.0, padPt.halfWidth * 0.85),
+                    width: TrackLaneMetrics.boostPadWidth(forHalfWidth: padPt.halfWidth),
                     centerPoint: padPt.position,
                     tangent: padPt.tangent
                 ))
                 nextPadID += 1
             }
 
-            if meta.spec.obstacleSide != 0 {
+            if meta.spec.obstacleSide != 0,
+               !TrackLaneMetrics.isInNarrowingTransition(points: trackPoints, index: midIdx) {
                 let side: Double = meta.spec.obstacleSide > 0 ? 1.0 : -1.0
-                let obsOffset = side * max(6.0, pt.halfWidth - 11.0)
+                let obsOffset = TrackLaneMetrics.outerLaneCenterOffset(side: side, halfWidth: pt.halfWidth)
                 let obsPos = pt.position + pt.normal * obsOffset
                 obstacles.append(TrackObstacle(
                     id: nextObsID,

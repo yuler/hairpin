@@ -158,154 +158,158 @@ public enum CampaignCatalog {
         )
     }
 
-    /// Hand-crafted pure-asphalt levels 1–10 teaching one driving mechanic per stage (~10–15s each).
+    /// Hand-crafted onboarding levels 1–10 teaching one driving mechanic per stage (~10–15s each),
+    /// starting 5 lanes wide and progressively tapering to 4 lanes (and 3 lanes in late Lv 8–10).
     private static func onboardingBlueprint(level: Int, seed: DailySeed) -> TrackBlueprint {
-        let wide: Double = 42.0
-        let medWide: Double = 39.0
-        let std: Double = 35.0
+        let lanes5 = TrackLaneMetrics.halfWidth(forLanes: 5)
+        let lanes4 = TrackLaneMetrics.halfWidth(forLanes: 4)
+        let lanes3 = TrackLaneMetrics.halfWidth(forLanes: 3)
         let segments: [TrackSegmentSpec]
 
         switch level {
         case 1:
-            // Lv 1: Gentle steering straight + soft right bend
+            // Lv 1: Gentle steering straight + soft right/left bends (5 → 4 lanes)
             segments = [
-                .init(kind: .straight, length: 320, halfWidth: wide),
-                .init(kind: .gentleCurve, length: 360, angleDegrees: 42, halfWidth: wide),
-                .init(kind: .gentleCurve, length: 340, angleDegrees: -42, halfWidth: wide),
-                .init(kind: .straight, length: 220, halfWidth: wide),
+                .init(kind: .straight, length: 320, halfWidth: lanes5),
+                .init(kind: .gentleCurve, length: 360, angleDegrees: 42, halfWidth: lanes5),
+                .init(kind: .gentleCurve, length: 340, angleDegrees: -42, halfWidth: lanes4),
+                .init(kind: .straight, length: 220, halfWidth: lanes4),
             ]
         case 2:
-            // Lv 2: Left & right sweeping bends
+            // Lv 2: Left & right sweeping bends (5 → 4 lanes)
             segments = [
-                .init(kind: .straight, length: 200, halfWidth: wide),
-                .init(kind: .gentleCurve, length: 340, angleDegrees: -60, halfWidth: wide),
-                .init(kind: .straight, length: 180, halfWidth: wide),
-                .init(kind: .gentleCurve, length: 340, angleDegrees: 65, halfWidth: wide),
-                .init(kind: .straight, length: 220, halfWidth: wide),
+                .init(kind: .straight, length: 200, halfWidth: lanes5),
+                .init(kind: .gentleCurve, length: 340, angleDegrees: -60, halfWidth: lanes5),
+                .init(kind: .straight, length: 180, halfWidth: lanes4),
+                .init(kind: .gentleCurve, length: 340, angleDegrees: 65, halfWidth: lanes4),
+                .init(kind: .straight, length: 220, halfWidth: lanes4),
             ]
         case 3:
-            // Lv 3: Flowing S-curve rhythm
+            // Lv 3: Flowing S-curve rhythm (5 → 4 lanes)
             segments = [
-                .init(kind: .straight, length: 180, halfWidth: wide),
-                .init(kind: .sCurve, length: 520, angleDegrees: 58, halfWidth: medWide),
-                .init(kind: .sCurve, length: 520, angleDegrees: -60, halfWidth: medWide),
-                .init(kind: .straight, length: 200, halfWidth: wide),
+                .init(kind: .straight, length: 180, halfWidth: lanes5),
+                .init(kind: .sCurve, length: 520, angleDegrees: 58, halfWidth: lanes5),
+                .init(kind: .sCurve, length: 520, angleDegrees: -60, halfWidth: lanes4),
+                .init(kind: .straight, length: 200, halfWidth: lanes4),
             ]
         case 4:
-            // Lv 4: First drift initiation into a sweeping corner
+            // Lv 4: First drift initiation into a sweeping corner (5 → 4 lanes)
             segments = [
-                .init(kind: .straight, length: 180, halfWidth: medWide),
-                .init(kind: .gentleCurve, length: 320, angleDegrees: 85, halfWidth: medWide),
-                .init(kind: .straight, length: 160, halfWidth: medWide),
-                .init(kind: .gentleCurve, length: 320, angleDegrees: -90, halfWidth: medWide),
-                .init(kind: .gentleCurve, length: 260, angleDegrees: 50, halfWidth: medWide),
-                .init(kind: .straight, length: 180, halfWidth: medWide),
+                .init(kind: .straight, length: 180, halfWidth: lanes5),
+                .init(kind: .gentleCurve, length: 320, angleDegrees: 85, halfWidth: lanes5),
+                .init(kind: .straight, length: 160, halfWidth: lanes4),
+                .init(kind: .gentleCurve, length: 320, angleDegrees: -90, halfWidth: lanes4),
+                .init(kind: .gentleCurve, length: 260, angleDegrees: 50, halfWidth: lanes4),
+                .init(kind: .straight, length: 180, halfWidth: lanes4),
             ]
         case 5:
-            // Lv 5: Holding the golden sweet-spot drift arc + early Boost Pad introduction
+            // Lv 5: Holding the golden sweet-spot drift arc + early Boost Pad introduction (5 → 4 lanes)
             segments = [
-                .init(kind: .straight, length: 160, halfWidth: medWide),
-                .init(kind: .doubleApex, length: 440, angleDegrees: 105, halfWidth: medWide),
-                .init(kind: .straight, length: 180, halfWidth: medWide, hasBoostPad: true),
-                .init(kind: .doubleApex, length: 440, angleDegrees: -105, halfWidth: medWide),
-                .init(kind: .straight, length: 200, halfWidth: medWide),
+                .init(kind: .straight, length: 160, halfWidth: lanes5),
+                .init(kind: .doubleApex, length: 440, angleDegrees: 105, halfWidth: lanes5),
+                .init(kind: .straight, length: 180, halfWidth: lanes4, hasBoostPad: true),
+                .init(kind: .doubleApex, length: 440, angleDegrees: -105, halfWidth: lanes4),
+                .init(kind: .straight, length: 200, halfWidth: lanes4),
             ]
         case 6:
-            // Lv 6: Clipping the inner Apex + first Water (WATER) surface grip zone
+            // Lv 6: Clipping the inner Apex + first Water (WATER) surface grip zone (5 → 4 lanes)
             segments = [
-                .init(kind: .straight, length: 160, halfWidth: medWide),
-                .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: std + 2),
-                .init(kind: .straight, length: 150, halfWidth: medWide),
-                .init(kind: .gentleCurve, length: 280, angleDegrees: 115, halfWidth: std + 2, surface: .wet),
-                .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: std + 2),
-                .init(kind: .straight, length: 220, halfWidth: medWide),
+                .init(kind: .straight, length: 160, halfWidth: lanes5),
+                .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: lanes5),
+                .init(kind: .straight, length: 150, halfWidth: lanes4),
+                .init(kind: .gentleCurve, length: 280, angleDegrees: 115, halfWidth: lanes4, surface: .wet),
+                .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: lanes4),
+                .init(kind: .straight, length: 220, halfWidth: lanes4),
             ]
         case 7:
-            // Lv 7: First sharp Hairpin + early Boost Pad taste on the mid straight
+            // Lv 7: First sharp Hairpin + early Boost Pad taste on the mid straight (5 → 4 lanes)
             segments = [
-                .init(kind: .straight, length: 180, halfWidth: medWide),
-                .init(kind: .hairpin180, length: 320, angleDegrees: 140, halfWidth: medWide),
-                .init(kind: .straight, length: 180, halfWidth: medWide, hasBoostPad: true),
-                .init(kind: .hairpin180, length: 320, angleDegrees: -155, halfWidth: medWide),
-                .init(kind: .gentleCurve, length: 240, angleDegrees: 65, halfWidth: medWide),
-                .init(kind: .straight, length: 180, halfWidth: medWide),
+                .init(kind: .straight, length: 180, halfWidth: lanes5),
+                .init(kind: .hairpin180, length: 320, angleDegrees: 140, halfWidth: lanes5),
+                .init(kind: .straight, length: 180, halfWidth: lanes4, hasBoostPad: true),
+                .init(kind: .hairpin180, length: 320, angleDegrees: -155, halfWidth: lanes4),
+                .init(kind: .gentleCurve, length: 240, angleDegrees: 65, halfWidth: lanes4),
+                .init(kind: .straight, length: 180, halfWidth: lanes4),
             ]
         case 8:
-            // Lv 8: Chained pendulum drift through S-curves & light wet chicane + boost exit
+            // Lv 8: Chained pendulum drift through S-curves & light wet chicane (5 → 4 → 3 lanes)
             segments = [
-                .init(kind: .straight, length: 150, halfWidth: std + 2),
-                .init(kind: .sCurve, length: 420, angleDegrees: 72, halfWidth: std + 2),
-                .init(kind: .chicane, length: 360, angleDegrees: -68, halfWidth: std + 1, surface: .wet),
-                .init(kind: .sCurve, length: 420, angleDegrees: 70, halfWidth: std + 2),
-                .init(kind: .straight, length: 180, halfWidth: medWide, hasBoostPad: true),
+                .init(kind: .straight, length: 150, halfWidth: lanes5),
+                .init(kind: .sCurve, length: 420, angleDegrees: 72, halfWidth: lanes4),
+                .init(kind: .chicane, length: 360, angleDegrees: -68, halfWidth: lanes4, surface: .wet),
+                .init(kind: .sCurve, length: 420, angleDegrees: 70, halfWidth: lanes3),
+                .init(kind: .straight, length: 180, halfWidth: lanes3, hasBoostPad: true),
             ]
         case 9:
-            // Lv 9: First Obstacle avoidance + charge Nitro & unleash across finish boost pad
+            // Lv 9: First Obstacle avoidance + charge Nitro & unleash across finish boost pad (5 → 4 → 3 lanes)
             segments = [
-                .init(kind: .straight, length: 140, halfWidth: std + 2),
-                .init(kind: .hairpin180, length: 300, angleDegrees: -135, halfWidth: std + 2),
-                .init(kind: .hairpin180, length: 300, angleDegrees: 150, halfWidth: std + 2, obstacleSide: 1),
-                .init(kind: .gentleCurve, length: 240, angleDegrees: -75, halfWidth: std + 2),
-                .init(kind: .straight, length: 440, halfWidth: medWide, hasBoostPad: true),
+                .init(kind: .straight, length: 140, halfWidth: lanes5),
+                .init(kind: .hairpin180, length: 300, angleDegrees: -135, halfWidth: lanes4),
+                .init(kind: .hairpin180, length: 300, angleDegrees: 150, halfWidth: lanes4, obstacleSide: 1),
+                .init(kind: .gentleCurve, length: 240, angleDegrees: -75, halfWidth: lanes3),
+                .init(kind: .straight, length: 440, halfWidth: lanes3, hasBoostPad: true),
             ]
         default:
-            // Lv 10: Chapter 1 Graduation Mini-Pass combining basics with light wet & finish boost
+            // Lv 10: Chapter 1 Graduation Mini-Pass combining basics with light wet & finish boost (5 → 4 → 3 lanes)
             segments = [
-                .init(kind: .straight, length: 150, halfWidth: std + 2),
-                .init(kind: .sCurve, length: 400, angleDegrees: 70, halfWidth: std + 1),
-                .init(kind: .hairpin180, length: 300, angleDegrees: -145, halfWidth: std),
-                .init(kind: .doubleApex, length: 380, angleDegrees: 130, halfWidth: std, surface: .wet),
-                .init(kind: .chicane, length: 320, angleDegrees: -65, halfWidth: std),
-                .init(kind: .straight, length: 240, halfWidth: std + 2, hasBoostPad: true),
+                .init(kind: .straight, length: 150, halfWidth: lanes5),
+                .init(kind: .sCurve, length: 400, angleDegrees: 70, halfWidth: lanes4),
+                .init(kind: .hairpin180, length: 300, angleDegrees: -145, halfWidth: lanes4),
+                .init(kind: .doubleApex, length: 380, angleDegrees: 130, halfWidth: lanes3, surface: .wet),
+                .init(kind: .chicane, length: 320, angleDegrees: -65, halfWidth: lanes3),
+                .init(kind: .straight, length: 240, halfWidth: lanes3, hasBoostPad: true),
             ]
         }
 
-        return TrackBlueprint(seed: seed, defaultHalfWidth: medWide, segments: segments)
+        return TrackBlueprint(seed: seed, defaultHalfWidth: lanes4, segments: segments)
     }
 
     /// Deterministic chapter-templated tracks for Levels 11–50 with progressive length,
-    /// road width, corner complexity, and (starting in Phase 2) surface/boost/obstacle hooks.
+    /// chapter + in-track lane narrowing, corner complexity, and surface/boost/obstacle hooks.
     private static func chapterBlueprint(level: Int, seed: DailySeed) -> TrackBlueprint {
         var rng = SplitMix64(seed: UInt64(bitPattern: Int64(seed.rawValue)) ^ 0x43414D504149474E)
         let chapter = CampaignChapter.chapter(for: level)
         let tierIndex = (level - 1) % 10 // 0...9 within chapter
-        let progressInChapter = Double(tierIndex) / 9.0
 
-        let baseWidth: Double
-        let minWidth: Double
+        let laneStages: [Int]
         let segmentCount: Int
         switch chapter {
         case .academy:
-            baseWidth = 38.0; minWidth = 34.0; segmentCount = 6
+            laneStages = [5, 4]; segmentCount = 6
         case .canyon:
-            baseWidth = Math2D.lerp(35.0, 32.5, t: progressInChapter)
-            minWidth = baseWidth - 3.5
+            laneStages = [5, 4, 3]
             segmentCount = 7 + (tierIndex >= 5 ? 1 : 0)
         case .monsoon:
-            baseWidth = Math2D.lerp(33.0, 30.5, t: progressInChapter)
-            minWidth = baseWidth - 4.0
+            laneStages = [4, 3]
             segmentCount = 8 + (tierIndex >= 4 ? 1 : 0)
         case .gorge:
-            baseWidth = Math2D.lerp(30.5, 27.5, t: progressInChapter)
-            minWidth = max(23.5, baseWidth - 4.5)
+            laneStages = [4, 3, 2]
             segmentCount = 9 + (tierIndex >= 5 ? 1 : 0)
         case .summit:
-            baseWidth = Math2D.lerp(28.5, 25.5, t: progressInChapter)
-            minWidth = max(22.5, baseWidth - 4.0)
+            laneStages = [3, 2]
             segmentCount = 10 + (tierIndex >= 5 ? 1 : 0)
         }
 
+        let startWidth = TrackLaneMetrics.halfWidth(forLanes: laneStages.first ?? 3)
+        let endWidth = TrackLaneMetrics.halfWidth(forLanes: laneStages.last ?? 2)
+        let defaultWidth = TrackLaneMetrics.halfWidth(forLanes: laneStages[laneStages.count / 2])
+
         var segments: [TrackSegmentSpec] = []
         segments.reserveCapacity(segmentCount + 2)
-        segments.append(.init(kind: .straight, length: 140, halfWidth: baseWidth))
+        segments.append(.init(kind: .straight, length: 140, halfWidth: startWidth))
 
         var turnSign: Double = rng.nextUnit() < 0.5 ? 1.0 : -1.0
         for idx in 0..<segmentCount {
+            let stageIndex = min(laneStages.count - 1, Int((Double(idx) / Double(max(1, segmentCount))) * Double(laneStages.count)))
+            let segLanes = laneStages[stageIndex]
+            let segBaseWidth = TrackLaneMetrics.halfWidth(forLanes: segLanes)
+            let chokeWidth = TrackLaneMetrics.halfWidth(forLanes: max(TrackLaneMetrics.minLanes, segLanes - 1))
+
             let roll = rng.nextUnit()
             let kind: TrackSegmentKind
             let length: Double
             let angle: Double
-            var hw = baseWidth
+            var hw = segBaseWidth
 
             switch chapter {
             case .academy, .canyon:
@@ -329,7 +333,7 @@ public enum CampaignCatalog {
                 } else if roll < 0.80 {
                     kind = .chicane; length = rng.nextRange(260, 320); angle = turnSign * rng.nextRange(68, 86)
                 } else if roll < 0.92 {
-                    kind = .chokePoint; length = rng.nextRange(210, 260); angle = 0; hw = minWidth
+                    kind = .chokePoint; length = rng.nextRange(210, 260); angle = 0; hw = chokeWidth
                 } else {
                     kind = .sCurve; length = rng.nextRange(320, 380); angle = turnSign * rng.nextRange(75, 92)
                 }
@@ -340,7 +344,7 @@ public enum CampaignCatalog {
                 } else if roll < 0.62 {
                     kind = .chicane; length = rng.nextRange(240, 295); angle = turnSign * rng.nextRange(74, 92)
                 } else if roll < 0.80 {
-                    kind = .chokePoint; length = rng.nextRange(200, 250); angle = 0; hw = minWidth
+                    kind = .chokePoint; length = rng.nextRange(200, 250); angle = 0; hw = chokeWidth
                 } else {
                     kind = .doubleApex; length = rng.nextRange(310, 370); angle = turnSign * rng.nextRange(120, 150)
                 }
@@ -353,7 +357,7 @@ public enum CampaignCatalog {
                 } else if roll < 0.86 {
                     kind = .doubleApex; length = rng.nextRange(300, 360); angle = turnSign * rng.nextRange(125, 155)
                 } else {
-                    kind = .chokePoint; length = rng.nextRange(190, 240); angle = 0; hw = minWidth
+                    kind = .chokePoint; length = rng.nextRange(190, 240); angle = 0; hw = chokeWidth
                 }
             }
 
@@ -418,9 +422,9 @@ public enum CampaignCatalog {
             }
         }
 
-        // Clean finish sprint straight.
-        segments.append(.init(kind: .straight, length: 200, halfWidth: baseWidth))
+        // Clean finish sprint straight at the final narrowed lane width.
+        segments.append(.init(kind: .straight, length: 200, halfWidth: endWidth))
 
-        return TrackBlueprint(seed: seed, defaultHalfWidth: baseWidth, segments: segments)
+        return TrackBlueprint(seed: seed, defaultHalfWidth: defaultWidth, segments: segments)
     }
 }

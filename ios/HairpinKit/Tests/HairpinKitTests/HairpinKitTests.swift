@@ -110,7 +110,7 @@ struct HairpinKitTests {
                 hitObserved = true
                 #expect(engine.combo == 1)
                 #expect(!engine.isFinished)
-                #expect(abs(engine.lastQuery.lateralOffset) <= track.halfWidth)
+                #expect(abs(engine.lastQuery.lateralOffset) <= engine.lastQuery.halfWidth)
                 break
             }
         }

@@ -37,7 +37,8 @@ enum PKStageRenderer {
         let overviewScale = isLandscape
             ? max(0.88, min(referenceSpan / 335.0, 1.18))
             : max(0.92, min(size.width / 335.0, 1.22))
-        let scale = CGFloat(Math2D.lerp(Double(closeScale), Double(overviewScale), t: cameraZoomNormalized))
+        let laneZoom = TrackLaneMetrics.cameraZoomFactor(forHalfWidth: localEngine.lastQuery.halfWidth)
+        let scale = CGFloat(Math2D.lerp(Double(closeScale), Double(overviewScale), t: cameraZoomNormalized) * laneZoom)
         let anchorYRatio = isLandscape
             ? CGFloat(Math2D.lerp(0.60, 0.54, t: cameraZoomNormalized))
             : CGFloat(Math2D.lerp(0.62, 0.56, t: cameraZoomNormalized))
