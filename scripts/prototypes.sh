@@ -13,7 +13,9 @@ fi
 PROTOS=()
 for f in "${PROTO_DIR}"/*/index.html; do
   [[ -f "$f" ]] || continue
-  PROTOS+=("$(basename "$(dirname "$f")")")
+  dir="$(basename "$(dirname "$f")")"
+  [[ "$dir" == _* ]] && continue
+  PROTOS+=("$dir")
 done
 
 if [[ ${#PROTOS[@]} -eq 0 ]]; then
