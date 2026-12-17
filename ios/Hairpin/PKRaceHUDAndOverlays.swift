@@ -32,24 +32,24 @@ struct PKTopHUD: View {
                 )
 
                 if !isCountingDown {
-                    Button(action: onToggleCamera) {
-                        PhoneGlassCapsule(
-                            forceDarkSurface: true,
-                            strokeColor: cameraMode == .overview ? palette.accentGold.opacity(0.65) : nil
-                        ) {
-                            Image(
-                                systemName: cameraMode == .close
-                                    ? "arrow.down.right.and.arrow.up.left"
-                                    : "arrow.up.left.and.arrow.down.right"
-                            )
-                            .font(.system(size: 11, weight: .bold))
-                            Text(cameraMode == .close ? "camera_close_short" : "camera_overview_short")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(cameraMode == .overview ? palette.accentGold : .white)
+                    PhoneGlassCapsuleButton(
+                        forceDarkSurface: true,
+                        strokeColor: cameraMode == .overview ? palette.accentGold.opacity(0.65) : nil,
+                        accessibilityKey: "settings_camera_mode"
+                    ) {
+                        onToggleCamera()
+                    } content: {
+                        Image(
+                            systemName: cameraMode == .close
+                                ? "arrow.down.right.and.arrow.up.left"
+                                : "arrow.up.left.and.arrow.down.right"
+                        )
+                        .font(.system(size: 11, weight: .bold))
+                        Text(cameraMode == .close ? "camera_close_short" : "camera_overview_short")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .lineLimit(1)
                     }
-                    .buttonStyle(.plain)
+                    .foregroundStyle(cameraMode == .overview ? palette.accentGold : .white)
                 }
             }
 
