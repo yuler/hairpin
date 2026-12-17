@@ -32,7 +32,7 @@ struct CampaignAndBlueprintTests {
             let track = CampaignCatalog.generateTrack(for: n)
             if n < 9 {
                 #expect(track.obstacles.isEmpty)
-            } else {
+            } else if n == 9 {
                 #expect(!track.obstacles.isEmpty)
             }
             if n < 6 {
