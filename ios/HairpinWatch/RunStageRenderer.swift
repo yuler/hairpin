@@ -23,6 +23,9 @@ enum RunStageRenderer {
             )
         }
 
+        // 0. Chapter-tinted off-road backdrop (helpers in RunTrackElementsRenderer.swift).
+        RunTrackElementsRenderer.drawBackdrop(context: context, size: size, chapterTheme: chapterTheme)
+
         // 1. Visible track slice around current segment index (supports variable road width).
         let pts = engine.track.points
         guard pts.count >= 2 else { return }
@@ -64,25 +67,22 @@ enum RunStageRenderer {
 
         context.fill(roadPoly, with: .color(asphaltColor))
 
-        // 1a. Surface grip zone tints (wet / gravel / ice).
-        for i in startIdx..<endIdx {
-            let pt0 = pts[i]
-            guard pt0.surface != .asphalt else { continue }
-            let pt1 = pts[i + 1]
-            let tint: Color = switch pt0.surface {
-            case .asphalt: .clear
-            case .wet: Color(red: 0.16, green: 0.56, blue: 0.96).opacity(0.22)
-            case .gravel: Color(red: 0.78, green: 0.62, blue: 0.38).opacity(0.24)
-            case .ice: Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.28)
-            }
-            var quad = Path()
-            quad.move(to: toScreen(pt0.position - pt0.normal * pt0.halfWidth))
-            quad.addLine(to: toScreen(pt1.position - pt1.normal * pt1.halfWidth))
-            quad.addLine(to: toScreen(pt1.position + pt1.normal * pt1.halfWidth))
-            quad.addLine(to: toScreen(pt0.position + pt0.normal * pt0.halfWidth))
-            quad.closeSubpath()
-            context.fill(quad, with: .color(tint))
-        }
+        // 1a. Centerline dash & procedural surface grip zones (RunTrackElementsRenderer.swift).
+        RunTrackElementsRenderer.drawCenterDash(
+            context: context,
+            points: pts,
+            startIdx: startIdx,
+            endIdx: endIdx,
+            chapterTheme: chapterTheme,
+            toScreen: toScreen
+        )
+        RunTrackElementsRenderer.drawSurfaceZones(
+            context: context,
+            points: pts,
+            startIdx: startIdx,
+            endIdx: endIdx,
+            toScreen: toScreen
+        )
 
         context.stroke(leftRail, with: .color(railColor), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
         context.stroke(rightRail, with: .color(railColor), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
@@ -90,20 +90,22 @@ enum RunStageRenderer {
         // 1b. Boost Pads & Road Obstacles.
         for pad in engine.track.boostPads {
             guard abs(pad.distance - engine.lastQuery.distanceAlongTrack) <= 300 else { continue }
-            drawBoostPad(context: context, pad: pad, toScreen: toScreen, color: palette.cyan)
+            RunTrackElementsRenderer.drawBoostPad(
+                context: context,
+                pad: pad,
+                elapsed: engine.elapsedTime,
+                toScreen: toScreen,
+                color: palette.cyan
+            )
         }
         for obs in engine.track.obstacles {
             guard abs(obs.distance - engine.lastQuery.distanceAlongTrack) <= 300 else { continue }
-            let p = toScreen(obs.position)
-            let r = CGFloat(obs.radius)
-            context.fill(
-                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                with: .color(palette.red)
-            )
-            context.stroke(
-                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                with: .color(palette.gold),
-                lineWidth: 1.5
+            RunTrackElementsRenderer.drawObstacle(
+                context: context,
+                obstacle: obs,
+                toScreen: toScreen,
+                red: palette.red,
+                gold: palette.gold
             )
         }
 
@@ -227,7 +229,8 @@ enum RunStageRenderer {
             heading: engine.car.carHeading,
             bodyColor: bodyColor,
             palette: palette,
-            isHandbrakeActive: isHandbrakeActive
+            isHandbrakeActive: isHandbrakeActive,
+            isBoostActive: engine.isNitroActive || engine.isBoostPadActive
         )
     }
 
@@ -246,24 +249,7 @@ enum RunStageRenderer {
         ghostCtx.stroke(path, with: .color(tint.opacity(0.72)), style: StrokeStyle(lineWidth: 1.4, dash: [3, 2]))
     }
 
-    private static func drawBoostPad(
-        context: GraphicsContext,
-        pad: BoostPad,
-        toScreen: (Vec2) -> CGPoint,
-        color: Color
-    ) {
-        let norm = pad.tangent.rightNormal
-        let halfW = pad.width * 0.45
-        for step in [-9.0, 0.0, 9.0] {
-            let base = pad.centerPoint + pad.tangent * step
-            let left = toScreen(base - norm * halfW - pad.tangent * 4.0)
-            let tip = toScreen(base + pad.tangent * 5.0)
-            let right = toScreen(base + norm * halfW - pad.tangent * 4.0)
-            var chev = Path()
-            chev.move(to: left); chev.addLine(to: tip); chev.addLine(to: right)
-            context.stroke(chev, with: .color(color.opacity(0.90)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-        }
-    }
+    // Surface, boost pad, and obstacle rendering live in RunTrackElementsRenderer.swift.
 
     private static func drawCheckeredGate(
         context: GraphicsContext,
@@ -323,12 +309,22 @@ enum RunStageRenderer {
         heading: Double,
         bodyColor: Color,
         palette: HPThemePalette,
-        isHandbrakeActive: Bool
+        isHandbrakeActive: Bool,
+        isBoostActive: Bool = false
     ) {
         var carCtx = context
         carCtx.translateBy(x: position.x, y: position.y)
         // Car body points along -Y in local coords; heading=0 points along +X, so add +pi/2.
         carCtx.rotate(by: .radians(heading + .pi / 2.0))
+
+        if isBoostActive {
+            var flame = Path()
+            flame.move(to: CGPoint(x: -4.2, y: 12.5))
+            flame.addLine(to: CGPoint(x: 0, y: 21.5))
+            flame.addLine(to: CGPoint(x: 4.2, y: 12.5))
+            flame.closeSubpath()
+            carCtx.fill(flame, with: .color(palette.cyan.opacity(0.92)))
+        }
 
         let bodyRect = CGRect(x: -7.5, y: -14, width: 15, height: 28)
         carCtx.fill(

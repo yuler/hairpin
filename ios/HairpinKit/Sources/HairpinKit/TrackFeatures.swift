@@ -34,6 +34,67 @@ public enum SurfaceType: String, Codable, Equatable, Hashable, Sendable, CaseIte
         case .ice: return 0.94
         }
     }
+
+    /// Short HUD code for non-asphalt surfaces (`nil` for dry asphalt).
+    public var hudShortCode: String? {
+        switch self {
+        case .asphalt: return nil
+        case .wet: return "WET"
+        case .gravel: return "GRAVEL"
+        case .ice: return "ICE"
+        }
+    }
+
+    /// Ultra-compact HUD code for watchOS top bar (`nil` for dry asphalt).
+    public var watchShortCode: String? {
+        switch self {
+        case .asphalt: return nil
+        case .wet: return "WET"
+        case .gravel: return "GRVL"
+        case .ice: return "ICE"
+        }
+    }
+
+    /// SF Symbol icon for non-asphalt surfaces.
+    public var sfSymbol: String? {
+        switch self {
+        case .asphalt: return nil
+        case .wet: return "drop.fill"
+        case .gravel: return "aqi.medium"
+        case .ice: return "snowflake"
+        }
+    }
+}
+
+/// Summary tag describing a track's active surface or interactive mechanics for picker cards.
+public enum TrackMechanicTag: String, Codable, Equatable, Hashable, Sendable, CaseIterable, Identifiable {
+    case boostPad
+    case wet
+    case gravel
+    case ice
+    case obstacle
+
+    public var id: String { rawValue }
+
+    public var sfSymbol: String {
+        switch self {
+        case .boostPad: return "bolt.fill"
+        case .wet: return "drop.fill"
+        case .gravel: return "aqi.medium"
+        case .ice: return "snowflake"
+        case .obstacle: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    public var labelKey: String {
+        switch self {
+        case .boostPad: return "mechanic_boost_pad"
+        case .wet: return "mechanic_wet"
+        case .gravel: return "mechanic_gravel"
+        case .ice: return "mechanic_ice"
+        case .obstacle: return "mechanic_obstacle"
+        }
+    }
 }
 
 /// Interactive on-road speed pad that triggers a brief surge when driven over.

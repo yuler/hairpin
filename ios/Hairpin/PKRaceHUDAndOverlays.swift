@@ -55,7 +55,14 @@ struct PKTopHUD: View {
 
             Spacer(minLength: 6)
 
-            centerPKCapsule
+            HStack(spacing: 8) {
+                centerPKCapsule
+                if !isCountingDown, localEngine.activeSurface != .asphalt {
+                    SurfaceStatusBadge(surface: localEngine.activeSurface)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
+            }
+            .animation(.easeOut(duration: 0.16), value: localEngine.activeSurface)
 
             Spacer(minLength: 6)
 
@@ -64,7 +71,11 @@ struct PKTopHUD: View {
     }
 
     private var centerPKCapsule: some View {
-        PhoneGlassCapsule(forceDarkSurface: true, strokeColor: Color.white.opacity(0.24)) {
+        let isLocalBoost = localEngine.isNitroActive || localEngine.isBoostPadActive || localEngine.isApexBoostActive
+        return PhoneGlassCapsule(
+            forceDarkSurface: true,
+            strokeColor: isLocalBoost ? palette.accentCyan.opacity(0.75) : Color.white.opacity(0.24)
+        ) {
             if isCountingDown {
                 Circle().fill(palette.accentCyan).frame(width: 7, height: 7)
                 Text("pk_hud_ready_vs \(opponentName)")

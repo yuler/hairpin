@@ -81,6 +81,31 @@ struct CampaignPickerView: View {
                             .foregroundStyle(palette.gold)
                     }
 
+                    if !selectedChapter.mechanicTags.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(selectedChapter.mechanicTags) { tag in
+                                let tagColor: Color = switch tag {
+                                case .boostPad: palette.cyan
+                                case .wet: Color(red: 0.34, green: 0.78, blue: 1.0)
+                                case .gravel: Color(red: 0.96, green: 0.76, blue: 0.44)
+                                case .ice: Color(red: 0.72, green: 0.95, blue: 1.0)
+                                case .obstacle: palette.red
+                                }
+                                HStack(spacing: 2) {
+                                    Image(systemName: tag.sfSymbol)
+                                        .font(.system(size: 7.5, weight: .bold))
+                                    Text(LocalizedStringKey(tag.labelKey))
+                                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(tagColor)
+                                .padding(.horizontal, 4.5)
+                                .padding(.vertical, 2)
+                                .background(tagColor.opacity(0.16), in: Capsule())
+                            }
+                        }
+                    }
+
                     LazyVGrid(columns: columns, spacing: 6) {
                         ForEach(CampaignCatalog.levels(in: selectedChapter)) { level in
                             levelCell(level)
