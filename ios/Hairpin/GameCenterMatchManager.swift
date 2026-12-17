@@ -66,6 +66,8 @@ final class GameCenterMatchManager: NSObject {
     private var activeRoomCode: String = ""
     private var activeConfig: PKMatchLaunchConfig?
     private var localSlot: PKPlayerSlot = .host
+    private var pendingHostIntent: Bool = false
+    private var hasStartedHandshake: Bool = false
     private var opponentDisplayName: String = ""
     private var preferredWinMode: PKWinMode = .driftScore30s
     private var preferredStageSlot: TrackSlot = .daily(DailySeed.forDate(.now))
@@ -74,10 +76,13 @@ final class GameCenterMatchManager: NSObject {
     private var localHandshake: PKHandshakePacket?
 
     private var matchmakingTask: Task<Void, Never>?
+    private var connectionTimeoutTask: Task<Void, Never>?
     private var pingTask: Task<Void, Never>?
     private var pingSequence: UInt32 = 0
     private var lastPongReceivedAt: Date?
     private var highLatencySince: Date?
+
+    private static let connectionTimeoutSeconds: Int = 15
 
     // MARK: - Game Center Authentication
 
@@ -154,6 +159,7 @@ final class GameCenterMatchManager: NSObject {
         cancelOrLeaveMatch(sendForfeit: false)
 
         activeRoomCode = normalized
+        pendingHostIntent = isHostIntent
         preferredWinMode = winMode
         preferredStageSlot = stageSlot
         self.localControlMode = localControlMode
@@ -172,7 +178,7 @@ final class GameCenterMatchManager: NSObject {
                     match.disconnect()
                     return
                 }
-                self.configureConnectedMatch(match, isHostIntent: isHostIntent)
+                self.attachMatch(match)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.phase = .failed(message: error.localizedDescription)
@@ -180,26 +186,35 @@ final class GameCenterMatchManager: NSObject {
         }
     }
 
-    private func configureConnectedMatch(_ match: GKMatch, isHostIntent: Bool) {
+    private func attachMatch(_ match: GKMatch) {
         activeMatch = match
         match.delegate = self
+        hasStartedHandshake = false
 
-        guard let remotePlayer = match.players.first else {
-            phase = .failed(message: String(localized: "pk_error_opponent_missing"))
-            match.disconnect()
-            activeMatch = nil
-            return
+        // findMatch returns once the server pairs players, before P2P/relay connects,
+        // so match.players can be empty until match(_:player:didChange:) fires .connected.
+        startConnectionTimeout()
+        if match.expectedPlayerCount == 0, let remotePlayer = match.players.first {
+            GKMatchmaker.shared().finishMatchmaking(for: match)
+            beginHandshake(
+                remotePlayerID: remotePlayer.gamePlayerID,
+                remoteDisplayName: remotePlayer.displayName
+            )
         }
+    }
+
+    private func beginHandshake(remotePlayerID: String, remoteDisplayName: String) {
+        guard !hasStartedHandshake else { return }
+        hasStartedHandshake = true
 
         let localID = GKLocalPlayer.local.gamePlayerID
-        let remoteID = remotePlayer.gamePlayerID
-        if localID != remoteID {
-            localSlot = localID < remoteID ? .host : .guest
+        if localID != remotePlayerID {
+            localSlot = localID < remotePlayerID ? .host : .guest
         } else {
-            localSlot = isHostIntent ? .host : .guest
+            localSlot = pendingHostIntent ? .host : .guest
         }
 
-        opponentDisplayName = remotePlayer.displayName
+        opponentDisplayName = remoteDisplayName
         isOpponentDisconnected = false
         isDisconnectProtectionActive = false
         currentRttMs = nil
@@ -210,30 +225,32 @@ final class GameCenterMatchManager: NSObject {
 
         startPingLoop()
 
-        if localSlot == .host {
-            let packet = PKHandshakePacket(
-                physicsVersion: FixedTimestep.physicsVersion,
-                slot: .host,
-                winMode: preferredWinMode,
-                stageSeed: UInt64(preferredStageSlot.seed.rawValue),
-                stageSlotID: preferredStageSlot.id,
-                ready: true,
-                controlMode: localControlMode
-            )
-            localHandshake = packet
-            send(.handshake(packet))
-        } else {
-            let probe = PKHandshakePacket(
-                physicsVersion: FixedTimestep.physicsVersion,
-                slot: .guest,
-                winMode: preferredWinMode,
-                stageSeed: UInt64(preferredStageSlot.seed.rawValue),
-                stageSlotID: preferredStageSlot.id,
-                ready: false,
-                controlMode: localControlMode
-            )
-            localHandshake = probe
-            send(.handshake(probe))
+        let packet = PKHandshakePacket(
+            physicsVersion: FixedTimestep.physicsVersion,
+            slot: localSlot,
+            winMode: preferredWinMode,
+            stageSeed: UInt64(preferredStageSlot.seed.rawValue),
+            stageSlotID: preferredStageSlot.id,
+            ready: localSlot == .host,
+            controlMode: localControlMode
+        )
+        localHandshake = packet
+        send(.handshake(packet))
+    }
+
+    private func startConnectionTimeout() {
+        connectionTimeoutTask?.cancel()
+        connectionTimeoutTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.connectionTimeoutSeconds))
+            guard !Task.isCancelled, let self, self.activeMatch != nil else { return }
+            switch self.phase {
+            case .lobbyReady, .readyToRace:
+                return
+            default:
+                break
+            }
+            self.cancelOrLeaveMatch(sendForfeit: false)
+            self.phase = .failed(message: String(localized: "pk_error_connection_lost"))
         }
     }
 
@@ -274,6 +291,8 @@ final class GameCenterMatchManager: NSObject {
         }
         matchmakingTask?.cancel()
         matchmakingTask = nil
+        connectionTimeoutTask?.cancel()
+        connectionTimeoutTask = nil
         pingTask?.cancel()
         pingTask = nil
         GKMatchmaker.shared().cancel()
@@ -283,6 +302,8 @@ final class GameCenterMatchManager: NSObject {
         activeMatch = nil
 
         activeConfig = nil
+        hasStartedHandshake = false
+        pendingHostIntent = false
         localHandshake = nil
         currentRttMs = nil
         connectionQuality = .good
@@ -385,6 +406,8 @@ final class GameCenterMatchManager: NSObject {
     }
 
     private func finalizeLobbyReady(from agreed: PKHandshakePacket) {
+        connectionTimeoutTask?.cancel()
+        connectionTimeoutTask = nil
         let resolvedSlot = TrackSlot.from(slotID: agreed.stageSlotID)
             ?? .daily(DailySeed(rawValue: Int(agreed.stageSeed)))
         let config = PKMatchLaunchConfig(
@@ -487,19 +510,42 @@ final class GameCenterMatchManager: NSObject {
 extension GameCenterMatchManager: GKMatchDelegate {
     nonisolated func match(_ match: GKMatch, didReceive data: Data, fromRemotePlayer player: GKPlayer) {
         guard let packet = PKPacket.decode(data) else { return }
+        let matchID = ObjectIdentifier(match)
+        let playerID = player.gamePlayerID
+        let playerName = player.displayName
         Task { @MainActor [weak self] in
-            self?.handleIncomingPacket(packet)
+            guard let self, self.activeMatch.map(ObjectIdentifier.init) == matchID else { return }
+            if !self.hasStartedHandshake {
+                self.beginHandshake(remotePlayerID: playerID, remoteDisplayName: playerName)
+            }
+            self.handleIncomingPacket(packet)
         }
     }
 
     nonisolated func match(_ match: GKMatch, player: GKPlayer, didChange state: GKPlayerConnectionState) {
         let matchID = ObjectIdentifier(match)
+        let playerID = player.gamePlayerID
+        let playerName = player.displayName
+        let expectedCount = match.expectedPlayerCount
         Task { @MainActor [weak self] in
             guard let self, self.activeMatch.map(ObjectIdentifier.init) == matchID else { return }
-            if state == .disconnected {
-                self.isOpponentDisconnected = true
-                self.isDisconnectProtectionActive = true
-                self.onOpponentDisconnected?()
+            switch state {
+            case .connected:
+                if expectedCount == 0, let activeMatch = self.activeMatch {
+                    GKMatchmaker.shared().finishMatchmaking(for: activeMatch)
+                }
+                self.beginHandshake(remotePlayerID: playerID, remoteDisplayName: playerName)
+            case .disconnected:
+                if case .readyToRace = self.phase {
+                    self.isOpponentDisconnected = true
+                    self.isDisconnectProtectionActive = true
+                    self.onOpponentDisconnected?()
+                } else {
+                    self.cancelOrLeaveMatch(sendForfeit: false)
+                    self.phase = .failed(message: String(localized: "pk_error_connection_lost"))
+                }
+            default:
+                break
             }
         }
     }
@@ -514,6 +560,7 @@ extension GameCenterMatchManager: GKMatchDelegate {
             if case .readyToRace = self.phase {
                 self.onOpponentDisconnected?()
             } else {
+                self.cancelOrLeaveMatch(sendForfeit: false)
                 self.phase = .failed(message: message ?? String(localized: "pk_error_connection_lost"))
             }
         }
