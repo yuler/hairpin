@@ -21,7 +21,14 @@ struct RaceTopHUD: View {
         HStack(spacing: 10) {
             leadingControls
             Spacer(minLength: 8)
-            centerTelemetryCapsule
+            HStack(spacing: 8) {
+                centerTelemetryCapsule
+                if phase == .running, engine.activeSurface != .asphalt {
+                    SurfaceStatusBadge(surface: engine.activeSurface)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
+            }
+            .animation(.easeOut(duration: 0.16), value: engine.activeSurface)
             Spacer(minLength: 8)
             inputSourceCapsule
         }
@@ -95,7 +102,11 @@ struct RaceTopHUD: View {
                     Text(String(format: "%.2fs", engine.elapsedTime))
                         .font(.system(size: 15, weight: .heavy, design: .monospaced))
                         .monospacedDigit()
-                        .foregroundStyle(engine.isNitroActive || engine.isApexBoostActive ? palette.accentCyan : .white)
+                        .foregroundStyle(
+                            engine.isNitroActive || engine.isBoostPadActive || engine.isApexBoostActive
+                                ? palette.accentCyan
+                                : .white
+                        )
 
                     Divider()
                         .frame(height: 14)
@@ -119,7 +130,9 @@ struct RaceTopHUD: View {
     }
 
     private var centerStrokeColor: Color? {
-        if engine.isNitroActive || engine.isApexBoostActive { return palette.accentCyan.opacity(0.75) }
+        if engine.isNitroActive || engine.isBoostPadActive || engine.isApexBoostActive {
+            return palette.accentCyan.opacity(0.75)
+        }
         if isHandbrakeActive { return palette.accentRed.opacity(0.75) }
         if engine.isInSweetSpot { return palette.accentGold.opacity(0.65) }
         return nil
@@ -129,6 +142,10 @@ struct RaceTopHUD: View {
     private var statusOrProgressView: some View {
         if engine.isNitroActive {
             Text("⚡ BOOST")
+                .font(.system(size: 12, weight: .black, design: .monospaced))
+                .foregroundStyle(palette.accentCyan)
+        } else if engine.isBoostPadActive {
+            Text("BOOST+")
                 .font(.system(size: 12, weight: .black, design: .monospaced))
                 .foregroundStyle(palette.accentCyan)
         } else if engine.isApexBoostActive {
@@ -151,6 +168,10 @@ struct RaceTopHUD: View {
     private var statusOrScoreView: some View {
         if engine.isNitroActive {
             Text("⚡ BOOST")
+                .font(.system(size: 12, weight: .black, design: .monospaced))
+                .foregroundStyle(palette.accentCyan)
+        } else if engine.isBoostPadActive {
+            Text("BOOST+")
                 .font(.system(size: 12, weight: .black, design: .monospaced))
                 .foregroundStyle(palette.accentCyan)
         } else if engine.isApexBoostActive {
@@ -194,6 +215,34 @@ struct RaceTopHUD: View {
                 Circle()
                     .fill(isWatchConnected ? palette.accentGreen : palette.accentRed)
                     .frame(width: 7, height: 7)
+            }
+        }
+    }
+}
+
+/// Contextual surface grip badge shown beside the top telemetry capsule when driving on wet, gravel, or ice.
+struct SurfaceStatusBadge: View {
+    let surface: SurfaceType
+
+    private var tint: Color {
+        switch surface {
+        case .asphalt: return .white
+        case .wet: return Color(red: 0.34, green: 0.78, blue: 1.0)
+        case .gravel: return Color(red: 0.96, green: 0.76, blue: 0.44)
+        case .ice: return Color(red: 0.72, green: 0.95, blue: 1.0)
+        }
+    }
+
+    var body: some View {
+        if let code = surface.hudShortCode, let symbol = surface.sfSymbol {
+            PhoneGlassCapsule(forceDarkSurface: true, strokeColor: tint.opacity(0.75)) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(tint)
+                Text(code)
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .foregroundStyle(tint)
+                    .lineLimit(1)
             }
         }
     }

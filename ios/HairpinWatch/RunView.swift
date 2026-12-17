@@ -353,16 +353,39 @@ struct RunView: View {
     // MARK: - HUD & Overlays
 
     private func topHudBar(engine: RunEngine, isWallAlert: Bool) -> some View {
-        HStack {
+        let isBoost = engine.isApexBoostActive || engine.isNitroActive || engine.isBoostPadActive
+        let rightTag: (text: String, color: Color) = {
+            if isWallAlert {
+                return ("x\(engine.combo)", palette.red)
+            }
+            if engine.isBoostPadActive {
+                return ("BOOST+", palette.cyan)
+            }
+            if engine.isApexBoostActive {
+                return ("APEX+", palette.cyan)
+            }
+            if let surfCode = engine.activeSurface.watchShortCode {
+                let surfColor: Color = switch engine.activeSurface {
+                case .asphalt: palette.gold
+                case .wet: Color(red: 0.34, green: 0.78, blue: 1.0)
+                case .gravel: Color(red: 0.96, green: 0.76, blue: 0.44)
+                case .ice: Color(red: 0.72, green: 0.95, blue: 1.0)
+                }
+                return (surfCode, surfColor)
+            }
+            return ("x\(engine.combo)", palette.gold)
+        }()
+
+        return HStack {
             if engine.runMode == .timeTrial {
                 Text(HPFormat.lapTime(engine.elapsedTime))
-                    .foregroundStyle(engine.isApexBoostActive || engine.isNitroActive ? palette.cyan : palette.primaryText)
+                    .foregroundStyle(isBoost ? palette.cyan : palette.primaryText)
                 Spacer()
                 Text("\(Int((engine.lastQuery.progress * 100.0).rounded()))%")
                     .foregroundStyle(palette.gold)
                 Spacer()
-                Text(engine.isApexBoostActive ? "APEX+" : "x\(engine.combo)")
-                    .foregroundStyle(isWallAlert ? palette.red : (engine.isApexBoostActive ? palette.cyan : palette.gold))
+                Text(rightTag.text)
+                    .foregroundStyle(rightTag.color)
             } else {
                 Text(HPFormat.seconds(engine.remainingTime))
                     .foregroundStyle(palette.cyan)
@@ -370,8 +393,8 @@ struct RunView: View {
                 Text(HPFormat.score(engine.score))
                     .foregroundStyle(palette.primaryText)
                 Spacer()
-                Text("x\(engine.combo)")
-                    .foregroundStyle(isWallAlert ? palette.red : palette.gold)
+                Text(rightTag.text)
+                    .foregroundStyle(rightTag.color)
             }
         }
         .font(.system(size: 10, weight: .bold, design: .monospaced))

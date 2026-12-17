@@ -1,0 +1,156 @@
+import Foundation
+
+public extension DailyTouge {
+    /// Summarizes the interactive mechanics and non-asphalt surfaces present on this track.
+    var mechanicTags: [TrackMechanicTag] {
+        var tags: [TrackMechanicTag] = []
+        if !boostPads.isEmpty { tags.append(.boostPad) }
+        var hasWet = false
+        var hasGravel = false
+        var hasIce = false
+        for pt in points {
+            switch pt.surface {
+            case .asphalt: break
+            case .wet: hasWet = true
+            case .gravel: hasGravel = true
+            case .ice: hasIce = true
+            }
+            if hasWet && hasGravel && hasIce { break }
+        }
+        if hasWet { tags.append(.wet) }
+        if hasGravel { tags.append(.gravel) }
+        if hasIce { tags.append(.ice) }
+        if !obstacles.isEmpty { tags.append(.obstacle) }
+        return tags
+    }
+
+    /// Deterministically assigns rotating Daily Touge surface zones, boost pads, and obstacles
+    /// for calendar `YYYYMMDD` seeds while keeping the start lead-in and finish runoff clean.
+    internal static func dailyRotationSurfaces(
+        seed: DailySeed,
+        pointCount: Int
+    ) -> [SurfaceType]? {
+        guard seed.rawValue >= 10_000_000, pointCount > 90 else { return nil }
+        let rotation = abs(seed.rawValue) % 5
+        let primarySurface: SurfaceType? = switch rotation {
+        case 0: .wet
+        case 1: .gravel
+        case 2: nil // Boost + Obstacles focus day
+        case 3: .ice
+        default: .gravel
+        }
+        let secondarySurface: SurfaceType? = switch rotation {
+        case 3: .wet
+        default: nil
+        }
+
+        var surfaces = Array(repeating: SurfaceType.asphalt, count: pointCount)
+        let playableStart = 28
+        let playableEnd = max(playableStart + 20, pointCount - 48)
+        let zoneSpan = 26
+        let gapSpan = 34
+        let strideLen = zoneSpan + gapSpan
+
+        var cursor = playableStart + 10
+        var zoneIndex = 0
+        while cursor + zoneSpan < playableEnd {
+            let chosen: SurfaceType?
+            if let sec = secondarySurface, zoneIndex % 2 == 1 {
+                chosen = sec
+            } else {
+                chosen = primarySurface
+            }
+            if let chosen {
+                for i in cursor..<min(playableEnd, cursor + zoneSpan) {
+                    surfaces[i] = chosen
+                }
+            }
+            cursor += strideLen
+            zoneIndex += 1
+        }
+        return surfaces
+    }
+
+    internal static func dailyRotationInteractives(
+        seed: DailySeed,
+        points: [TrackPoint]
+    ) -> (boostPads: [BoostPad], obstacles: [TrackObstacle]) {
+        guard seed.rawValue >= 10_000_000, points.count > 90 else {
+            return ([], [])
+        }
+        let rotation = abs(seed.rawValue) % 5
+        let includeObstacles = (rotation == 2 || rotation == 4)
+
+        let playableStart = 32
+        let playableEnd = max(playableStart + 20, points.count - 52)
+
+        var boostPads: [BoostPad] = []
+        var obstacles: [TrackObstacle] = []
+
+        // Place 3 well-spaced boost pads along the playable stretch.
+        let padCount = 3
+        let span = playableEnd - playableStart
+        for k in 0..<padCount {
+            let idx = playableStart + Int(Double(span) * (Double(k) + 0.35) / Double(padCount))
+            guard idx < playableEnd else { continue }
+            let pt = points[idx]
+            boostPads.append(BoostPad(
+                id: k,
+                distance: pt.distance,
+                length: 30.0,
+                lateralOffset: 0.0,
+                width: min(26.0, pt.halfWidth * 1.1),
+                centerPoint: pt.position,
+                tangent: pt.tangent
+            ))
+        }
+
+        if includeObstacles {
+            let obsCount = 2
+            for k in 0..<obsCount {
+                let idx = playableStart + Int(Double(span) * (Double(k) + 0.62) / Double(obsCount))
+                guard idx < playableEnd else { continue }
+                let pt = points[idx]
+                let side: Double = (k % 2 == 0) ? 1.0 : -1.0
+                let latOffset = side * (pt.halfWidth * 0.44)
+                let obsPos = pt.position + pt.normal * latOffset
+                obstacles.append(TrackObstacle(
+                    id: k,
+                    distance: pt.distance,
+                    lateralOffset: latOffset,
+                    radius: 5.5,
+                    position: obsPos
+                ))
+            }
+        }
+
+        return (boostPads, obstacles)
+    }
+}
+
+public extension CampaignLevel {
+    /// Summarizes the interactive mechanics and non-asphalt surfaces present in this level's blueprint.
+    var mechanicTags: [TrackMechanicTag] {
+        let bp = CampaignCatalog.blueprint(for: number)
+        var tags: [TrackMechanicTag] = []
+        if bp.segments.contains(where: { $0.hasBoostPad }) { tags.append(.boostPad) }
+        if bp.segments.contains(where: { $0.surface == .wet }) { tags.append(.wet) }
+        if bp.segments.contains(where: { $0.surface == .gravel }) { tags.append(.gravel) }
+        if bp.segments.contains(where: { $0.surface == .ice }) { tags.append(.ice) }
+        if bp.segments.contains(where: { $0.obstacleSide != 0 }) { tags.append(.obstacle) }
+        return tags
+    }
+}
+
+public extension CampaignChapter {
+    /// Representative mechanic tags introduced or featured in this chapter.
+    var mechanicTags: [TrackMechanicTag] {
+        switch self {
+        case .academy: return [.boostPad, .wet]
+        case .canyon: return [.boostPad]
+        case .monsoon: return [.wet, .gravel, .boostPad]
+        case .gorge: return [.gravel, .obstacle, .boostPad]
+        case .summit: return [.ice, .wet, .obstacle, .boostPad]
+        }
+    }
+}

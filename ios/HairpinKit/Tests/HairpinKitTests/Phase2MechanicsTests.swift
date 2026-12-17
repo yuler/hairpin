@@ -4,15 +4,19 @@ import Testing
 
 @Suite("Phase 2 Surface Mechanics, Boost Pads, Obstacles & Chapter Themes")
 struct Phase2MechanicsTests {
-    @Test("Chapters 2-5 progressively introduce boost pads, surface zones, and obstacles")
+    @Test("Chapters progressively introduce boost pads, surface zones, and obstacles")
     func chaptersIntroduceProgressiveFeatures() {
-        // Ch 1 (Lv 1-10): pure asphalt, no obstacles, no boost pads
-        for n in 1...10 {
+        // Ch 1 (Lv 1-6): pure asphalt onboarding, no obstacles, no boost pads
+        for n in 1...6 {
             let t = CampaignCatalog.generateTrack(for: n)
             #expect(t.boostPads.isEmpty)
             #expect(t.obstacles.isEmpty)
             #expect(t.points.allSatisfy { $0.surface == .asphalt })
         }
+        // Ch 1 late (Lv 7-10): early taste of boost pads and light wet surface, still no obstacles
+        #expect(!CampaignCatalog.generateTrack(for: 7).boostPads.isEmpty)
+        #expect(CampaignCatalog.generateTrack(for: 8).points.contains { $0.surface == .wet })
+        #expect(CampaignCatalog.generateTrack(for: 10).obstacles.isEmpty)
 
         // Ch 2 (Canyon): boost pads present
         let ch2Track = CampaignCatalog.generateTrack(for: 12)
@@ -86,11 +90,38 @@ struct Phase2MechanicsTests {
         #expect(engine.score >= 200)
     }
 
-    @Test("All 5 chapters have distinct visual themes")
+    @Test("All 5 chapters have distinct visual themes including off-road backdrop")
     func allFiveChapterThemesAreDistinct() {
         let themes = CampaignChapter.allCases.map { ChapterTheme.theme(for: $0) }
         #expect(themes.count == 5)
         let uniqueRails = Set(themes.map { "\($0.rail.r)-\($0.rail.g)-\($0.rail.b)" })
+        let uniqueBackdrops = Set(themes.map { "\($0.background.r)-\($0.background.g)-\($0.background.b)" })
         #expect(uniqueRails.count == 5)
+        #expect(uniqueBackdrops.count == 5)
+    }
+
+    @Test("Daily Touge rotates deterministic track mechanics by date seed and reports mechanic tags")
+    func dailyTougeRotatesMechanicsByDate() {
+        let seeds = (15...19).map { DailySeed(year: 2026, month: 12, day: $0) }
+        var seenTags: Set<TrackMechanicTag> = []
+        for seed in seeds {
+            let track = DailyTouge.generate(seed: seed)
+            #expect(!track.boostPads.isEmpty)
+            #expect(track.points[0].surface == .asphalt)
+            for tag in track.mechanicTags {
+                seenTags.insert(tag)
+            }
+        }
+        #expect(seenTags.contains(.boostPad))
+        #expect(seenTags.contains(.wet))
+        #expect(seenTags.contains(.gravel))
+        #expect(seenTags.contains(.ice))
+        #expect(seenTags.contains(.obstacle))
+
+        // Campaign level mechanic tags match level pacing.
+        #expect(CampaignCatalog.level(1).mechanicTags.isEmpty)
+        #expect(CampaignCatalog.level(7).mechanicTags.contains(.boostPad))
+        #expect(CampaignCatalog.level(8).mechanicTags.contains(.wet))
+        #expect(CampaignCatalog.level(45).mechanicTags.contains(.ice))
     }
 }

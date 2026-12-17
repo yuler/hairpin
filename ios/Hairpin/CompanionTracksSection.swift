@@ -102,6 +102,10 @@ struct CompanionTracksSection: View {
                 VStack(alignment: .leading, spacing: 5) {
                     trackTitle(for: slot)
 
+                    if !track.mechanicTags.isEmpty {
+                        MechanicTagsRow(tags: track.mechanicTags, palette: palette)
+                    }
+
                     HStack(spacing: 6) {
                         HStack(spacing: 3) {
                             Image(systemName: selectedInputSource.iconName)

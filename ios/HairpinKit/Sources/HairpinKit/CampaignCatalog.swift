@@ -221,42 +221,42 @@ public enum CampaignCatalog {
                 .init(kind: .straight, length: 220, halfWidth: medWide),
             ]
         case 7:
-            // Lv 7: First sharp Hairpin (handbrake tap practice)
+            // Lv 7: First sharp Hairpin + early Boost Pad taste on the mid straight
             segments = [
                 .init(kind: .straight, length: 180, halfWidth: medWide),
                 .init(kind: .hairpin180, length: 320, angleDegrees: 140, halfWidth: medWide),
-                .init(kind: .straight, length: 180, halfWidth: medWide),
+                .init(kind: .straight, length: 180, halfWidth: medWide, hasBoostPad: true),
                 .init(kind: .hairpin180, length: 320, angleDegrees: -155, halfWidth: medWide),
                 .init(kind: .gentleCurve, length: 240, angleDegrees: 65, halfWidth: medWide),
                 .init(kind: .straight, length: 180, halfWidth: medWide),
             ]
         case 8:
-            // Lv 8: Chained pendulum drift through S-curves & chicane
+            // Lv 8: Chained pendulum drift through S-curves & light wet chicane + boost exit
             segments = [
                 .init(kind: .straight, length: 150, halfWidth: std + 2),
                 .init(kind: .sCurve, length: 420, angleDegrees: 72, halfWidth: std + 2),
-                .init(kind: .chicane, length: 360, angleDegrees: -68, halfWidth: std + 1),
+                .init(kind: .chicane, length: 360, angleDegrees: -68, halfWidth: std + 1, surface: .wet),
                 .init(kind: .sCurve, length: 420, angleDegrees: 70, halfWidth: std + 2),
-                .init(kind: .straight, length: 180, halfWidth: medWide),
+                .init(kind: .straight, length: 180, halfWidth: medWide, hasBoostPad: true),
             ]
         case 9:
-            // Lv 9: Charge Nitro through bends, unleash on the long finish straight
+            // Lv 9: Charge Nitro through bends, unleash across boost pad on the long finish straight
             segments = [
                 .init(kind: .straight, length: 140, halfWidth: std + 2),
                 .init(kind: .hairpin180, length: 300, angleDegrees: -135, halfWidth: std + 2),
                 .init(kind: .hairpin180, length: 300, angleDegrees: 150, halfWidth: std + 2),
                 .init(kind: .gentleCurve, length: 240, angleDegrees: -75, halfWidth: std + 2),
-                .init(kind: .straight, length: 440, halfWidth: medWide),
+                .init(kind: .straight, length: 440, halfWidth: medWide, hasBoostPad: true),
             ]
         default:
-            // Lv 10: Chapter 1 Graduation Mini-Pass combining all basics
+            // Lv 10: Chapter 1 Graduation Mini-Pass combining basics with light wet & finish boost
             segments = [
                 .init(kind: .straight, length: 150, halfWidth: std + 2),
                 .init(kind: .sCurve, length: 400, angleDegrees: 70, halfWidth: std + 1),
                 .init(kind: .hairpin180, length: 300, angleDegrees: -145, halfWidth: std),
-                .init(kind: .doubleApex, length: 380, angleDegrees: 130, halfWidth: std),
+                .init(kind: .doubleApex, length: 380, angleDegrees: 130, halfWidth: std, surface: .wet),
                 .init(kind: .chicane, length: 320, angleDegrees: -65, halfWidth: std),
-                .init(kind: .straight, length: 240, halfWidth: std + 2),
+                .init(kind: .straight, length: 240, halfWidth: std + 2, hasBoostPad: true),
             ]
         }
 

@@ -194,20 +194,32 @@ public struct DailyTouge: Sendable, Equatable {
         // Sample Catmull-Rom spline into evenly spaced polyline vertices.
         let rawSamples = sampleCatmullRom(controls: controls, subdivisionsPerSpan: 14)
         let resampled = resampleUniform(rawSamples, spacing: 10.0)
-        let trackPoints = buildTrackPoints(from: resampled, defaultHalfWidth: halfWidth)
+        let dailySurfaces = profile == .dailyStandard
+            ? dailyRotationSurfaces(seed: seed, pointCount: resampled.count)
+            : nil
+        let trackPoints = buildTrackPoints(
+            from: resampled,
+            defaultHalfWidth: halfWidth,
+            surfaces: dailySurfaces
+        )
 
         // Extract apex zones and 0.5s pre-corner chevron triggers from curvature peaks.
         let (apexZones, warnings) = extractApexZonesAndWarnings(
             points: trackPoints,
             defaultHalfWidth: halfWidth
         )
+        let (dailyPads, dailyObstacles) = profile == .dailyStandard
+            ? dailyRotationInteractives(seed: seed, points: trackPoints)
+            : ([], [])
 
         return DailyTouge(
             seed: seed,
             halfWidth: halfWidth,
             points: trackPoints,
             apexZones: apexZones,
-            cornerWarnings: warnings
+            cornerWarnings: warnings,
+            boostPads: dailyPads,
+            obstacles: dailyObstacles
         )
     }
 

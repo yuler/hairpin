@@ -23,16 +23,23 @@ struct CampaignAndBlueprintTests {
         }
     }
 
-    @Test("Levels 1-10 carry onboarding hints and pure asphalt")
-    func onboardingLevelsHaveHintsAndPureAsphalt() {
+    @Test("Levels 1-10 carry onboarding hints, pure asphalt in Lv 1-6, and early taste in Lv 7-10")
+    func onboardingLevelsHaveHintsAndPacing() {
         for n in 1...10 {
             let level = CampaignCatalog.level(n)
             #expect(level.chapter == .academy)
             #expect(level.hintKey == "campaign_hint_\(n)")
             let track = CampaignCatalog.generateTrack(for: n)
-            #expect(track.points.allSatisfy { $0.surface == .asphalt })
             #expect(track.obstacles.isEmpty)
+            if n <= 6 {
+                #expect(track.points.allSatisfy { $0.surface == .asphalt })
+                #expect(track.boostPads.isEmpty)
+            } else {
+                #expect(!track.boostPads.isEmpty)
+            }
         }
+        #expect(CampaignCatalog.generateTrack(for: 8).points.contains { $0.surface == .wet })
+        #expect(CampaignCatalog.generateTrack(for: 10).points.contains { $0.surface == .wet })
         #expect(CampaignCatalog.level(11).hintKey == nil)
     }
 

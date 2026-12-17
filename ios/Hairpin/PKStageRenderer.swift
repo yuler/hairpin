@@ -57,8 +57,17 @@ enum PKStageRenderer {
             )
         }
 
-        // 1. Nitro speed lines for local car.
-        if localEngine.isNitroActive {
+        // 0. Chapter-tinted off-road mountain backdrop.
+        StageTrackElementsRenderer.drawBackdrop(
+            context: context,
+            size: size,
+            chapterTheme: chapterTheme,
+            defaultColor: Color(red: 5 / 255, green: 5 / 255, blue: 7 / 255)
+        )
+
+        // 1. Nitro / Boost Pad speed lines for local car.
+        let isLocalBoostActive = localEngine.isNitroActive || localEngine.isBoostPadActive
+        if isLocalBoostActive {
             PhoneStageRenderer.drawNitroSpeedLines(
                 context: context,
                 size: size,
@@ -108,25 +117,24 @@ enum PKStageRenderer {
 
         context.fill(roadPoly, with: .color(roadAsphaltColor))
 
-        // Surface grip zones.
-        for i in startIdx..<endIdx {
-            let pt0 = pts[i]
-            guard pt0.surface != .asphalt else { continue }
-            let pt1 = pts[i + 1]
-            let tint: Color = switch pt0.surface {
-            case .asphalt: .clear
-            case .wet: Color(red: 0.16, green: 0.56, blue: 0.96).opacity(0.24)
-            case .gravel: Color(red: 0.78, green: 0.62, blue: 0.38).opacity(0.26)
-            case .ice: Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.30)
-            }
-            var quad = Path()
-            quad.move(to: toScreen(pt0.position - pt0.normal * pt0.halfWidth))
-            quad.addLine(to: toScreen(pt1.position - pt1.normal * pt1.halfWidth))
-            quad.addLine(to: toScreen(pt1.position + pt1.normal * pt1.halfWidth))
-            quad.addLine(to: toScreen(pt0.position + pt0.normal * pt0.halfWidth))
-            quad.closeSubpath()
-            context.fill(quad, with: .color(tint))
-        }
+        // Centerline dash & procedural surface grip zones (shared with PhoneStageRenderer).
+        StageTrackElementsRenderer.drawCenterDash(
+            context: context,
+            points: pts,
+            startIdx: startIdx,
+            endIdx: endIdx,
+            scale: scale,
+            chapterTheme: chapterTheme,
+            toScreen: toScreen
+        )
+        StageTrackElementsRenderer.drawSurfaceZones(
+            context: context,
+            points: pts,
+            startIdx: startIdx,
+            endIdx: endIdx,
+            scale: scale,
+            toScreen: toScreen
+        )
 
         context.stroke(leftRail, with: .color(roadWallColor), style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round))
         context.stroke(rightRail, with: .color(roadWallColor), style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round))
@@ -134,14 +142,24 @@ enum PKStageRenderer {
         // Boost pads & obstacles.
         let localDist = localEngine.lastQuery.distanceAlongTrack
         for pad in matchEngine.track.boostPads where abs(pad.distance - localDist) <= 460 {
-            PhoneStageRenderer.drawBoostPad(context: context, pad: pad, scale: scale, toScreen: toScreen, color: palette.accentCyan)
+            StageTrackElementsRenderer.drawBoostPad(
+                context: context,
+                pad: pad,
+                scale: scale,
+                elapsed: localEngine.elapsedTime,
+                toScreen: toScreen,
+                color: palette.accentCyan
+            )
         }
         for obs in matchEngine.track.obstacles where abs(obs.distance - localDist) <= 460 {
-            let p = toScreen(obs.position)
-            let r = CGFloat(obs.radius) * scale
-            let circle = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
-            context.fill(circle, with: .color(palette.accentRed))
-            context.stroke(circle, with: .color(palette.accentGold), lineWidth: 1.8 * scale)
+            StageTrackElementsRenderer.drawObstacle(
+                context: context,
+                obstacle: obs,
+                scale: scale,
+                toScreen: toScreen,
+                red: palette.accentRed,
+                gold: palette.accentGold
+            )
         }
 
         // Checkered finish gate in Time Trial PK mode.
@@ -204,7 +222,7 @@ enum PKStageRenderer {
             liveryColor: palette.accentCyan,
             palette: palette,
             isHandbrakeActive: false,
-            isNitroActive: opponentEngine.isNitroActive,
+            isNitroActive: opponentEngine.isNitroActive || opponentEngine.isBoostPadActive,
             isInSweetSpot: false
         )
 
@@ -217,7 +235,7 @@ enum PKStageRenderer {
             liveryColor: .white,
             palette: palette,
             isHandbrakeActive: isLocalHandbrakeActive,
-            isNitroActive: localEngine.isNitroActive,
+            isNitroActive: isLocalBoostActive,
             isInSweetSpot: localEngine.isInSweetSpot
         )
 

@@ -128,15 +128,19 @@ struct CompanionCampaignSection: View {
                 }
             }
 
-            // Chapter header
-            HStack {
-                Text(LocalizedStringKey(selectedChapter.titleKey))
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-                Spacer()
-                Text("L\(selectedChapter.levelRange.lowerBound)–L\(selectedChapter.levelRange.upperBound)")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(palette.secondaryText)
+            // Chapter header + featured chapter mechanic tags
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(LocalizedStringKey(selectedChapter.titleKey))
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.primaryText)
+                    Spacer()
+                    Text("L\(selectedChapter.levelRange.lowerBound)–L\(selectedChapter.levelRange.upperBound)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.secondaryText)
+                }
+
+                MechanicTagsRow(tags: selectedChapter.mechanicTags, palette: palette)
             }
             .padding(.horizontal, 2)
 
@@ -192,6 +196,18 @@ struct CompanionCampaignSection: View {
                         .monospacedDigit()
                         .foregroundStyle(sourceTime != nil ? sourceAccent : palette.secondaryText)
                         .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    if !level.mechanicTags.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(level.mechanicTags) { tag in
+                                Image(systemName: tag.sfSymbol)
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundStyle(MechanicTagsRow.tint(for: tag, palette: palette))
+                            }
+                        }
+                    }
                 }
             }
             .padding(11)
@@ -214,6 +230,43 @@ struct CompanionCampaignSection: View {
                     onStartLevel(level.number, .watchRemote)
                 } label: {
                     Label("mode_remote_play_title", systemImage: "applewatch")
+                }
+            }
+        }
+    }
+}
+
+/// Compact pill row summarizing track surface & interactive mechanic tags.
+struct MechanicTagsRow: View {
+    let tags: [TrackMechanicTag]
+    let palette: CompanionPalette
+
+    static func tint(for tag: TrackMechanicTag, palette: CompanionPalette) -> Color {
+        switch tag {
+        case .boostPad: return palette.accentCyan
+        case .wet: return Color(red: 0.25, green: 0.72, blue: 1.0)
+        case .gravel: return Color(red: 0.92, green: 0.68, blue: 0.34)
+        case .ice: return Color(red: 0.65, green: 0.92, blue: 1.0)
+        case .obstacle: return palette.accentRed
+        }
+    }
+
+    var body: some View {
+        if !tags.isEmpty {
+            HStack(spacing: 5) {
+                ForEach(tags) { tag in
+                    let color = Self.tint(for: tag, palette: palette)
+                    HStack(spacing: 3) {
+                        Image(systemName: tag.sfSymbol)
+                            .font(.system(size: 9, weight: .bold))
+                        Text(LocalizedStringKey(tag.labelKey))
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(color)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2.5)
+                    .background(color.opacity(0.14), in: Capsule())
                 }
             }
         }

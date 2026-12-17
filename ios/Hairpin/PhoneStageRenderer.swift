@@ -45,8 +45,20 @@ enum PhoneStageRenderer {
             )
         }
 
-        // 1. Nitro speed lines along screen edges when boost is active.
-        if engine.isNitroActive {
+        // 0. Chapter-tinted off-road mountain backdrop.
+        let defaultBackdrop = palette.isDark
+            ? Color(red: 5 / 255, green: 5 / 255, blue: 7 / 255)
+            : Color(red: 230 / 255, green: 230 / 255, blue: 224 / 255)
+        StageTrackElementsRenderer.drawBackdrop(
+            context: context,
+            size: size,
+            chapterTheme: chapterTheme,
+            defaultColor: defaultBackdrop
+        )
+
+        // 1. Nitro / Boost Pad speed lines along screen edges when boost is active.
+        let isBoostActive = engine.isNitroActive || engine.isBoostPadActive
+        if isBoostActive {
             drawNitroSpeedLines(context: context, size: size, elapsed: engine.elapsedTime, cyan: palette.accentCyan)
         }
 
@@ -91,25 +103,24 @@ enum PhoneStageRenderer {
 
         context.fill(roadPoly, with: .color(roadAsphaltColor))
 
-        // 2a. Surface grip zones (wet / gravel / ice).
-        for i in startIdx..<endIdx {
-            let pt0 = pts[i]
-            guard pt0.surface != .asphalt else { continue }
-            let pt1 = pts[i + 1]
-            let tint: Color = switch pt0.surface {
-            case .asphalt: .clear
-            case .wet: Color(red: 0.16, green: 0.56, blue: 0.96).opacity(0.24)
-            case .gravel: Color(red: 0.78, green: 0.62, blue: 0.38).opacity(0.26)
-            case .ice: Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.30)
-            }
-            var quad = Path()
-            quad.move(to: toScreen(pt0.position - pt0.normal * pt0.halfWidth))
-            quad.addLine(to: toScreen(pt1.position - pt1.normal * pt1.halfWidth))
-            quad.addLine(to: toScreen(pt1.position + pt1.normal * pt1.halfWidth))
-            quad.addLine(to: toScreen(pt0.position + pt0.normal * pt0.halfWidth))
-            quad.closeSubpath()
-            context.fill(quad, with: .color(tint))
-        }
+        // 2a. Chapter-accented centerline dash & procedural surface grip zones (wet / gravel / ice).
+        StageTrackElementsRenderer.drawCenterDash(
+            context: context,
+            points: pts,
+            startIdx: startIdx,
+            endIdx: endIdx,
+            scale: scale,
+            chapterTheme: chapterTheme,
+            toScreen: toScreen
+        )
+        StageTrackElementsRenderer.drawSurfaceZones(
+            context: context,
+            points: pts,
+            startIdx: startIdx,
+            endIdx: endIdx,
+            scale: scale,
+            toScreen: toScreen
+        )
 
         context.stroke(leftRail, with: .color(roadWallColor), style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round))
         context.stroke(rightRail, with: .color(roadWallColor), style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round, lineJoin: .round))
@@ -117,20 +128,24 @@ enum PhoneStageRenderer {
         // 2a-ii. Boost Pads & Road Obstacles.
         for pad in engine.track.boostPads {
             guard abs(pad.distance - engine.lastQuery.distanceAlongTrack) <= 460 else { continue }
-            drawBoostPad(context: context, pad: pad, scale: scale, toScreen: toScreen, color: palette.accentCyan)
+            StageTrackElementsRenderer.drawBoostPad(
+                context: context,
+                pad: pad,
+                scale: scale,
+                elapsed: engine.elapsedTime,
+                toScreen: toScreen,
+                color: palette.accentCyan
+            )
         }
         for obs in engine.track.obstacles {
             guard abs(obs.distance - engine.lastQuery.distanceAlongTrack) <= 460 else { continue }
-            let p = toScreen(obs.position)
-            let r = CGFloat(obs.radius) * scale
-            context.fill(
-                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                with: .color(palette.accentRed)
-            )
-            context.stroke(
-                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                with: .color(palette.accentGold),
-                lineWidth: 1.8 * scale
+            StageTrackElementsRenderer.drawObstacle(
+                context: context,
+                obstacle: obs,
+                scale: scale,
+                toScreen: toScreen,
+                red: palette.accentRed,
+                gold: palette.accentGold
             )
         }
 
@@ -256,7 +271,7 @@ enum PhoneStageRenderer {
             liveryColor: liveryColor,
             palette: palette,
             isHandbrakeActive: isHandbrakeActive,
-            isNitroActive: engine.isNitroActive,
+            isNitroActive: isBoostActive,
             isInSweetSpot: engine.isInSweetSpot
         )
     }
@@ -278,25 +293,7 @@ enum PhoneStageRenderer {
         ctx.stroke(path, with: .color(tint.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5 * scale, dash: [4 * scale, 3 * scale]))
     }
 
-    static func drawBoostPad(
-        context: GraphicsContext,
-        pad: BoostPad,
-        scale: CGFloat,
-        toScreen: (Vec2) -> CGPoint,
-        color: Color
-    ) {
-        let norm = pad.tangent.rightNormal
-        let halfW = pad.width * 0.45
-        for step in [-9.0, 0.0, 9.0] {
-            let base = pad.centerPoint + pad.tangent * step
-            let left = toScreen(base - norm * halfW - pad.tangent * 4.0)
-            let tip = toScreen(base + pad.tangent * 5.0)
-            let right = toScreen(base + norm * halfW - pad.tangent * 4.0)
-            var chev = Path()
-            chev.move(to: left); chev.addLine(to: tip); chev.addLine(to: right)
-            context.stroke(chev, with: .color(color.opacity(0.92)), style: StrokeStyle(lineWidth: 2.4 * scale, lineCap: .round, lineJoin: .round))
-        }
-    }
+    // Shared backdrop, surface, boost pad, and obstacle helpers live in StageTrackElementsRenderer.swift.
 
     static func drawCheckeredGate(
         context: GraphicsContext,
