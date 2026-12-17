@@ -83,6 +83,14 @@ enum RunStageRenderer {
             endIdx: endIdx,
             toScreen: toScreen
         )
+        if engine.isNitroActive || engine.isBoostPadActive {
+            RunTrackElementsRenderer.drawNitroSpeedLines(
+                context: context,
+                size: size,
+                elapsed: engine.elapsedTime,
+                color: palette.cyan
+            )
+        }
 
         context.stroke(leftRail, with: .color(railColor), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
         context.stroke(rightRail, with: .color(railColor), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))

@@ -13,20 +13,20 @@ struct CompanionSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                watchConnectionCard
                 CompanionPhoneControlSettingsCard(
                     store: store,
                     syncManager: syncManager,
                     palette: palette
                 )
-                garageCosmeticsCard
                 settingsCard
+                watchConnectionCard
+                garageCosmeticsCard
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 32)
         }
-        .background(palette.bgColor.ignoresSafeArea())
+        .background(PhoneLiquidGlassBackdrop(isDark: store.theme == .dark))
         .navigationTitle(Text("settings_nav_title"))
         .navigationBarTitleDisplayMode(.inline)
     }

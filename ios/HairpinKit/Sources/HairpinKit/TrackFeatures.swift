@@ -39,18 +39,18 @@ public enum SurfaceType: String, Codable, Equatable, Hashable, Sendable, CaseIte
     public var hudShortCode: String? {
         switch self {
         case .asphalt: return nil
-        case .wet: return "WET"
+        case .wet: return "WATER"
         case .gravel: return "GRAVEL"
         case .ice: return "ICE"
         }
     }
 
-    /// Ultra-compact HUD code for watchOS top bar (`nil` for dry asphalt).
+    /// Unified full-word HUD code for watchOS top bar (`nil` for dry asphalt).
     public var watchShortCode: String? {
         switch self {
         case .asphalt: return nil
-        case .wet: return "WET"
-        case .gravel: return "GRVL"
+        case .wet: return "WATER"
+        case .gravel: return "GRAVEL"
         case .ice: return "ICE"
         }
     }

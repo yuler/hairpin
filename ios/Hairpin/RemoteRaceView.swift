@@ -97,28 +97,8 @@ struct RemoteRaceView: View {
                         startCountdown(notifyWatch: false)
                     }
                 )
-            case .countdown, .running, .paused:
+            case .countdown, .running, .paused, .finished:
                 raceStageView
-            case .finished:
-                let nextLevelAction: (() -> Void)? = {
-                    guard case .campaign(let num) = slot,
-                          num < CampaignCatalog.totalLevels,
-                          store.campaignProgress.isUnlocked(num + 1),
-                          let onSelectNextLevel else {
-                        return nil
-                    }
-                    return { onSelectNextLevel(num + 1) }
-                }()
-                RemoteResultView(
-                    palette: palette,
-                    summary: finalSummary,
-                    isNewRemoteBest: isNewBest,
-                    onExit: exitSession,
-                    onNextLevel: nextLevelAction,
-                    onPlayAgain: {
-                        restartRun(notifyWatch: activeInputSource == .watchRemote)
-                    }
-                )
             }
         }
         .statusBarHidden(phase == .running || phase == .countdown)
@@ -129,6 +109,8 @@ struct RemoteRaceView: View {
             attachRemoteHandlers()
             if initialInputSource.isPhoneNative {
                 startCountdown(notifyWatch: false)
+            } else if syncManager.isReachable {
+                startCountdown(notifyWatch: true)
             } else {
                 syncManager.sendRemoteCommand(.openLobby(slotID: slot.id, trackTag: slot.shortTag))
             }
@@ -209,6 +191,8 @@ struct RemoteRaceView: View {
                             inputSource: activeInputSource,
                             leftPressed: controller.leftTouchActive,
                             rightPressed: controller.rightTouchActive,
+                            isHandbrakeActive: controller.isHandbrakeActive,
+                            flickSide: controller.flickVisualSide,
                             showOnboardingHints: showOnboardingHints,
                             palette: darkStagePalette
                         )
@@ -227,44 +211,49 @@ struct RemoteRaceView: View {
                     )
                     .ignoresSafeArea()
 
-                    VStack {
-                        RaceTopHUD(
-                            phase: phase,
-                            engine: eng,
-                            inputSource: activeInputSource,
-                            isWatchConnected: syncManager.isReachable,
-                            isHandbrakeActive: controller.isHandbrakeActive,
-                            cameraMode: store.remoteCameraMode,
-                            palette: darkStagePalette,
-                            onToggleCamera: {
-                                store.setRemoteCameraMode(store.remoteCameraMode.toggled)
-                            },
-                            onPause: {
-                                pauseRun(disconnected: false, notifyWatch: activeInputSource == .watchRemote)
-                            },
-                            onBackFromCountdown: exitSession
-                        )
-
-                        Spacer()
-
-                        if phase == .running {
-                            RaceBottomTelemetryHUD(
+                    if phase != .finished {
+                        VStack {
+                            RaceTopHUD(
+                                phase: phase,
                                 engine: eng,
                                 inputSource: activeInputSource,
-                                steering: controller.currentSteering,
-                                tiltDegrees: controller.currentTiltDegrees,
-                                maxTiltDegrees: controller.activeTiltMaxDegrees,
+                                isWatchConnected: syncManager.isReachable,
                                 isHandbrakeActive: controller.isHandbrakeActive,
+                                cameraMode: store.remoteCameraMode,
                                 palette: darkStagePalette,
-                                onTriggerNitro: activeInputSource.isPhoneNative
-                                    ? { controller.triggerPhoneNitro() }
-                                    : nil
+                                onToggleCamera: {
+                                    store.setRemoteCameraMode(store.remoteCameraMode.toggled)
+                                },
+                                onPause: {
+                                    pauseRun(disconnected: false, notifyWatch: activeInputSource == .watchRemote)
+                                },
+                                onBackFromCountdown: exitSession
                             )
+
+                            Spacer()
+
+                            if phase == .running {
+                                RaceBottomTelemetryHUD(
+                                    engine: eng,
+                                    inputSource: activeInputSource,
+                                    steering: controller.currentSteering,
+                                    tiltDegrees: controller.currentTiltDegrees,
+                                    maxTiltDegrees: controller.activeTiltMaxDegrees,
+                                    isHandbrakeActive: controller.isHandbrakeActive,
+                                    palette: darkStagePalette,
+                                    onBrakeChanged: activeInputSource.isPhoneNative
+                                        ? { controller.updateBrakeButton($0) }
+                                        : nil,
+                                    onTriggerNitro: activeInputSource.isPhoneNative
+                                        ? { controller.triggerPhoneNitro() }
+                                        : nil
+                                )
+                            }
                         }
+                        .padding(.horizontal, 18)
+                        .padding(.top, 10)
+                        .padding(.bottom, 10)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 10)
-                    .padding(.bottom, 10)
                 }
             }
 
@@ -288,6 +277,26 @@ struct RemoteRaceView: View {
                     },
                     onRestart: { restartRun(notifyWatch: activeInputSource == .watchRemote) },
                     onExit: exitSession
+                )
+            } else if phase == .finished {
+                let nextLevelAction: (() -> Void)? = {
+                    guard case .campaign(let num) = slot,
+                          num < CampaignCatalog.totalLevels,
+                          store.campaignProgress.isUnlocked(num + 1),
+                          let onSelectNextLevel else {
+                        return nil
+                    }
+                    return { onSelectNextLevel(num + 1) }
+                }()
+                RemoteResultView(
+                    palette: darkStagePalette,
+                    summary: finalSummary,
+                    isNewRemoteBest: isNewBest,
+                    onExit: exitSession,
+                    onNextLevel: nextLevelAction,
+                    onPlayAgain: {
+                        restartRun(notifyWatch: activeInputSource == .watchRemote)
+                    }
                 )
             }
         }
@@ -347,6 +356,7 @@ struct RemoteRaceView: View {
             to: date,
             cameraMode: store.remoteCameraMode,
             hapticsEnabled: store.preferences.phoneHapticsEnabled,
+            autoTriggerNitro: store.autoTriggerNitro,
             transport: syncManager,
             onDisconnect: {
                 pauseRun(disconnected: true, notifyWatch: false)
@@ -460,6 +470,7 @@ struct RemoteRaceView: View {
         isDisconnectedPause = disconnected
         controller.updateTouchZones(left: false, right: false)
         controller.updateTiltHandbrake(false)
+        controller.updateBrakeButton(false)
         phase = .paused
         if notifyWatch && activeInputSource == .watchRemote {
             syncManager.sendRemoteCommand(.pause)

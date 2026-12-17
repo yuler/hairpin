@@ -10,8 +10,8 @@ enum RaceTouchCaptureMode: Equatable {
 }
 
 /// UIKit multi-touch capture layer supporting simultaneous two-finger left/right steering
-/// (36% side hot zones) and touch-anywhere handbrake in Tilt mode, while excluding the
-/// top floating HUD and bottom Home Indicator strip.
+/// (36% side hot zones) and touch-anywhere handbrake in Tilt mode, while carving out the
+/// top floating HUD and bottom Brake + Telemetry + Nitro FAB dock so multi-touch never conflicts.
 struct RaceMultiTouchPad: UIViewRepresentable {
     let mode: RaceTouchCaptureMode
     let onTouchZonesChanged: (Bool, Bool) -> Void
@@ -40,7 +40,10 @@ struct RaceMultiTouchPad: UIViewRepresentable {
 final class MultiTouchRacePadView: UIView {
     static let sideZoneRatio: CGFloat = 0.36
     static let topExclusionHeight: CGFloat = 62
-    static let bottomExclusionHeight: CGFloat = 26
+    static let bottomExclusionHeight: CGFloat = 20
+    /// Carved-out bottom-center dock bounding box covering BRAKE FAB (58pt) + Telemetry Card (~224pt) + NITRO FAB (58pt).
+    static let bottomDockExclusionWidth: CGFloat = 396
+    static let bottomDockExclusionHeight: CGFloat = 86
 
     private enum Zone {
         case left
@@ -63,13 +66,24 @@ final class MultiTouchRacePadView: UIView {
     private var lastReportedRight: Bool = false
     private var lastReportedTiltHandbrake: Bool = false
 
+    private func isInsideBottomDockExclusion(_ point: CGPoint) -> Bool {
+        let dockW = min(Self.bottomDockExclusionWidth, bounds.width * 0.72)
+        let dockLeft = (bounds.width - dockW) * 0.5
+        let dockRight = dockLeft + dockW
+        let dockTop = bounds.height - safeAreaInsets.bottom - Self.bottomDockExclusionHeight
+        return point.x >= dockLeft && point.x <= dockRight && point.y >= dockTop
+    }
+
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard captureMode != .disabled, bounds.width > 0, bounds.height > 0 else {
             return false
         }
         let topLimit = safeAreaInsets.top + Self.topExclusionHeight
-        let bottomLimit = bounds.height - max(Self.bottomExclusionHeight, safeAreaInsets.bottom + 14)
+        let bottomLimit = bounds.height - max(Self.bottomExclusionHeight, safeAreaInsets.bottom + 8)
         guard point.y >= topLimit, point.y <= bottomLimit else {
+            return false
+        }
+        if isInsideBottomDockExclusion(point) {
             return false
         }
 
@@ -131,7 +145,7 @@ final class MultiTouchRacePadView: UIView {
     }
 
     private func zone(for point: CGPoint) -> Zone? {
-        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        guard bounds.width > 0, bounds.height > 0, !isInsideBottomDockExclusion(point) else { return nil }
         switch captureMode {
         case .disabled:
             return nil
@@ -163,11 +177,17 @@ final class MultiTouchRacePadView: UIView {
     }
 }
 
-/// Visual touch zone boundaries and fading onboarding captions for landscape phone play.
+/// Prototype 04 & 05 Visual Touch Zones:
+/// - Rounded dashed rectangles (`22pt` radius) inset from edges
+/// - Persistent subtle `‹` / `›` chevrons + gold steering glow + red dual-hold handbrake glow & `手刹` tag
+/// - Circular gold flick ripple + floating `甩尾起漂` tag on short-tap flick
+/// - Persistent `点空白处 = 手刹` bottom-right pill in Tilt mode
 struct TouchZoneVisualOverlay: View {
     let inputSource: InputSource
     let leftPressed: Bool
     let rightPressed: Bool
+    let isHandbrakeActive: Bool
+    let flickSide: Int // -1 left, +1 right, 0 none
     let showOnboardingHints: Bool
     let palette: CompanionPalette
 
@@ -175,9 +195,10 @@ struct TouchZoneVisualOverlay: View {
 
     var body: some View {
         GeometryReader { geo in
-            let zoneW = geo.size.width * MultiTouchRacePadView.sideZoneRatio
-            let topInset: CGFloat = 58
-            let bottomInset: CGFloat = 24
+            let sideInset: CGFloat = 20
+            let zoneW = max(90, geo.size.width * MultiTouchRacePadView.sideZoneRatio - sideInset)
+            let topInset: CGFloat = 56
+            let bottomInset: CGFloat = 26
             let zoneH = max(80, geo.size.height - topInset - bottomInset)
 
             ZStack {
@@ -186,6 +207,7 @@ struct TouchZoneVisualOverlay: View {
                         zoneSurface(
                             isLeft: true,
                             isActive: leftPressed,
+                            showFlickRipple: flickSide < 0,
                             width: zoneW,
                             height: zoneH
                         )
@@ -193,14 +215,29 @@ struct TouchZoneVisualOverlay: View {
                         zoneSurface(
                             isLeft: false,
                             isActive: rightPressed,
+                            showFlickRipple: flickSide > 0,
                             width: zoneW,
                             height: zoneH
                         )
                     }
+                    .padding(.horizontal, sideInset)
                     .padding(.top, topInset)
                     .padding(.bottom, bottomInset)
 
-                    if showOnboardingHints {
+                    if isDualHandbrake {
+                        VStack {
+                            Text("touch_handbrake_badge")
+                                .font(.system(size: 12, weight: .black, design: .rounded))
+                                .foregroundStyle(palette.accentRed)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 5)
+                                .background(palette.accentRed.opacity(0.18), in: Capsule())
+                                .overlay(Capsule().stroke(palette.accentRed.opacity(0.75), lineWidth: 1.2))
+                                .padding(.top, topInset + 8)
+                            Spacer()
+                        }
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                    } else if showOnboardingHints {
                         VStack {
                             Text("touch_hint_handbrake")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -214,69 +251,103 @@ struct TouchZoneVisualOverlay: View {
                         }
                         .transition(.opacity)
                     }
-                } else if inputSource == .phoneTilt && showOnboardingHints {
+                } else if inputSource == .phoneTilt {
                     VStack {
                         Spacer()
                         HStack {
                             Spacer()
-                            Text("tilt_hint_handbrake")
+                            Text("tilt_hint_handbrake_short")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.88))
+                                .foregroundStyle(.white.opacity(isHandbrakeActive ? 0.95 : 0.72))
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 5)
-                                .background(Color.black.opacity(0.58), in: Capsule())
-                                .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
-                                .padding(.trailing, 20)
-                                .padding(.bottom, 26)
+                                .background(
+                                    (isHandbrakeActive ? palette.accentRed.opacity(0.24) : Color.black.opacity(0.54)),
+                                    in: Capsule()
+                                )
+                                .overlay(
+                                    Capsule().stroke(
+                                        isHandbrakeActive ? palette.accentRed.opacity(0.7) : Color.white.opacity(0.18),
+                                        lineWidth: 1
+                                    )
+                                )
+                                .padding(.trailing, 18)
+                                .padding(.bottom, 22)
                         }
                     }
-                    .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.45), value: showOnboardingHints)
+            .animation(.easeOut(duration: 0.25), value: showOnboardingHints)
+            .animation(.easeOut(duration: 0.16), value: flickSide)
+            .animation(.easeOut(duration: 0.14), value: isDualHandbrake)
         }
         .allowsHitTesting(false)
     }
 
-    private func zoneSurface(isLeft: Bool, isActive: Bool, width: CGFloat, height: CGFloat) -> some View {
-        let activeColor = isDualHandbrake ? palette.accentRed : palette.accentCyan
-        let fillOpacity: Double = isActive ? 0.14 : (showOnboardingHints ? 0.08 : 0.0)
-        let borderOpacity: Double = isActive ? 0.65 : (showOnboardingHints ? 0.36 : 0.12)
+    private func zoneSurface(
+        isLeft: Bool,
+        isActive: Bool,
+        showFlickRipple: Bool,
+        width: CGFloat,
+        height: CGFloat
+    ) -> some View {
+        let activeColor = isDualHandbrake ? palette.accentRed : palette.accentGold
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let borderOpacity: Double = isActive ? 0.78 : (showOnboardingHints ? 0.36 : 0.14)
 
         return ZStack {
-            Rectangle()
-                .fill(activeColor.opacity(fillOpacity))
-
-            HStack {
-                if isLeft { Spacer() }
-                Rectangle()
-                    .fill(.clear)
-                    .frame(width: 1.5)
-                    .overlay(
-                        Path { path in
-                            path.move(to: CGPoint(x: 0.75, y: 8))
-                            path.addLine(to: CGPoint(x: 0.75, y: max(8, height - 8)))
-                        }
-                        .stroke(
-                            (isActive || showOnboardingHints ? activeColor : Color.white).opacity(borderOpacity),
-                            style: StrokeStyle(lineWidth: 1.2, dash: [6, 6])
+            if isActive {
+                shape
+                    .fill(
+                        RadialGradient(
+                            colors: [activeColor.opacity(0.26), activeColor.opacity(0.03)],
+                            center: .center,
+                            startRadius: 10,
+                            endRadius: max(width, height) * 0.65
                         )
                     )
-                if !isLeft { Spacer() }
+            } else if showOnboardingHints {
+                shape.fill(Color.white.opacity(0.04))
             }
 
-            if showOnboardingHints {
-                VStack(spacing: 6) {
-                    Image(systemName: isLeft ? "chevron.left.2" : "chevron.right.2")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(palette.accentCyan)
+            shape
+                .stroke(
+                    (isActive ? activeColor : Color.white).opacity(borderOpacity),
+                    style: StrokeStyle(lineWidth: isActive ? 1.5 : 1.1, dash: [6, 6])
+                )
+
+            // Persistent subtle directional chevron (`‹` / `›`)
+            Image(systemName: isLeft ? "chevron.left" : "chevron.right")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(isActive ? activeColor : Color.white.opacity(showOnboardingHints ? 0.55 : 0.20))
+
+            // Flick ripple ring + floating gold `甩尾起漂` tag
+            if showFlickRipple {
+                VStack(spacing: 8) {
+                    Circle()
+                        .stroke(palette.accentGold.opacity(0.85), lineWidth: 2)
+                        .frame(width: 56, height: 56)
+                        .background(palette.accentGold.opacity(0.14), in: Circle())
+                    Text("touch_flick_badge")
+                        .font(.system(size: 11.5, weight: .black, design: .rounded))
+                        .foregroundStyle(palette.accentGold)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.68), in: Capsule())
+                        .overlay(Capsule().stroke(palette.accentGold.opacity(0.75), lineWidth: 1))
+                }
+                .transition(.scale(scale: 0.75).combined(with: .opacity))
+            } else if showOnboardingHints {
+                VStack {
+                    Spacer()
                     Text(isLeft ? "touch_hint_left_steer" : "touch_hint_right_steer")
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.92))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(Color.black.opacity(0.58), in: Capsule())
-                        .overlay(Capsule().stroke(palette.accentCyan.opacity(0.45), lineWidth: 1))
+                        .overlay(Capsule().stroke(palette.accentGold.opacity(0.45), lineWidth: 1))
+                        .padding(.bottom, 16)
                 }
             }
         }

@@ -11,6 +11,8 @@ final class RunSimulationController {
     var lastFrameDate: Date?
     var lastCrownValue: Double = 0
     var handbrakeActive: Bool = false
+    var pendingNitroTrigger: Bool = false
+    var autoTriggerNitro: Bool = false
     var didReportFinish: Bool = false
 
     init(
@@ -20,7 +22,8 @@ final class RunSimulationController {
         starThresholds: StarThresholds? = nil,
         neutralRoll: Double,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
-        rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees
+        rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
+        autoTriggerNitro: Bool = false
     ) {
         self.engine = RunEngine(
             track: track,
@@ -30,6 +33,7 @@ final class RunSimulationController {
         )
         self.crownFilter = CrownSteeringFilter(sensitivityScale: crownSensitivityScale)
         self.rollFilter = RollSteeringFilter(maxRollDegrees: rollMaxDegrees)
+        self.autoTriggerNitro = autoTriggerNitro
         if mode == .roll {
             self.rollFilter.lockNeutral(rollRadians: neutralRoll)
         }
@@ -38,6 +42,13 @@ final class RunSimulationController {
     func resetFrameClock() {
         lastFrameDate = nil
         handbrakeActive = false
+        pendingNitroTrigger = false
+    }
+
+    func triggerNitro() {
+        if engine.isNitroReady {
+            pendingNitroTrigger = true
+        }
     }
 
     func advance(
@@ -59,14 +70,17 @@ final class RunSimulationController {
             return
         }
 
+        let fireNitro = (pendingNitroTrigger || autoTriggerNitro) && engine.isNitroReady
+        pendingNitroTrigger = false
+
         let input: SteeringFrame
         switch engine.mode {
         case .crown:
             let delta = crownValue - lastCrownValue
             lastCrownValue = crownValue
-            input = crownFilter.update(crownDelta: delta, dt: dt, handbrake: handbrakeActive)
+            input = crownFilter.update(crownDelta: delta, dt: dt, handbrake: handbrakeActive, nitroBoost: fireNitro)
         case .roll:
-            input = rollFilter.update(rollRadians: rollRadians, dt: dt, handbrake: handbrakeActive)
+            input = rollFilter.update(rollRadians: rollRadians, dt: dt, handbrake: handbrakeActive, nitroBoost: fireNitro)
         }
 
         if let cue = engine.step(input: input, dt: dt) {
@@ -128,6 +142,7 @@ struct RunView: View {
         neutralRoll: Double,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
         rollMaxDegrees: Double = HairpinPreferences.defaultRollMaxDegrees,
+        autoTriggerNitro: Bool = false,
         rollMonitor: WristRollMonitor,
         onRestart: @escaping () -> Void,
         onExit: @escaping () -> Void,
@@ -151,7 +166,8 @@ struct RunView: View {
                 starThresholds: starThresholds,
                 neutralRoll: neutralRoll,
                 crownSensitivityScale: crownSensitivityScale,
-                rollMaxDegrees: rollMaxDegrees
+                rollMaxDegrees: rollMaxDegrees,
+                autoTriggerNitro: autoTriggerNitro
             )
         )
     }
@@ -194,6 +210,16 @@ struct RunView: View {
                                 controller.handbrakeActive = false
                             }
                     )
+                    .simultaneousGesture(
+                        TapGesture(count: 2)
+                            .onEnded {
+                                guard !wakePolicy.isSimulationPaused else { return }
+                                if controller.engine.isNitroReady {
+                                    controller.triggerNitro()
+                                    recordTouchActivity()
+                                }
+                            }
+                    )
 
                     // Safe-area-respecting floating HUD & steering gauge
                     VStack(spacing: 0) {
@@ -201,7 +227,11 @@ struct RunView: View {
 
                         Spacer()
 
-                        if mode == .roll && showingKeepAwakeNudge && !wakePolicy.isSimulationPaused {
+                        if eng.isNitroReady && !wakePolicy.isSimulationPaused {
+                            watchNitroReadyPill
+                                .padding(.bottom, 5)
+                                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                        } else if mode == .roll && showingKeepAwakeNudge && !wakePolicy.isSimulationPaused {
                             keepAwakeNudgePill
                                 .padding(.bottom, 5)
                                 .transition(.opacity)
@@ -210,7 +240,8 @@ struct RunView: View {
                         steeringBar(
                             steering: eng.lastSteering,
                             isWallAlert: isWallAlert,
-                            isSweet: eng.isInSweetSpot
+                            isSweet: eng.isInSweetSpot,
+                            isNitroActive: eng.isNitroActive
                         )
                     }
                     .allowsHitTesting(false)
@@ -358,8 +389,11 @@ struct RunView: View {
             if isWallAlert {
                 return ("x\(engine.combo)", palette.red)
             }
-            if engine.isBoostPadActive {
-                return ("BOOST+", palette.cyan)
+            if engine.isNitroActive || engine.isBoostPadActive {
+                return ("⚡ BOOST", palette.cyan)
+            }
+            if engine.isNitroReady {
+                return ("⚡ 100%", palette.cyan)
             }
             if engine.isApexBoostActive {
                 return ("APEX+", palette.cyan)
@@ -405,6 +439,20 @@ struct RunView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(palette.hairline).frame(height: 1)
         }
+    }
+
+    private var watchNitroReadyPill: some View {
+        Text("watch_nitro_double_tap_hint")
+            .font(.system(size: 10, weight: .heavy, design: .rounded))
+            .foregroundStyle(palette.cyan)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3.5)
+            .background(palette.cyan.opacity(0.18), in: Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(palette.cyan.opacity(0.75), lineWidth: 1.1)
+            )
+            .shadow(color: palette.cyan.opacity(0.45), radius: 6)
     }
 
     private var keepAwakeNudgePill: some View {
@@ -490,7 +538,7 @@ struct RunView: View {
         }
     }
 
-    private func steeringBar(steering: Double, isWallAlert: Bool, isSweet: Bool) -> some View {
+    private func steeringBar(steering: Double, isWallAlert: Bool, isSweet: Bool, isNitroActive: Bool) -> some View {
         HStack(spacing: 6) {
             Text("L")
             GeometryReader { geo in
@@ -501,7 +549,7 @@ struct RunView: View {
 
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(palette.trackTrackBg)
+                        .fill(isNitroActive ? palette.cyan.opacity(0.28) : palette.trackTrackBg)
                         .frame(height: 5)
 
                     // Golden 20°-55° sweet-spot highlight zone
@@ -511,8 +559,8 @@ struct RunView: View {
                         .offset(x: sweetOffset)
 
                     Circle()
-                        .fill(isWallAlert ? palette.red : palette.gold)
-                        .shadow(color: isWallAlert ? palette.red : palette.gold, radius: 4)
+                        .fill(isWallAlert ? palette.red : (isNitroActive ? palette.cyan : palette.gold))
+                        .shadow(color: isWallAlert ? palette.red : (isNitroActive ? palette.cyan : palette.gold), radius: 4)
                         .frame(width: 9, height: 9)
                         .offset(x: min(max(0, thumbX - 4.5), w - 9))
                 }

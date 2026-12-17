@@ -58,7 +58,8 @@ struct PKWireProtocolTests {
                     winMode: .timeTrial,
                     stageSeed: 42,
                     stageSlotID: "stage-秋名山-01",
-                    ready: false
+                    ready: false,
+                    controlMode: .tilt
                 )
             ),
             .inputBundle(
@@ -79,6 +80,7 @@ struct PKWireProtocolTests {
             .rematchRequest(ready: true),
             .rematchRequest(ready: false),
             .forfeit,
+            .startRace,
         ]
 
         for packet in packets {
@@ -94,6 +96,7 @@ struct PKWireProtocolTests {
         #expect(PKPacket.checksum(tick: 30, value: 1).encode().count == 15)
         #expect(PKPacket.ping(sequence: 1, sentAtMs: 2).encode().count == 15)
         #expect(PKPacket.forfeit.encode().count == 3)
+        #expect(PKPacket.startRace.encode().count == 3)
     }
 
     @Test("PKPacket.decode rejects malformed, truncated, oversized, and trailing-garbage payloads")

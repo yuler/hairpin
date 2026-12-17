@@ -194,9 +194,7 @@ public struct DailyTouge: Sendable, Equatable {
         // Sample Catmull-Rom spline into evenly spaced polyline vertices.
         let rawSamples = sampleCatmullRom(controls: controls, subdivisionsPerSpan: 14)
         let resampled = resampleUniform(rawSamples, spacing: 10.0)
-        let dailySurfaces = profile == .dailyStandard
-            ? dailyRotationSurfaces(seed: seed, pointCount: resampled.count)
-            : nil
+        let dailySurfaces = dailyRotationSurfaces(seed: seed, pointCount: resampled.count)
         let trackPoints = buildTrackPoints(
             from: resampled,
             defaultHalfWidth: halfWidth,
@@ -208,9 +206,7 @@ public struct DailyTouge: Sendable, Equatable {
             points: trackPoints,
             defaultHalfWidth: halfWidth
         )
-        let (dailyPads, dailyObstacles) = profile == .dailyStandard
-            ? dailyRotationInteractives(seed: seed, points: trackPoints)
-            : ([], [])
+        let (dailyPads, dailyObstacles) = dailyRotationInteractives(seed: seed, points: trackPoints)
 
         return DailyTouge(
             seed: seed,

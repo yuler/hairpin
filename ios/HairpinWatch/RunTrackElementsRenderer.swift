@@ -1,8 +1,9 @@
 import HairpinKit
 import SwiftUI
 
-/// Lightweight 60fps watchOS Canvas drawing helpers for chapter backdrop, centerline dash,
-/// procedural surface grip zones (wet / gravel / ice), animated boost pads, and hazard obstacles.
+/// Lightweight 60fps watchOS Canvas drawing helpers for Prototype 05 figurative road elements
+/// (organic puddles WATER / faceted polygonal stones GRAVEL / snow banks & snowflakes ICE),
+/// animated boost pads, and hazard obstacles.
 enum RunTrackElementsRenderer {
     static func drawBackdrop(
         context: GraphicsContext,
@@ -60,13 +61,13 @@ enum RunTrackElementsRenderer {
             switch pt0.surface {
             case .asphalt: continue
             case .wet:
-                tint = Color(red: 0.12, green: 0.56, blue: 0.98).opacity(0.44)
-                edgeAccent = Color(red: 0.42, green: 0.84, blue: 1.0)
+                tint = Color(red: 19 / 255, green: 102 / 255, blue: 168 / 255).opacity(0.46)
+                edgeAccent = Color(red: 125 / 255, green: 211 / 255, blue: 252 / 255)
             case .gravel:
-                tint = Color(red: 0.78, green: 0.56, blue: 0.28).opacity(0.46)
-                edgeAccent = Color(red: 0.96, green: 0.78, blue: 0.46)
+                tint = Color(red: 166 / 255, green: 118 / 255, blue: 62 / 255).opacity(0.52)
+                edgeAccent = Color(red: 245 / 255, green: 194 / 255, blue: 112 / 255)
             case .ice:
-                tint = Color(red: 0.60, green: 0.91, blue: 1.0).opacity(0.52)
+                tint = Color(red: 125 / 255, green: 211 / 255, blue: 252 / 255).opacity(0.46)
                 edgeAccent = Color.white
             }
 
@@ -79,27 +80,56 @@ enum RunTrackElementsRenderer {
             case .asphalt: break
             case .wet:
                 if i % 2 == 0 {
-                    let shift = (i % 4 == 0 ? -0.32 : 0.24) * pt0.halfWidth
-                    var sheen = Path()
-                    sheen.move(to: toScreen(pt0.position + pt0.normal * (shift - pt0.halfWidth * 0.2)))
-                    sheen.addLine(to: toScreen(pt1.position + pt1.normal * (shift + pt1.halfWidth * 0.25)))
-                    context.stroke(sheen, with: .color(Color.white.opacity(0.26)), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                    let latFrac = [Double(-0.42), 0.34, -0.14, 0.46][i % 4]
+                    let c = toScreen((pt0.position + pt1.position) * 0.5 + pt0.normal * (pt0.halfWidth * latFrac))
+                    let rx: CGFloat = i % 4 == 0 ? 5.6 : 4.2
+                    let ry: CGFloat = i % 4 == 0 ? 3.8 : 2.8
+                    let puddle = Path(ellipseIn: CGRect(x: c.x - rx, y: c.y - ry, width: rx * 2, height: ry * 2))
+                    context.fill(puddle, with: .color(Color(red: 2 / 255, green: 132 / 255, blue: 199 / 255).opacity(0.62)))
+                    context.stroke(puddle, with: .color(Color(red: 125 / 255, green: 211 / 255, blue: 252 / 255).opacity(0.65)), lineWidth: 0.9)
+                    var glint = Path()
+                    glint.addArc(center: CGPoint(x: c.x - rx * 0.15, y: c.y - ry * 0.1), radius: ry * 0.6, startAngle: .degrees(205), endAngle: .degrees(320), clockwise: false)
+                    context.stroke(glint, with: .color(Color.white.opacity(0.55)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
                 }
             case .gravel:
-                for (k, frac) in [-0.55, 0.0, 0.55].enumerated() {
-                    let dot = toScreen(pt0.position + pt0.normal * (frac * pt0.halfWidth))
-                    let dotR: CGFloat = k == 1 ? 1.3 : 1.0
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: dot.x - dotR, y: dot.y - dotR, width: dotR * 2, height: dotR * 2)),
-                        with: .color(Color(red: 0.95, green: 0.83, blue: 0.62).opacity(0.55))
-                    )
+                let shades: [Color] = [
+                    Color(red: 231 / 255, green: 200 / 255, blue: 148 / 255),
+                    Color(red: 184 / 255, green: 137 / 255, blue: 82 / 255),
+                    Color(red: 120 / 255, green: 82 / 255, blue: 43 / 255)
+                ]
+                for (k, frac) in [-0.54, 0.04, 0.52].enumerated() {
+                    let c = toScreen(pt0.position + pt0.normal * (frac * pt0.halfWidth))
+                    let r: CGFloat = k == 1 ? 2.2 : 1.7
+                    var poly = Path()
+                    for s in 0..<5 {
+                        let ang = Double(s) * (.pi * 2.0 / 5.0) + Double((i + k) % 3) * 0.5
+                        let p = CGPoint(x: c.x + CGFloat(cos(ang)) * r, y: c.y + CGFloat(sin(ang)) * r)
+                        if s == 0 { poly.move(to: p) } else { poly.addLine(to: p) }
+                    }
+                    poly.closeSubpath()
+                    context.fill(poly, with: .color(shades[(i + k) % shades.count].opacity(0.85)))
                 }
             case .ice:
+                // Scalloped snow banks + 6-point snowflakes (no ice cracks!)
+                for side in [-1.0, 1.0] {
+                    var bank = Path()
+                    bank.move(to: toScreen(pt0.position + pt0.normal * (side * pt0.halfWidth * 0.88)))
+                    bank.addLine(to: toScreen(pt1.position + pt1.normal * (side * pt1.halfWidth * 0.88)))
+                    context.stroke(bank, with: .color(Color(red: 240 / 255, green: 249 / 255, blue: 255 / 255).opacity(0.82)), style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
+                }
                 if i % 2 == 0 {
-                    var crack = Path()
-                    crack.move(to: toScreen(pt0.position - pt0.normal * (pt0.halfWidth * 0.52)))
-                    crack.addLine(to: toScreen(pt1.position + pt1.normal * (pt1.halfWidth * 0.50)))
-                    context.stroke(crack, with: .color(Color.white.opacity(0.42)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                    let latFrac = [Double(-0.38), 0.34, 0.0][i % 3]
+                    let c = toScreen((pt0.position + pt1.position) * 0.5 + pt0.normal * (pt0.halfWidth * latFrac))
+                    let arm: CGFloat = 2.8
+                    var flake = Path()
+                    for branch in 0..<3 {
+                        let ang = Double(branch) * (.pi / 3.0)
+                        let dx = CGFloat(cos(ang)) * arm
+                        let dy = CGFloat(sin(ang)) * arm
+                        flake.move(to: CGPoint(x: c.x - dx, y: c.y - dy))
+                        flake.addLine(to: CGPoint(x: c.x + dx, y: c.y + dy))
+                    }
+                    context.stroke(flake, with: .color(Color.white.opacity(0.75)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
                 }
             }
 
@@ -136,7 +166,7 @@ enum RunTrackElementsRenderer {
         deck.move(to: fl); deck.addLine(to: fr); deck.addLine(to: br); deck.addLine(to: bl)
         deck.closeSubpath()
         context.fill(deck, with: .color(color.opacity(0.24)))
-        context.stroke(deck, with: .color(color.opacity(0.75)), lineWidth: 1.1)
+        context.stroke(deck, with: .color(color.opacity(0.82)), lineWidth: 1.1)
 
         let phase = (elapsed * 3.0).truncatingRemainder(dividingBy: 1.0)
         for (idx, step) in [-8.5, 0.0, 8.5].enumerated() {
@@ -149,7 +179,7 @@ enum RunTrackElementsRenderer {
             chev.move(to: left); chev.addLine(to: tip); chev.addLine(to: right)
             context.stroke(
                 chev,
-                with: .color(color.opacity(0.45 + 0.55 * pulse)),
+                with: .color(color.opacity(0.55 + 0.45 * pulse)),
                 style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
             )
         }
@@ -177,5 +207,28 @@ enum RunTrackElementsRenderer {
         cross.move(to: CGPoint(x: p.x - arm, y: p.y - arm)); cross.addLine(to: CGPoint(x: p.x + arm, y: p.y + arm))
         cross.move(to: CGPoint(x: p.x + arm, y: p.y - arm)); cross.addLine(to: CGPoint(x: p.x - arm, y: p.y + arm))
         context.stroke(cross, with: .color(Color.white.opacity(0.92)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+    }
+
+    /// Vertical cyan speed lines along the left & right Watch screen edges during Nitro / Boost Pad (Prototype 05).
+    static func drawNitroSpeedLines(
+        context: GraphicsContext,
+        size: CGSize,
+        elapsed: Double,
+        color: Color
+    ) {
+        let phase = (elapsed * 9.0).truncatingRemainder(dividingBy: 1.0)
+        let xs: [CGFloat] = [5, 11, size.width - 11, size.width - 5]
+        for (idx, x) in xs.enumerated() {
+            let yStart = CGFloat(((phase + Double(idx) * 0.27).truncatingRemainder(dividingBy: 1.0))) * size.height
+            let len: CGFloat = idx % 2 == 0 ? 28 : 20
+            var streak = Path()
+            streak.move(to: CGPoint(x: x, y: yStart))
+            streak.addLine(to: CGPoint(x: x, y: yStart + len))
+            context.stroke(
+                streak,
+                with: .color(color.opacity(idx % 2 == 0 ? 0.65 : 0.42)),
+                style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+            )
+        }
     }
 }

@@ -118,6 +118,29 @@ struct CompanionPhoneControlSettingsCard: View {
 
             Divider().overlay(palette.cardStroke)
 
+            // Auto-Trigger Nitro Toggle (Prototype 05)
+            Toggle(
+                isOn: Binding(
+                    get: { store.preferences.autoTriggerNitro },
+                    set: { newValue in
+                        store.setAutoTriggerNitro(newValue)
+                        syncManager.push(store.makeSyncPayload())
+                    }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("settings_auto_trigger_nitro")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(palette.primaryText)
+                    Text("settings_auto_trigger_nitro_sub")
+                        .font(.system(size: 11, weight: .regular, design: .rounded))
+                        .foregroundStyle(palette.secondaryText)
+                }
+            }
+            .tint(palette.accentGreen)
+
+            Divider().overlay(palette.cardStroke)
+
             // Touch Zone Hints Toggle
             Toggle(
                 isOn: Binding(
@@ -137,7 +160,7 @@ struct CompanionPhoneControlSettingsCard: View {
                         .foregroundStyle(palette.secondaryText)
                 }
             }
-            .tint(palette.accentCyan)
+            .tint(palette.accentGreen)
 
             Divider().overlay(palette.cardStroke)
 
@@ -160,11 +183,17 @@ struct CompanionPhoneControlSettingsCard: View {
                         .foregroundStyle(palette.secondaryText)
                 }
             }
-            .tint(palette.accentCyan)
+            .tint(palette.accentGreen)
         }
         .padding(16)
-        .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
+        .background(
+            store.theme == .dark ? AnyShapeStyle(Color.white.opacity(0.06)) : AnyShapeStyle(.ultraThinMaterial),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(store.theme == .dark ? Color.white.opacity(0.14) : palette.cardStroke, lineWidth: 1)
+        )
     }
 
     private func stepSensitivity(by delta: Int) {

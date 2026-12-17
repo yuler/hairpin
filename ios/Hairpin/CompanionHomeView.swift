@@ -80,13 +80,8 @@ struct CompanionHomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     phonePlayHeroCard
-
-                    PKHomeEntryCard(palette: palette) {
-                        initialPKJoinCode = nil
-                        showPKLobby = true
-                    }
 
                     if syncManager.isPaired {
                         watchSecondaryCardsRow
@@ -107,8 +102,11 @@ struct CompanionHomeView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
+                        .background(
+                            store.theme == .dark ? AnyShapeStyle(Color.white.opacity(0.06)) : AnyShapeStyle(.ultraThinMaterial),
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        )
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
                         .transition(.opacity)
                     }
 
@@ -148,36 +146,36 @@ struct CompanionHomeView: View {
                             }
                         )
                     }
+
+                    // Bottom ghost glass PK capsule button (Prototype 04 Row 01)
+                    PhoneGlassPillButton(variant: .ghost, isDark: store.theme == .dark) {
+                        initialPKJoinCode = nil
+                        showPKLobby = true
+                    } label: {
+                        Image(systemName: "person.2.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("pk_home_entry_title")
+                    }
+                    .padding(.top, 2)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 32)
             }
-            .background(palette.bgColor.ignoresSafeArea())
+            .background(PhoneLiquidGlassBackdrop(isDark: store.theme == .dark))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 leadingTitleToolbarItem
-                if syncManager.isPaired {
-                    ToolbarItem(placement: .principal) {
-                        PhoneGlassCapsule(strokeColor: syncManager.isReachable ? palette.accentGreen.opacity(0.5) : nil) {
-                            Circle()
-                                .fill(statusTint)
-                                .frame(width: 7, height: 7)
-                            Text("Watch")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(palette.primaryText)
-                        }
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
+                    PhoneGlassCircleButton(
+                        systemName: "gearshape",
+                        iconSize: 15,
+                        diameter: 36,
+                        forceDarkSurface: store.theme == .dark,
+                        accessibilityKey: "settings_nav_title"
+                    ) {
                         showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(palette.primaryText)
                     }
-                    .accessibilityLabel(Text("settings_nav_title"))
                 }
             }
             .navigationDestination(isPresented: $showSettings) {
@@ -251,67 +249,73 @@ struct CompanionHomeView: View {
 
     private var phonePlayHeroCard: some View {
         let modeAccent = store.phoneControlMode == .tilt ? palette.accentGold : palette.accentCyan
+        let isDark = store.theme == .dark
 
-        return Button {
-            activeRace = RaceLaunchRequest(slot: defaultLaunchSlot, inputSource: activePhoneInputSource)
-        } label: {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(modeAccent.opacity(0.16))
-                        .frame(width: 52, height: 52)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(modeAccent.opacity(0.65), lineWidth: 1.5)
-                        )
-                    Image(systemName: "iphone.landscape")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(modeAccent)
-                }
+        return HStack(spacing: 12) {
+            Button {
+                activeRace = RaceLaunchRequest(slot: defaultLaunchSlot, inputSource: activePhoneInputSource)
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(modeAccent.opacity(0.16))
+                            .frame(width: 44, height: 44)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(modeAccent.opacity(0.55), lineWidth: 1.2)
+                            )
+                        Image(systemName: "iphone.landscape")
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundStyle(modeAccent)
+                    }
 
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("home_phone_play_title")
-                            .font(.system(size: 18, weight: .heavy, design: .rounded))
+                            .font(.system(size: 17, weight: .heavy, design: .rounded))
                             .foregroundStyle(palette.primaryText)
                             .lineLimit(1)
 
-                        HStack(spacing: 4) {
-                            Image(systemName: activePhoneInputSource.iconName)
-                                .font(.system(size: 10, weight: .bold))
-                            Text(activePhoneInputSource.badgeTitleKey)
-                                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
-                        }
-                        .foregroundStyle(modeAccent)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(modeAccent.opacity(0.16), in: Capsule())
-                        .overlay(Capsule().stroke(modeAccent.opacity(0.45), lineWidth: 1))
+                        Text("home_phone_play_sub")
+                            .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                            .foregroundStyle(palette.secondaryText)
+                            .lineLimit(2)
                     }
 
-                    Text("home_phone_play_sub")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(palette.secondaryText)
-                        .lineLimit(2)
+                    Spacer(minLength: 4)
                 }
-
-                Spacer(minLength: 6)
-
-                Image(systemName: "play.fill")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 40, height: 40)
-                    .background(modeAccent, in: Circle())
+                .contentShape(Rectangle())
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(modeAccent.opacity(0.55), lineWidth: 1.3)
-            )
+            .buttonStyle(.plain)
+
+            // Right tappable glass mode pill jumps directly to Settings (Prototype 04 Pin 1)
+            Button {
+                showSettings = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: activePhoneInputSource.iconName)
+                        .font(.system(size: 10.5, weight: .bold))
+                    Text(activePhoneInputSource.badgeTitleKey)
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                }
+                .foregroundStyle(modeAccent)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(modeAccent.opacity(0.15), in: Capsule())
+                .overlay(Capsule().stroke(modeAccent.opacity(0.5), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("settings_phone_control_mode"))
         }
-        .buttonStyle(.plain)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            isDark ? AnyShapeStyle(Color.white.opacity(0.07)) : AnyShapeStyle(.ultraThinMaterial),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(modeAccent.opacity(0.45), lineWidth: 1.2)
+        )
     }
 
     private var watchSecondaryCardsRow: some View {
@@ -342,35 +346,42 @@ struct CompanionHomeView: View {
         tint: Color,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
+        let isDark = store.theme == .dark
+        return Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(tint.opacity(0.12))
-                        .frame(width: 36, height: 36)
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(tint.opacity(0.13))
+                        .frame(width: 44, height: 44)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .stroke(tint.opacity(0.28), lineWidth: 1)
+                        )
                     Image(systemName: systemImage)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(tint)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titleKey)
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .font(.system(size: 14.5, weight: .heavy, design: .rounded))
                         .foregroundStyle(palette.primaryText)
                         .lineLimit(1)
                     Text(subtitleKey)
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(1)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
+            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.cardBg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(
+                isDark ? AnyShapeStyle(Color.white.opacity(0.06)) : AnyShapeStyle(.ultraThinMaterial),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(palette.cardStroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(isDark ? Color.white.opacity(0.14) : palette.cardStroke, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
