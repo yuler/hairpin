@@ -23,6 +23,23 @@ public enum PKPlayerSlot: UInt8, Codable, Hashable, Sendable {
     public var opponent: PKPlayerSlot {
         self == .host ? .guest : .host
     }
+
+    /// Resolves initial seat from room creation intent so the room creator's chosen mode & track win.
+    public static func initialSlot(isHostIntent: Bool) -> PKPlayerSlot {
+        isHostIntent ? .host : .guest
+    }
+
+    /// Deterministic tie-breaker used ONLY when both peers claim the same seat (e.g. both created or both joined).
+    public static func resolveSlotCollision(
+        localPlayerID: String,
+        remotePlayerID: String,
+        fallbackHostIntent: Bool
+    ) -> PKPlayerSlot {
+        if localPlayerID != remotePlayerID {
+            return localPlayerID < remotePlayerID ? .host : .guest
+        }
+        return fallbackHostIntent ? .host : .guest
+    }
 }
 
 /// Explains how a `PKMatchResult` winner was determined.
