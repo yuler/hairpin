@@ -167,15 +167,14 @@ struct CompanionHomeView: View {
             .toolbar {
                 leadingTitleToolbarItem
                 ToolbarItem(placement: .topBarTrailing) {
-                    PhoneGlassCircleButton(
-                        systemName: "gearshape",
-                        iconSize: 15,
-                        diameter: 36,
-                        forceDarkSurface: store.theme == .dark,
-                        accessibilityKey: "settings_nav_title"
-                    ) {
+                    Button {
                         showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(palette.primaryText)
                     }
+                    .accessibilityLabel(Text("settings_nav_title"))
                 }
             }
             .navigationDestination(isPresented: $showSettings) {

@@ -121,15 +121,14 @@ struct PKLobbyView: View {
         .toolbar {
             if screen == .join && initialJoinCode == nil && readyConfig == nil {
                 ToolbarItem(placement: .topBarLeading) {
-                    PhoneGlassCircleButton(
-                        systemName: "chevron.left",
-                        iconSize: 14,
-                        diameter: 34,
-                        forceDarkSurface: isDark,
-                        accessibilityKey: "remote_back"
-                    ) {
+                    Button {
                         returnToCreateRoom()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(palette.primaryText)
                     }
+                    .accessibilityLabel(Text("remote_back"))
                 }
             }
         }
