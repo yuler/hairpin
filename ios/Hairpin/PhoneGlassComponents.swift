@@ -286,7 +286,7 @@ struct PhoneGlassPillButton<Content: View>: View {
     let isDark: Bool
     var isDisabled: Bool = false
     let action: () -> Void
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let label: () -> Content
 
     private var fillColor: Color {
         switch variant {
@@ -324,7 +324,7 @@ struct PhoneGlassPillButton<Content: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                content()
+                label()
             }
             .font(.system(size: 14, weight: .bold, design: .rounded))
             .foregroundStyle(textColor)
