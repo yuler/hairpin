@@ -4,47 +4,19 @@ import HairpinKit
 import Observation
 import UIKit
 
-/// Resolved match launch configuration shared identically by host and guest after handshake validation.
-struct PKMatchLaunchConfig: Identifiable, Equatable, Sendable {
-    let id: UUID
-    let roomCode: String
-    let localSlot: PKPlayerSlot
-    let opponentName: String
-    let opponentControlMode: PhoneControlMode
-    let winMode: PKWinMode
-    let stageSlot: TrackSlot
-    let stageSeed: UInt64
-}
-
-/// Manages Game Center authentication, 4-digit room-code `GKMatch` matchmaking, deterministic
-/// host/guest assignment, handshake validation, packet transport, live RTT monitoring, and rematch reuse.
+// Shared race settings live in PKMatchLaunchConfig.swift.
 @MainActor
 @Observable
 final class GameCenterMatchManager: NSObject {
-    enum AuthState: Equatable {
-        case idle
-        case authenticating
-        case authenticated(displayName: String)
-        case unavailable(message: String)
+    private(set) var log = PKMatchLog()
+    private(set) var searchStarted: Date?
 
-        var isAuthenticated: Bool {
-            if case .authenticated = self { return true }
-            return false
-        }
+    func record(_ event: String, error: (any Error)? = nil) {
+        guard PKDiagnostics.isEnabled else { return }
+        log.record(event, error: error)
     }
 
-    enum MatchPhase: Equatable {
-        case idle
-        case searching(roomCode: String)
-        case handshaking(opponentName: String)
-        /// Both players connected and handshake validated; waiting on `pk-ready` screen for Host to launch race.
-        case lobbyReady(PKMatchLaunchConfig)
-        case readyToRace(PKMatchLaunchConfig)
-        case versionMismatch(local: UInt16, remote: UInt16)
-        case failed(message: String)
-    }
-
-    private(set) var authState: AuthState = .idle
+    var authState: AuthState = .idle
     private(set) var phase: MatchPhase = .idle
     private(set) var currentRttMs: Double?
     private(set) var connectionQuality: PKConnectionQuality = .good
@@ -84,57 +56,7 @@ final class GameCenterMatchManager: NSObject {
 
     private static let connectionTimeoutSeconds: Int = 15
 
-    // MARK: - Game Center Authentication
-
-    func authenticateIfNeeded() {
-        let localPlayer = GKLocalPlayer.local
-        if localPlayer.isAuthenticated {
-            authState = .authenticated(displayName: localPlayer.displayName)
-            return
-        }
-        guard authState != .authenticating else { return }
-        authState = .authenticating
-
-        localPlayer.authenticateHandler = { [weak self] viewController, error in
-            Task { @MainActor [weak self] in
-                self?.handleAuthCallback(viewController: viewController, error: error)
-            }
-        }
-    }
-
-    private func handleAuthCallback(viewController: UIViewController?, error: (any Error)?) {
-        if let viewController {
-            presentAuthViewController(viewController)
-            return
-        }
-        let localPlayer = GKLocalPlayer.local
-        if localPlayer.isAuthenticated {
-            authState = .authenticated(displayName: localPlayer.displayName)
-        } else {
-            let fallback = error?.localizedDescription
-                ?? String(localized: "pk_gc_unavailable_fallback")
-            authState = .unavailable(message: fallback)
-        }
-    }
-
-    private func presentAuthViewController(_ vc: UIViewController) {
-        guard let root = topMostViewController() else { return }
-        if root.presentedViewController == nil {
-            root.present(vc, animated: true)
-        }
-    }
-
-    private func topMostViewController() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first(where: { $0.activationState == .foregroundActive })
-            ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
-        var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController
-        while let presented = top?.presentedViewController {
-            top = presented
-        }
-        return top
-    }
+    // Authentication and lobby state helpers live in PKAuthentication.swift.
 
     // MARK: - 4-Digit Room Code Matchmaking
 
@@ -158,12 +80,19 @@ final class GameCenterMatchManager: NSObject {
 
         cancelOrLeaveMatch(sendForfeit: false)
 
+        guard !GKLocalPlayer.local.isMultiplayerGamingRestricted else {
+            record("multiplayer restricted")
+            phase = .failed(message: String(localized: "pk_restricted"))
+            return
+        }
         activeRoomCode = normalized
         pendingHostIntent = isHostIntent
         preferredWinMode = winMode
         preferredStageSlot = stageSlot
         self.localControlMode = localControlMode
         phase = .searching(roomCode: normalized)
+        searchStarted = .now
+        record("\(isHostIntent ? "host" : "join") \(normalized) group=\(playerGroup)")
 
         let request = GKMatchRequest()
         request.minPlayers = 2
@@ -171,22 +100,35 @@ final class GameCenterMatchManager: NSObject {
         request.playerGroup = playerGroup
 
         matchmakingTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             do {
                 let match = try await GKMatchmaker.shared().findMatch(for: request)
                 guard !Task.isCancelled else {
                     match.disconnect()
                     return
                 }
+                self.matchmakingTask = nil
+                self.record("matched expected=\(match.expectedPlayerCount)")
                 self.attachMatch(match)
             } catch {
                 guard !Task.isCancelled else { return }
+                self.matchmakingTask = nil
+                self.connectionTimeoutTask?.cancel()
+                self.record("findMatch", error: error)
                 self.phase = .failed(message: error.localizedDescription)
             }
+        }
+        connectionTimeoutTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(120))
+            guard !Task.isCancelled, let self, self.matchmakingTask != nil else { return }
+            self.record("search timeout")
+            self.cancelOrLeaveMatch(sendForfeit: false)
+            self.phase = .failed(message: String(localized: "pk_search_timeout"))
         }
     }
 
     private func attachMatch(_ match: GKMatch) {
+        phase = .connecting
         activeMatch = match
         match.delegate = self
         hasStartedHandshake = false
@@ -206,6 +148,7 @@ final class GameCenterMatchManager: NSObject {
     private func beginHandshake(remotePlayerID: String, remoteDisplayName: String) {
         guard !hasStartedHandshake else { return }
         hasStartedHandshake = true
+        record("handshake")
 
         let localID = GKLocalPlayer.local.gamePlayerID
         if localID != remotePlayerID {
@@ -249,6 +192,7 @@ final class GameCenterMatchManager: NSObject {
             default:
                 break
             }
+            self.record("connection timeout")
             self.cancelOrLeaveMatch(sendForfeit: false)
             self.phase = .failed(message: String(localized: "pk_error_connection_lost"))
         }
@@ -266,7 +210,11 @@ final class GameCenterMatchManager: NSObject {
             mode = .reliable
         }
         let payload = packet.encode()
-        try? match.sendData(toAllPlayers: payload, with: mode)
+        do {
+            try match.sendData(toAllPlayers: payload, with: mode)
+        } catch {
+            if case .handshake = packet { record("send handshake", error: error) }
+        }
     }
 
     // MARK: - Rematch & Teardown
@@ -289,13 +237,16 @@ final class GameCenterMatchManager: NSObject {
         if sendForfeit, activeMatch != nil {
             send(.forfeit)
         }
-        matchmakingTask?.cancel()
-        matchmakingTask = nil
+        if let task = matchmakingTask {
+            task.cancel()
+            matchmakingTask = nil
+            record("cancel search")
+            GKMatchmaker.shared().cancel()
+        }
         connectionTimeoutTask?.cancel()
         connectionTimeoutTask = nil
         pingTask?.cancel()
         pingTask = nil
-        GKMatchmaker.shared().cancel()
 
         activeMatch?.delegate = nil
         activeMatch?.disconnect()
@@ -421,6 +372,7 @@ final class GameCenterMatchManager: NSObject {
             stageSeed: agreed.stageSeed
         )
         activeConfig = config
+        record("ready")
         phase = .lobbyReady(config)
     }
 
@@ -529,6 +481,7 @@ extension GameCenterMatchManager: GKMatchDelegate {
         let expectedCount = match.expectedPlayerCount
         Task { @MainActor [weak self] in
             guard let self, self.activeMatch.map(ObjectIdentifier.init) == matchID else { return }
+            self.record("player state=\(state.rawValue)")
             switch state {
             case .connected:
                 if expectedCount == 0, let activeMatch = self.activeMatch {
@@ -555,6 +508,7 @@ extension GameCenterMatchManager: GKMatchDelegate {
         let message = error?.localizedDescription
         Task { @MainActor [weak self] in
             guard let self, self.activeMatch.map(ObjectIdentifier.init) == matchID else { return }
+            self.record("match failed", error: error)
             self.isOpponentDisconnected = true
             self.isDisconnectProtectionActive = true
             if case .readyToRace = self.phase {
