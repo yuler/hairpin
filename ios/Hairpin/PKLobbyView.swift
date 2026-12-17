@@ -158,7 +158,13 @@ struct PKLobbyView: View {
                 break
             }
         }
-        .sheet(isPresented: $showStageConfigSheet) {
+        .sheet(isPresented: $showStageConfigSheet, onDismiss: {
+            // Stage / mode / room-code edits made in the sheet (including swipe-to-dismiss
+            // without tapping the confirm button) must re-host on the displayed code & stage.
+            if screen == .create, readyConfig == nil, activePKMatch == nil {
+                startHostRoom()
+            }
+        }) {
             PKStageConfigSheet(
                 selectedWinMode: $selectedWinMode,
                 selectedScoreSlot: $selectedScoreSlot,

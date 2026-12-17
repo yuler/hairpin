@@ -109,8 +109,6 @@ struct RemoteRaceView: View {
             attachRemoteHandlers()
             if initialInputSource.isPhoneNative {
                 startCountdown(notifyWatch: false)
-            } else if syncManager.isReachable {
-                startCountdown(notifyWatch: true)
             } else {
                 syncManager.sendRemoteCommand(.openLobby(slotID: slot.id, trackTag: slot.shortTag))
             }
