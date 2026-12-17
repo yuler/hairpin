@@ -15,11 +15,12 @@ enum RunStageRenderer {
     ) {
         let cam = engine.cameraCenter(viewportHeight: Double(size.height))
         let screenCenter = CGPoint(x: size.width * 0.5, y: size.height * 0.52)
+        let laneZoom = CGFloat(TrackLaneMetrics.cameraZoomFactor(forHalfWidth: engine.lastQuery.halfWidth))
 
         func toScreen(_ world: Vec2) -> CGPoint {
             CGPoint(
-                x: screenCenter.x + CGFloat(world.x - cam.x),
-                y: screenCenter.y + CGFloat(world.y - cam.y)
+                x: screenCenter.x + CGFloat(world.x - cam.x) * laneZoom,
+                y: screenCenter.y + CGFloat(world.y - cam.y) * laneZoom
             )
         }
 

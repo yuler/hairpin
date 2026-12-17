@@ -21,7 +21,7 @@
     ${touchZones('left')}
     ${bottomTouchDock(28, 'SWEET 30°', 'ready', 1.0)}
     ${pin(1, '满能就绪（100%）：浮钮切换青色脉冲发光「⚡ NITRO」，支持多指并发——左手按住左转的同时，右手大拇指微往内伸即可直接点氮气！', 'left:572px;bottom:84px')}
-    ${pin(2, '按钮区域从 MultiTouchRacePadView 转向热区抠出，点按绝不误触左右转向或双指手刹。', 'left:250px;bottom:78px')}
+    ${pin(2, '左右转向热区收窄为左下/右下紧凑拇指区（23% 宽 × 下半 50% 高，与虚线框 1:1 对齐），彻底避开底部 BRAKE / NITRO 浮钮并释放上方视野。', 'left:250px;bottom:78px')}
   `)
 
   window.SCREENS['nitro-touch-active'] = () => landFrame(`
