@@ -3,10 +3,10 @@ import HairpinKit
 import SwiftUI
 import UIKit
 
-/// Prototype 04 Row 06 1:1 Portrait Liquid Glass PK Lobby:
-/// 3 dedicated screens: `pk-create` (好友 PK) → `pk-join` (加入房间) → `pk-ready` (房间 XXXX).
+/// Game Center lobby. TestFlight reports live in PKDiagnostics.swift.
 struct PKLobbyView: View {
     private enum Screen {
+        case menu
         case create
         case join
     }
@@ -27,7 +27,7 @@ struct PKLobbyView: View {
     @State private var showStageConfigSheet: Bool = false
     @State private var showVersionMismatchAlert: Bool = false
     @State private var activePKMatch: PKMatchLaunchConfig?
-    @State private var hasAutoStartedInitialSearch: Bool = false
+    @State private var showDiagnostics = false
 
     private let scoreAttackSlots: [TrackSlot]
     private let timeTrialSlots: [TrackSlot]
@@ -43,7 +43,7 @@ struct PKLobbyView: View {
             self._screen = State(initialValue: .join)
             self._joinRoomCode = State(initialValue: code)
         } else {
-            self._screen = State(initialValue: .create)
+            self._screen = State(initialValue: .menu)
             self._joinRoomCode = State(initialValue: "")
         }
     }
@@ -67,7 +67,7 @@ struct PKLobbyView: View {
             return String(localized: "pk_ready_nav_title \(config.roomCode)")
         }
         switch screen {
-        case .create:
+        case .menu, .create:
             return String(localized: "pk_create_nav_title")
         case .join:
             return String(localized: "pk_join_nav_title")
@@ -86,7 +86,6 @@ struct PKLobbyView: View {
             PhoneLiquidGlassBackdrop(isDark: isDark)
 
             VStack(spacing: 14) {
-                // Only show Game Center / error banner when something needs attention
                 if !matchManager.authState.isAuthenticated {
                     gcNoticeBanner
                 } else if case .failed(let message) = matchManager.phase {
@@ -105,6 +104,22 @@ struct PKLobbyView: View {
                             matchManager.launchRaceFromLobby()
                         }
                     )
+                } else if screen == .menu {
+                    Spacer()
+                    PhoneGlassPillButton(variant: .cyan, isDark: isDark) {
+                        screen = .create
+                        hostRoomCode = PKRoomCode.generate()
+                        startHostRoom()
+                    } label: {
+                        Label("pk_mode_create_room", systemImage: "plus.circle")
+                    }
+                    .disabled(!matchManager.authState.isAuthenticated)
+                    PhoneGlassPillButton(variant: .ghost, isDark: isDark) {
+                        screen = .join
+                    } label: {
+                        Label("pk_mode_join_room", systemImage: "link")
+                    }
+                    Spacer()
                 } else if screen == .create {
                     createRoomContent
                 } else {
@@ -117,9 +132,21 @@ struct PKLobbyView: View {
         }
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(screen == .join && initialJoinCode == nil && readyConfig == nil)
+        .navigationBarBackButtonHidden(screen != .menu && initialJoinCode == nil && readyConfig == nil)
+        .sheet(isPresented: $showDiagnostics) {
+            PKDiagnostics(manager: matchManager)
+        }
         .toolbar {
-            if screen == .join && initialJoinCode == nil && readyConfig == nil {
+            if PKDiagnostics.isEnabled {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showDiagnostics = true
+                    } label: {
+                        Label("pk_diagnostics", systemImage: "waveform.path.ecg")
+                    }
+                }
+            }
+            if screen != .menu && initialJoinCode == nil && readyConfig == nil {
                 ToolbarItem(placement: .topBarLeading) {
                     PhoneGlassCircleButton(
                         systemName: "chevron.left",
@@ -128,7 +155,7 @@ struct PKLobbyView: View {
                         forceDarkSurface: isDark,
                         accessibilityKey: "remote_back"
                     ) {
-                        returnToCreateRoom()
+                        returnToMenu()
                     }
                 }
             }
@@ -136,11 +163,18 @@ struct PKLobbyView: View {
         .onAppear {
             OrientationLock.lock(.portrait)
             matchManager.authenticateIfNeeded()
-            triggerAutoMatchmakingIfAuthenticated()
+            resumePendingRequest()
+        }
+        .onChange(of: initialJoinCode) { _, code in
+            guard let code, PKRoomCode.isValid(code), activePKMatch == nil, readyConfig == nil else { return }
+            matchManager.cancelOrLeaveMatch(sendForfeit: false)
+            screen = .join
+            joinRoomCode = code
+            resumePendingRequest()
         }
         .onChange(of: matchManager.authState) { _, newState in
             if newState.isAuthenticated {
-                triggerAutoMatchmakingIfAuthenticated()
+                resumePendingRequest()
             }
         }
         .onDisappear {
@@ -159,8 +193,6 @@ struct PKLobbyView: View {
             }
         }
         .sheet(isPresented: $showStageConfigSheet, onDismiss: {
-            // Stage / mode / room-code edits made in the sheet (including swipe-to-dismiss
-            // without tapping the confirm button) must re-host on the displayed code & stage.
             if screen == .create, readyConfig == nil, activePKMatch == nil {
                 startHostRoom()
             }
@@ -178,7 +210,6 @@ struct PKLobbyView: View {
                 },
                 onApply: {
                     showStageConfigSheet = false
-                    startHostRoom()
                 }
             )
             .preferredColorScheme(isDark ? .dark : .light)
@@ -206,7 +237,6 @@ struct PKLobbyView: View {
         }
     }
 
-    // MARK: - Screen 1: pk-create (好友 PK)
 
     private var createRoomContent: some View {
         VStack(spacing: 14) {
@@ -240,7 +270,6 @@ struct PKLobbyView: View {
                 .frame(maxWidth: .infinity)
             }
 
-            // Two-column glass capsule Copy & Share buttons outside the card
             HStack(spacing: 10) {
                 PhoneGlassPillButton(variant: .ghost, isDark: isDark) {
                     copyInviteToClipboard()
@@ -275,59 +304,47 @@ struct PKLobbyView: View {
                     }
                 }
             }
+            .disabled(!matchManager.isSearching)
+            .opacity(matchManager.isSearching ? 1 : 0.45)
 
-            // Two player slot cards: Host + Waiting Opponent
-            PKPlayerSlotRow(
-                avatarText: localAvatarInitial,
-                avatarTint: palette.accentGold,
-                isDimmed: false,
-                title: String(localized: "pk_slot_you_host"),
-                subtitle: nil,
-                trailing: .pulseDot(palette.accentGreen),
-                isDark: isDark,
-                palette: palette
-            )
+            if matchManager.isMatching {
+                PKPlayerSlotRow(
+                    avatarText: localAvatarInitial,
+                    avatarTint: palette.accentGold,
+                    isDimmed: false,
+                    title: String(localized: "pk_slot_you_host"),
+                    subtitle: nil,
+                    trailing: .pulseDot(palette.accentGreen),
+                    isDark: isDark,
+                    palette: palette
+                )
 
-            PKPlayerSlotRow(
-                avatarText: "?",
-                avatarTint: palette.secondaryText,
-                isDimmed: true,
-                title: waitingSlotTitle,
-                subtitle: nil,
-                trailing: .spinner,
-                isDark: isDark,
-                palette: palette
-            )
-
-            Spacer(minLength: 8)
-
-            // Bottom ghost glass capsule button to switch to pk-join
-            PhoneGlassPillButton(variant: .ghost, isDark: isDark) {
-                switchToJoinRoom()
-            } label: {
-                Image(systemName: "link")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("pk_enter_code_to_join")
+                PKPlayerSlotRow(
+                    avatarText: "?",
+                    avatarTint: palette.secondaryText,
+                    isDimmed: true,
+                    title: waitingSlotTitle,
+                    subtitle: nil,
+                    trailing: .spinner,
+                    isDark: isDark,
+                    palette: palette
+                )
             }
+            Spacer(minLength: 8)
         }
     }
 
     private var waitingSlotTitle: String {
+        if matchManager.phase == .connecting { return String(localized: "pk_connecting") }
         if case .handshaking(let opponent) = matchManager.phase {
             return String(localized: "pk_handshaking_with \(opponent)")
         }
         return String(localized: "pk_slot_waiting_opponent")
     }
 
-    // MARK: - Screen 2: pk-join (加入房间)
 
     private var joinRoomContent: some View {
-        let isSearchingJoin: Bool = {
-            if case .searching = matchManager.phase { return true }
-            if case .handshaking = matchManager.phase { return true }
-            return false
-        }()
-
+        let isSearchingJoin = matchManager.isMatching
         return VStack(spacing: 16) {
             PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 18) {
                 VStack(spacing: 12) {
@@ -345,7 +362,7 @@ struct PKLobbyView: View {
                     if isSearchingJoin {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small).tint(palette.accentCyan)
-                            Text("pk_joining_room \(joinRoomCode)")
+                            Text(matchManager.isSearching ? String(localized: "pk_joining_room \(joinRoomCode)") : waitingSlotTitle)
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .foregroundStyle(palette.accentCyan)
                         }
@@ -362,7 +379,7 @@ struct PKLobbyView: View {
 
             PKGlassNumericKeypad(
                 isDark: isDark,
-                isDisabled: isSearchingJoin,
+                isDisabled: isSearchingJoin || !matchManager.authState.isAuthenticated,
                 palette: palette,
                 onDigit: handleJoinDigit,
                 onBackspace: handleJoinBackspace
@@ -370,7 +387,6 @@ struct PKLobbyView: View {
         }
     }
 
-    // Screen 3 (`PKReadyRoomContent`) moved to sibling file: PKLobbyComponents.swift
 
     // MARK: - Inline Banners (only shown on GC unauthenticated or error)
 
@@ -412,10 +428,10 @@ struct PKLobbyView: View {
                     if screen == .create {
                         startHostRoom()
                     } else {
-                        joinRoomCode = ""
+                        startJoinRoom(code: joinRoomCode)
                     }
                 } label: {
-                    Text("pk_gc_retry")
+                    Text("pk_retry_match")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(palette.accentCyan)
                 }
@@ -426,12 +442,11 @@ struct PKLobbyView: View {
 
     // MARK: - Actions & Matchmaking Lifecycle
 
-    private func triggerAutoMatchmakingIfAuthenticated() {
-        guard matchManager.authState.isAuthenticated, !hasAutoStartedInitialSearch else { return }
-        hasAutoStartedInitialSearch = true
+    private func resumePendingRequest() {
+        guard matchManager.authState.isAuthenticated, matchManager.phase == .idle else { return }
         if screen == .create {
             startHostRoom()
-        } else if PKRoomCode.isValid(joinRoomCode) {
+        } else if screen == .join, PKRoomCode.isValid(joinRoomCode) {
             startJoinRoom(code: joinRoomCode)
         }
     }
@@ -458,16 +473,10 @@ struct PKLobbyView: View {
         )
     }
 
-    private func switchToJoinRoom() {
+    private func returnToMenu() {
         matchManager.cancelOrLeaveMatch(sendForfeit: false)
         joinRoomCode = ""
-        screen = .join
-    }
-
-    private func returnToCreateRoom() {
-        matchManager.cancelOrLeaveMatch(sendForfeit: false)
-        screen = .create
-        startHostRoom()
+        screen = .menu
     }
 
     private func handleJoinDigit(_ digit: String) {
@@ -480,6 +489,7 @@ struct PKLobbyView: View {
 
     private func handleJoinBackspace() {
         guard !joinRoomCode.isEmpty else { return }
+        matchManager.resetErrorState()
         joinRoomCode.removeLast()
     }
 

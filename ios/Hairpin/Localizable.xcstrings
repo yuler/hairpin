@@ -2414,6 +2414,102 @@
         }
       }
     },
+    "pk_connecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to opponent…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接对手…"
+          }
+        }
+      }
+    },
+    "pk_diagnostics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection diagnostics"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联机诊断"
+          }
+        }
+      }
+    },
+    "pk_copy_log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy log"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制诊断日志"
+          }
+        }
+      }
+    },
+    "pk_restricted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplayer is restricted. Check Screen Time settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多人游戏受限，请检查屏幕使用时间设置。"
+          }
+        }
+      }
+    },
+    "pk_retry_match": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试匹配"
+          }
+        }
+      }
+    },
+    "pk_search_timeout": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No match after 2 minutes. Check the code and retry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两分钟内未匹配成功，请核对房间号后重试。"
+          }
+        }
+      }
+    },
     "pk_cancel_waiting": {
       "localizations": {
         "en": {
