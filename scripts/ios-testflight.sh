@@ -3,8 +3,9 @@
 # Shared by `mise run ios:testflight` and .github/workflows/testflight.yml.
 # Version: MARKETING_VERSION in ios/project.yml. Build number: Beijing time YYYYMMDDHHMM.
 # Credentials come from the environment or <repo>/.env (see .env.example).
-# Signing: the Apple Distribution .p12 goes into a temporary keychain; `asc signing fetch`
-# fetches (or creates) the App Store profile; the archive is signed manually with it.
+# Signing: the Apple Distribution .p12 goes into a temporary keychain; bundle ID capabilities
+# are reconciled from generated entitlements; stale/invalid App Store profiles are pruned and
+# active profiles are fetched (or created for the .p12 certificate); the archive is signed manually.
 # Env: BUILD_NUMBER (default: TZ=Asia/Shanghai date +%Y%m%d%H%M), ENV_FILE (default <repo>/.env),
 #      DESTINATION=upload|export (default upload; both leave the .ipa in ios/.build/testflight).
 set -euo pipefail
@@ -80,12 +81,57 @@ security list-keychains -d user -s "$KEYCHAIN" ${ORIG_KEYCHAINS[@]+"${ORIG_KEYCH
 rm -f "$p12"
 grep -q "Apple Distribution" < <(security find-identity -v -p codesigning "$KEYCHAIN") ||
   die "no 'Apple Distribution' identity in IOS_DISTRIBUTION_CERT_P12_BASE64"
+cert_serial=$(security find-certificate -c "Apple Distribution" -p "$KEYCHAIN" |
+  openssl x509 -noout -serial | sed 's/^serial=//; s/^0*//' | tr '[:lower:]' '[:upper:]')
+certs=$(asc certificates list --serial-number "$cert_serial" --output json)
+CERT_ID=$(plutil -extract data.0.id raw -o - - <<<"$certs" 2>/dev/null) ||
+  die "no App Store Connect certificate matches serial $cert_serial"
+
+# ── Project & capabilities ────────────────────────────────────────────────────
+# Generate before fetching profiles so xcodegen writes any .entitlements files first.
+log "Generating Xcode project"
+APPLE_TEAM_ID=$APPLE_TEAM_ID "$ROOT/scripts/ios-project.sh" >/dev/null
+reconcile_capabilities() {
+  local bid=$1 entitlements=$2
+  [[ -f $entitlements ]] || return 0
+  log "Reconciling capabilities for $bid"
+  asc bundle-ids capabilities reconcile apply --bundle "$bid" \
+    --entitlements "$entitlements" --confirm >/dev/null
+}
+reconcile_capabilities "$BUNDLE_ID" "$IOS_DIR/Hairpin/Hairpin.entitlements"
+reconcile_capabilities "$WATCH_BUNDLE_ID" "$IOS_DIR/HairpinWatch/HairpinWatch.entitlements"
 
 # ── Provisioning profiles ─────────────────────────────────────────────────────
+ensure_profile() {
+  local bid=$1 dir=$WORK/signing/$bid existing prof_serial bid_id created prof_id
+  mkdir -p "$dir"
+  # Delete expired or INVALID profiles (e.g. invalidated by capability changes) and fetch active one.
+  asc signing fetch --bundle-id "$bid" --profile-type IOS_APP_STORE \
+    --delete-stale-profiles --confirm --output "$dir" >/dev/null 2>&1 || true
+
+  existing=$(find "$dir" -maxdepth 1 -name '*.mobileprovision' | head -n 1)
+  if [[ -n $existing ]]; then
+    security cms -D -i "$existing" >"$WORK/check.plist"
+    prof_serial=$(plutil -extract DeveloperCertificates.0 raw "$WORK/check.plist" | base64 -D |
+      openssl x509 -inform DER -noout -serial | sed 's/^serial=//; s/^0*//' | tr '[:lower:]' '[:upper:]')
+    if [[ $prof_serial == "$cert_serial" ]]; then
+      return 0
+    fi
+    rm -f "$existing"
+  fi
+
+  log "Creating App Store profile for $bid (certificate $CERT_ID)"
+  bid_id=$(asc bundle-ids list --identifier "$bid" --output json |
+    python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(next(x["id"] for x in d if x["attributes"]["identifier"]==sys.argv[1]))' "$bid")
+  created=$(asc profiles create --name "$bid App Store ($CERT_ID)" --profile-type IOS_APP_STORE \
+    --bundle "$bid_id" --certificate "$CERT_ID" --output json)
+  prof_id=$(plutil -extract data.id raw -o - - <<<"$created")
+  asc profiles download --id "$prof_id" --output "$dir/$prof_id.mobileprovision" >/dev/null
+}
+
 log "Fetching App Store provisioning profiles"
 for bid in "$BUNDLE_ID" "$WATCH_BUNDLE_ID"; do
-  asc signing fetch --bundle-id "$bid" --profile-type IOS_APP_STORE --create-missing \
-    --output "$WORK/signing/$bid" >/dev/null
+  ensure_profile "$bid"
 done
 # Xcode 16+ reads UserData; older Xcode reads MobileDevice.
 PROFILE_DIRS=("$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
@@ -122,7 +168,6 @@ run_xcodebuild() {
 
 # ── Archive ───────────────────────────────────────────────────────────────────
 log "Archiving Hairpin watchOS $VERSION ($BUILD_NUMBER)"
-APPLE_TEAM_ID=$APPLE_TEAM_ID "$ROOT/scripts/ios-project.sh" >/dev/null
 ARCHIVE=$WORK/Hairpin.xcarchive
 run_xcodebuild -project "$IOS_DIR/Hairpin.xcodeproj" -scheme Hairpin -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -xcconfig "$XCCONFIG" \
