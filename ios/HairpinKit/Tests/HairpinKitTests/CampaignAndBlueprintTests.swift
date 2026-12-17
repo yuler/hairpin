@@ -18,7 +18,7 @@ struct CampaignAndBlueprintTests {
             #expect(level.starThresholds.twoStar < level.starThresholds.oneStar)
             for pt in trackA.points {
                 #expect(pt.position.x.isFinite && pt.position.y.isFinite)
-                #expect(pt.halfWidth >= 20.0 && pt.halfWidth <= 50.0)
+                #expect(pt.halfWidth >= 24.0 && pt.halfWidth <= 64.0)
             }
         }
     }
@@ -117,5 +117,40 @@ struct CampaignAndBlueprintTests {
         #expect(slot == .campaign(25))
         #expect(slot?.shortTag == "L25")
         #expect(slot?.runMode == .timeTrial)
+    }
+
+    @Test("Lane metrics model widens default road ~19% and narrows dynamically across modes")
+    func dynamicLaneWidthsAndNarrowing() {
+        #expect(TrackLaneMetrics.halfWidth(forLanes: 2) == 26.0)
+        #expect(TrackLaneMetrics.halfWidth(forLanes: 3) == 38.0)
+        #expect(TrackLaneMetrics.halfWidth(forLanes: 4) == 50.0)
+        #expect(TrackLaneMetrics.halfWidth(forLanes: 5) == 62.0)
+        #expect(DailyTouge.defaultHalfWidth == 38.0)
+
+        #expect(TrackLaneMetrics.dividerOffsets(forLanes: 2) == [0.0])
+        #expect(TrackLaneMetrics.dividerOffsets(forLanes: 3) == [-12.0, 12.0])
+        #expect(TrackLaneMetrics.dividerOffsets(forLanes: 4) == [-24.0, 0.0, 24.0])
+        #expect(TrackLaneMetrics.dividerOffsets(forLanes: 5) == [-36.0, -12.0, 12.0, 36.0])
+
+        #expect(TrackLaneMetrics.cameraZoomFactor(forHalfWidth: 50.0) == 1.0)
+        #expect(abs(TrackLaneMetrics.cameraZoomFactor(forHalfWidth: 62.0) - 0.95) < 1e-6)
+
+        // Daily Touge starts at 4 lanes and narrows down to 2 lanes by the end.
+        let daily = DailyTouge.generate(seed: DailySeed(rawValue: 20261217))
+        #expect(daily.points.first!.halfWidth > daily.points.last!.halfWidth)
+        #expect(daily.points.first!.halfWidth >= 48.0)
+        #expect(daily.points.last!.halfWidth <= 28.0)
+
+        // Campaign progression narrows both within each level and across chapters.
+        let lv1 = CampaignCatalog.generateTrack(for: 1)
+        let lv15 = CampaignCatalog.generateTrack(for: 15)
+        let lv35 = CampaignCatalog.generateTrack(for: 35)
+        let lv45 = CampaignCatalog.generateTrack(for: 45)
+        #expect(lv1.points.first!.halfWidth > lv1.points.last!.halfWidth)
+        #expect(lv15.points.first!.halfWidth > lv15.points.last!.halfWidth)
+        #expect(lv35.points.first!.halfWidth > lv35.points.last!.halfWidth)
+        #expect(lv45.points.first!.halfWidth > lv45.points.last!.halfWidth)
+        #expect(lv1.points.first!.halfWidth > lv45.points.first!.halfWidth)
+        #expect(lv1.points.last!.halfWidth > lv45.points.last!.halfWidth)
     }
 }

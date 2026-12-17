@@ -1,8 +1,10 @@
 import Foundation
 
-/// Parameterized geometry profile controlling road width and corner cadence.
+/// Parameterized geometry profile controlling road width, lane progression, and corner cadence.
 public struct TrackProfile: Sendable, Equatable, Codable {
     public let halfWidth: Double
+    /// Progressive lane-count stages along the track (e.g. `[4, 3, 2]`).
+    public let laneStages: [Int]
     public let cornerCount: Int
     public let hairpinProbability: Double
     /// Optional cadence stride (e.g. `3` forces a hairpin every 3rd corner).
@@ -14,6 +16,7 @@ public struct TrackProfile: Sendable, Equatable, Codable {
 
     public init(
         halfWidth: Double,
+        laneStages: [Int]? = nil,
         cornerCount: Int,
         hairpinProbability: Double,
         forcedHairpinStride: Int?,
@@ -23,6 +26,15 @@ public struct TrackProfile: Sendable, Equatable, Codable {
         sCurveAdvanceRange: ClosedRange<Double>
     ) {
         self.halfWidth = halfWidth
+        if let laneStages, !laneStages.isEmpty {
+            self.laneStages = laneStages
+        } else {
+            let inferred = max(
+                TrackLaneMetrics.minLanes,
+                min(TrackLaneMetrics.maxLanes, Int(TrackLaneMetrics.continuousLanes(forHalfWidth: halfWidth).rounded()))
+            )
+            self.laneStages = [inferred]
+        }
         self.cornerCount = cornerCount
         self.hairpinProbability = hairpinProbability
         self.forcedHairpinStride = forcedHairpinStride
@@ -32,9 +44,10 @@ public struct TrackProfile: Sendable, Equatable, Codable {
         self.sCurveAdvanceRange = sCurveAdvanceRange
     }
 
-    /// Standard Daily Touge profile (matches original DailyTouge defaults exactly).
+    /// Standard Daily Touge profile: starts 4 lanes wide, narrows to 3 lanes mid-pass and 2 lanes late.
     public static let dailyStandard = TrackProfile(
         halfWidth: DailyTouge.defaultHalfWidth,
+        laneStages: [4, 3, 2],
         cornerCount: 16,
         hairpinProbability: 0.55,
         forcedHairpinStride: 3,
@@ -44,9 +57,10 @@ public struct TrackProfile: Sendable, Equatable, Codable {
         sCurveAdvanceRange: 175...225
     )
 
-    /// Wide road with flowing high-speed S-curves for onboarding and rhythm practice.
+    /// Wide 5→4 lane road with flowing high-speed S-curves for onboarding and rhythm practice.
     public static let warmupFlow = TrackProfile(
-        halfWidth: 38.5,
+        halfWidth: 56.0,
+        laneStages: [5, 4],
         cornerCount: 15,
         hairpinProbability: 0.18,
         forcedHairpinStride: nil,
@@ -56,12 +70,23 @@ public struct TrackProfile: Sendable, Equatable, Codable {
         sCurveAdvanceRange: 192...238
     )
 
-    /// Balanced classic mountain pass benchmark with alternating S-curves and hairpins.
-    public static let classicTouge = TrackProfile.dailyStandard
+    /// Balanced classic mountain pass benchmark tapering from 4 lanes down to 3 lanes.
+    public static let classicTouge = TrackProfile(
+        halfWidth: 44.0,
+        laneStages: [4, 3],
+        cornerCount: 16,
+        hairpinProbability: 0.55,
+        forcedHairpinStride: 3,
+        hairpinSwingRange: 105...148,
+        sCurveSwingRange: 62...96,
+        hairpinAdvanceRange: 135...175,
+        sCurveAdvanceRange: 175...225
+    )
 
-    /// High-density consecutive hairpins tuned for pendulum chains and handbrake entries.
+    /// High-density consecutive hairpins narrowing 4→3→2 lanes for pendulum chains and handbrake entries.
     public static let hairpinRush = TrackProfile(
-        halfWidth: 30.5,
+        halfWidth: 38.0,
+        laneStages: [4, 3, 2],
         cornerCount: 18,
         hairpinProbability: 0.85,
         forcedHairpinStride: 2,
@@ -71,9 +96,10 @@ public struct TrackProfile: Sendable, Equatable, Codable {
         sCurveAdvanceRange: 156...188
     )
 
-    /// Narrow, high-risk mountain gorge designed for close wall-tap sparks.
+    /// Narrow 3→2 lane high-risk mountain gorge designed for close wall-tap sparks.
     public static let razorGorge = TrackProfile(
-        halfWidth: 26.5,
+        halfWidth: 32.0,
+        laneStages: [3, 2],
         cornerCount: 18,
         hairpinProbability: 0.80,
         forcedHairpinStride: 2,

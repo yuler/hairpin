@@ -18,6 +18,8 @@ enum StageTrackElementsRenderer {
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bgColor))
     }
 
+    /// Renders dynamic multi-lane dashed dividers (2–5 lanes) with smooth fade-out in transition zones
+    /// and inward merge chevrons along narrowing throats.
     static func drawCenterDash(
         context: GraphicsContext,
         points: [TrackPoint],
@@ -28,19 +30,94 @@ enum StageTrackElementsRenderer {
         toScreen: (Vec2) -> CGPoint
     ) {
         guard endIdx > startIdx else { return }
-        var centerPath = Path()
-        centerPath.move(to: toScreen(points[startIdx].position))
-        for i in (startIdx + 1)...endIdx {
-            centerPath.addLine(to: toScreen(points[i].position))
-        }
-        let dashColor: Color = chapterTheme.map {
-            Color(red: $0.accent.r, green: $0.accent.g, blue: $0.accent.b, opacity: 0.24)
+
+        let centerBaseColor: Color = chapterTheme.map {
+            Color(red: $0.accent.r, green: $0.accent.g, blue: $0.accent.b, opacity: 0.28)
+        } ?? Color.white.opacity(0.20)
+        let sideBaseColor: Color = chapterTheme.map {
+            Color(red: $0.accent.r, green: $0.accent.g, blue: $0.accent.b, opacity: 0.18)
         } ?? Color.white.opacity(0.13)
-        context.stroke(
-            centerPath,
-            with: .color(dashColor),
-            style: StrokeStyle(lineWidth: 1.4 * scale, lineCap: .round, dash: [8 * scale, 10 * scale])
-        )
+        let mergeCueColor = Color(red: 251 / 255, green: 191 / 255, blue: 36 / 255)
+
+        var centerFull = Path()
+        var sideFull = Path()
+        var centerFade = Path()
+        var sideFade = Path()
+        var mergeCues = Path()
+
+        for i in startIdx..<endIdx {
+            let pt0 = points[i]
+            let pt1 = points[i + 1]
+            let midHW = (pt0.halfWidth + pt1.halfWidth) * 0.5
+            let minHW = min(pt0.halfWidth, pt1.halfWidth)
+
+            // Narrowing throat merge chevrons along both outer shoulders.
+            let widthDrop = pt0.halfWidth - pt1.halfWidth
+            if widthDrop > 0.25 && i % 2 == 0 {
+                let inset = max(6.0, pt0.halfWidth - 6.5)
+                let fwd = pt0.tangent
+                let norm = pt0.normal
+                for side in [-1.0, 1.0] {
+                    let base = pt0.position + norm * (side * inset)
+                    let tip = base + fwd * 8.0 - norm * (side * 4.5)
+                    let outerTail = base - fwd * 4.0 + norm * (side * 1.5)
+                    let innerTail = base - fwd * 4.0 - norm * (side * 5.0)
+                    mergeCues.move(to: toScreen(outerTail))
+                    mergeCues.addLine(to: toScreen(tip))
+                    mergeCues.addLine(to: toScreen(innerTail))
+                }
+            }
+
+            // World-locked dashed cadence (~12u dash, ~14u gap) prevents swimming dash phase.
+            guard pt0.distance.truncatingRemainder(dividingBy: 26.0) < 12.0 else { continue }
+
+            let lanes = TrackLaneMetrics.continuousLanes(forHalfWidth: midHW)
+            let nearest = max(TrackLaneMetrics.minLanes, min(TrackLaneMetrics.maxLanes, Int(lanes.rounded())))
+            let distFromInt = abs(lanes - Double(nearest))
+            guard distFromInt < 0.42 else { continue }
+
+            let isFading = distFromInt >= 0.22
+            let offsets = TrackLaneMetrics.dividerOffsets(forLanes: nearest)
+            for offset in offsets {
+                guard abs(offset) < minHW - 4.0 else { continue }
+                let p0 = toScreen(pt0.position + pt0.normal * offset)
+                let p1 = toScreen(pt1.position + pt1.normal * offset)
+                let isCenter = abs(offset) < 0.5
+                if isFading {
+                    if isCenter {
+                        centerFade.move(to: p0); centerFade.addLine(to: p1)
+                    } else {
+                        sideFade.move(to: p0); sideFade.addLine(to: p1)
+                    }
+                } else {
+                    if isCenter {
+                        centerFull.move(to: p0); centerFull.addLine(to: p1)
+                    } else {
+                        sideFull.move(to: p0); sideFull.addLine(to: p1)
+                    }
+                }
+            }
+        }
+
+        if !sideFull.isEmpty {
+            context.stroke(sideFull, with: .color(sideBaseColor), style: StrokeStyle(lineWidth: 1.15 * scale, lineCap: .round))
+        }
+        if !centerFull.isEmpty {
+            context.stroke(centerFull, with: .color(centerBaseColor), style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round))
+        }
+        if !sideFade.isEmpty {
+            context.stroke(sideFade, with: .color(sideBaseColor.opacity(0.45)), style: StrokeStyle(lineWidth: 1.05 * scale, lineCap: .round))
+        }
+        if !centerFade.isEmpty {
+            context.stroke(centerFade, with: .color(centerBaseColor.opacity(0.45)), style: StrokeStyle(lineWidth: 1.3 * scale, lineCap: .round))
+        }
+        if !mergeCues.isEmpty {
+            context.stroke(
+                mergeCues,
+                with: .color(mergeCueColor.opacity(0.55)),
+                style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: .round)
+            )
+        }
     }
 
     static func drawSurfaceZones(

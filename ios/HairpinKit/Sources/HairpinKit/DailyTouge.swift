@@ -115,7 +115,7 @@ public struct DailyTouge: Sendable, Equatable {
     /// Optional racing guide line shown on early onboarding levels.
     public let guideLinePoints: [Vec2]
 
-    public static let defaultHalfWidth: Double = 32.0
+    public static let defaultHalfWidth: Double = TrackLaneMetrics.halfWidth(forLanes: 3)
     public static let nominalSpeed: Double = 112.0
 
     public init(
@@ -195,9 +195,14 @@ public struct DailyTouge: Sendable, Equatable {
         let rawSamples = sampleCatmullRom(controls: controls, subdivisionsPerSpan: 14)
         let resampled = resampleUniform(rawSamples, spacing: 10.0)
         let dailySurfaces = dailyRotationSurfaces(seed: seed, pointCount: resampled.count)
+        let progressiveHalfWidths = TrackLaneMetrics.buildProgressiveHalfWidths(
+            pointCount: resampled.count,
+            stages: profile.laneStages
+        )
         let trackPoints = buildTrackPoints(
             from: resampled,
             defaultHalfWidth: halfWidth,
+            halfWidths: progressiveHalfWidths,
             surfaces: dailySurfaces
         )
 

@@ -130,7 +130,7 @@ public extension DailyTouge {
                 distance: pt.distance,
                 length: 30.0,
                 lateralOffset: 0.0,
-                width: min(26.0, pt.halfWidth * 1.1),
+                width: TrackLaneMetrics.boostPadWidth(forHalfWidth: pt.halfWidth),
                 centerPoint: pt.position,
                 tangent: pt.tangent
             ))
@@ -139,11 +139,20 @@ public extension DailyTouge {
         if includeObstacles {
             let obsCount = 2
             for k in 0..<obsCount {
-                let idx = playableStart + Int(Double(span) * (Double(k) + 0.62) / Double(obsCount))
+                var idx = playableStart + Int(Double(span) * (Double(k) + 0.62) / Double(obsCount))
                 guard idx < playableEnd else { continue }
+                // Nudge obstacle out of any active lane-narrowing throat.
+                if TrackLaneMetrics.isInNarrowingTransition(points: points, index: idx) {
+                    let shifted = min(playableEnd - 1, idx + 14)
+                    if !TrackLaneMetrics.isInNarrowingTransition(points: points, index: shifted) {
+                        idx = shifted
+                    } else {
+                        continue
+                    }
+                }
                 let pt = points[idx]
                 let side: Double = (k % 2 == 0) ? 1.0 : -1.0
-                let latOffset = side * (pt.halfWidth * 0.44)
+                let latOffset = TrackLaneMetrics.outerLaneCenterOffset(side: side, halfWidth: pt.halfWidth)
                 let obsPos = pt.position + pt.normal * latOffset
                 obstacles.append(TrackObstacle(
                     id: k,
