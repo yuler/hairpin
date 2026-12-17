@@ -1,0 +1,270 @@
+/* 05-elements-and-nitro · Surface badges, floating Nitro button, Watch race stage */
+
+/* Top HUD surface badge (WET / GRAVEL / ICE) */
+.l-hud-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.surf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(10, 12, 18, 0.78);
+  backdrop-filter: blur(12px);
+}
+.surf-pill.wet { color: #57c7ff; border: 1.2px solid rgba(87, 199, 255, 0.8); }
+.surf-pill.gravel { color: #f5c270; border: 1.2px solid rgba(245, 194, 112, 0.8); }
+.surf-pill.ice { color: #b8f2ff; border: 1.2px solid rgba(184, 242, 255, 0.85); }
+.surf-pill.hazard { color: #ff6961; border: 1.2px solid rgba(255, 105, 97, 0.82); }
+
+/* Bottom telemetry bar + bottom-center-right floating NITRO button */
+.l-bottom-dock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.l-telem-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 12px;
+  width: 224px;
+  border-radius: 15px;
+  background: rgba(0, 0, 0, 0.70);
+  border: 1.1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+.l-telem-card.boost {
+  border-color: rgba(56, 189, 248, 0.82);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+}
+.l-telem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.l-steer-inline {
+  position: relative;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.l-steer-inline .l-steer-sweet { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: rgba(251, 191, 36, 0.42); }
+.l-steer-inline .l-steer-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255, 255, 255, 0.38); }
+.l-steer-inline .l-steer-thumb {
+  position: absolute;
+  top: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #fbbf24;
+  transform: translateX(-50%);
+}
+
+/* Tilt compact card in bottom dock */
+.l-tilt-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.70);
+  border: 1.1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+.l-tilt-card.boost {
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+}
+
+/* Floating large NITRO button (bottom-center-right, carved out of steer/handbrake hit-test) */
+.nitro-fab {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  user-select: none;
+  flex-shrink: 0;
+}
+.nitro-fab .nf-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.nitro-fab.charging {
+  background: rgba(12, 14, 20, 0.72);
+  border: 1.2px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.65);
+}
+.nitro-fab.ready {
+  background: radial-gradient(circle at 35% 30%, rgba(56, 189, 248, 0.52), rgba(2, 132, 199, 0.28) 70%, rgba(8, 20, 34, 0.88));
+  border: 2px solid #38bdf8;
+  color: #e0f2fe;
+  box-shadow:
+    0 0 0 5px rgba(56, 189, 248, 0.20),
+    0 0 22px rgba(56, 189, 248, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.nitro-fab.active {
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.82), rgba(14, 165, 233, 0.55));
+  border: 2px solid #bae6fd;
+  color: #ffffff;
+  box-shadow:
+    0 0 0 7px rgba(56, 189, 248, 0.28),
+    0 0 28px rgba(56, 189, 248, 0.80);
+}
+.nitro-fab .nf-bolt { font-size: 16px; line-height: 1; }
+.nitro-fab .nf-txt { font-size: 9px; font-weight: 900; letter-spacing: 0.4px; }
+
+/* Brake pedal button (left of the telemetry indicator card) */
+.brake-fab {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: rgba(12, 14, 20, 0.72);
+  border: 1.2px solid rgba(248, 113, 113, 0.45);
+  color: rgba(254, 202, 202, 0.9);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.08s;
+}
+.brake-fab .bf-icon { transition: transform 0.08s; }
+.brake-fab .bf-txt { font-size: 8px; font-weight: 900; letter-spacing: 0.4px; }
+.brake-fab.pressed {
+  background: radial-gradient(circle at 40% 35%, rgba(248, 113, 113, 0.65), rgba(185, 28, 28, 0.4) 70%, rgba(30, 8, 8, 0.9));
+  border: 2px solid #f87171;
+  color: #fff;
+  transform: scale(0.94);
+  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.22), 0 0 20px rgba(239, 68, 68, 0.6);
+}
+.brake-fab.pressed .bf-icon { transform: translateY(2px) scale(0.92); }
+
+/* Watch stage screen */
+.w-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #050507;
+  color: #ffffff;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", system-ui, sans-serif;
+}
+/* watchOS system time (top-right, reserved — HUD content starts below it) */
+.w-clock {
+  position: absolute;
+  top: 7px;
+  right: 14px;
+  z-index: 5;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+.w-top {
+  position: absolute;
+  top: 26px;
+  left: 10px;
+  right: 10px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 900;
+}
+.w-surf-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 900;
+  background: rgba(0, 0, 0, 0.72);
+}
+.w-surf-tag.wet { color: #57c7ff; border: 1px solid rgba(87, 199, 255, 0.8); }
+.w-surf-tag.gravel { color: #f5c270; border: 1px solid rgba(245, 194, 112, 0.8); }
+.w-surf-tag.ice { color: #b8f2ff; border: 1px solid rgba(184, 242, 255, 0.85); }
+.w-surf-tag.hazard { color: #ff6961; border: 1px solid rgba(255, 105, 97, 0.85); }
+.w-surf-tag.boost { color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.85); }
+
+.w-bottom {
+  position: absolute;
+  bottom: 9px;
+  left: 10px;
+  right: 10px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.w-nitro-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(56, 189, 248, 0.24);
+  border: 1.2px solid #38bdf8;
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+}
+.w-steer-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  position: relative;
+}
+.w-steer-bar .w-sweet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.45);
+}
+.w-steer-bar .w-thumb {
+  position: absolute;
+  top: -2.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid #fbbf24;
+  transform: translateX(-50%);
+}
