@@ -78,7 +78,7 @@ final class GameCenterMatchManager: NSObject {
             return
         }
 
-        cancelOrLeaveMatch(sendForfeit: false)
+        cancelOrLeaveMatch(sendForfeit: false, reason: "restart")
 
         guard !GKLocalPlayer.local.isMultiplayerGamingRestricted else {
             record("multiplayer restricted")
@@ -114,7 +114,15 @@ final class GameCenterMatchManager: NSObject {
                 guard !Task.isCancelled else { return }
                 self.matchmakingTask = nil
                 self.connectionTimeoutTask?.cancel()
-                self.record("findMatch", error: error)
+                let nsError = error as NSError
+                if nsError.domain == GKErrorDomain, nsError.code == GKError.Code.cancelled.rawValue {
+                    self.record("findMatch cancelled externally", error: error)
+                } else {
+                    self.record("findMatch", error: error)
+                }
+                if let started = self.searchStarted {
+                    self.record("search lasted \(Int(Date().timeIntervalSince(started)))s")
+                }
                 self.phase = .failed(message: error.localizedDescription)
             }
         }
@@ -122,7 +130,7 @@ final class GameCenterMatchManager: NSObject {
             try? await Task.sleep(for: .seconds(120))
             guard !Task.isCancelled, let self, self.matchmakingTask != nil else { return }
             self.record("search timeout")
-            self.cancelOrLeaveMatch(sendForfeit: false)
+            self.cancelOrLeaveMatch(sendForfeit: false, reason: "timeout")
             self.phase = .failed(message: String(localized: "pk_search_timeout"))
         }
     }
@@ -193,7 +201,7 @@ final class GameCenterMatchManager: NSObject {
                 break
             }
             self.record("connection timeout")
-            self.cancelOrLeaveMatch(sendForfeit: false)
+            self.cancelOrLeaveMatch(sendForfeit: false, reason: "connection timeout")
             self.phase = .failed(message: String(localized: "pk_error_connection_lost"))
         }
     }
@@ -233,14 +241,19 @@ final class GameCenterMatchManager: NSObject {
         triggerRematchIfBothReady()
     }
 
-    func cancelOrLeaveMatch(sendForfeit: Bool) {
+    func recordLifecycle(_ event: String) {
+        guard isMatching else { return }
+        record(event)
+    }
+
+    func cancelOrLeaveMatch(sendForfeit: Bool, reason: String = "leave") {
         if sendForfeit, activeMatch != nil {
             send(.forfeit)
         }
         if let task = matchmakingTask {
             task.cancel()
             matchmakingTask = nil
-            record("cancel search")
+            record("cancel search \(reason)")
             GKMatchmaker.shared().cancel()
         }
         connectionTimeoutTask?.cancel()
@@ -305,7 +318,7 @@ final class GameCenterMatchManager: NSObject {
     private func handleRemoteHandshake(_ remote: PKHandshakePacket) {
         if remote.physicsVersion != FixedTimestep.physicsVersion {
             let localVersion = FixedTimestep.physicsVersion
-            cancelOrLeaveMatch(sendForfeit: false)
+            cancelOrLeaveMatch(sendForfeit: false, reason: "version mismatch")
             phase = .versionMismatch(local: localVersion, remote: remote.physicsVersion)
             return
         }
@@ -346,11 +359,11 @@ final class GameCenterMatchManager: NSObject {
         case .valid:
             return true
         case .physicsVersionMismatch(let local, let remote):
-            cancelOrLeaveMatch(sendForfeit: false)
+            cancelOrLeaveMatch(sendForfeit: false, reason: "version mismatch")
             phase = .versionMismatch(local: local, remote: remote)
             return false
         default:
-            cancelOrLeaveMatch(sendForfeit: false)
+            cancelOrLeaveMatch(sendForfeit: false, reason: "handshake")
             phase = .failed(message: String(localized: "pk_error_handshake_failed"))
             return false
         }
@@ -494,7 +507,7 @@ extension GameCenterMatchManager: GKMatchDelegate {
                     self.isDisconnectProtectionActive = true
                     self.onOpponentDisconnected?()
                 } else {
-                    self.cancelOrLeaveMatch(sendForfeit: false)
+                    self.cancelOrLeaveMatch(sendForfeit: false, reason: "disconnect")
                     self.phase = .failed(message: String(localized: "pk_error_connection_lost"))
                 }
             default:
@@ -514,7 +527,7 @@ extension GameCenterMatchManager: GKMatchDelegate {
             if case .readyToRace = self.phase {
                 self.onOpponentDisconnected?()
             } else {
-                self.cancelOrLeaveMatch(sendForfeit: false)
+                self.cancelOrLeaveMatch(sendForfeit: false, reason: "match failed")
                 self.phase = .failed(message: message ?? String(localized: "pk_error_connection_lost"))
             }
         }
