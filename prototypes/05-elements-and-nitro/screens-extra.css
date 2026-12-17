@@ -1,4 +1,16 @@
-/* 05-elements-and-nitro · Surface badges, floating Nitro button, Watch race stage */
+/* 05-elements-and-nitro · Surface badges, compact touch zones, floating Nitro button, Watch race stage */
+
+/* Compact lower-corner touch steering zones (overrides shared 36% full-height zone from phone-land.css) */
+.l-zone {
+  top: auto;
+  bottom: 16px;
+  height: 50%;
+  width: 18%;
+  border-radius: 18px;
+}
+.l-zone.left { left: 10px; }
+.l-zone.right { right: 10px; }
+.l-zone .l-chev { font-size: 32px; }
 
 /* Top HUD surface badge (WET / GRAVEL / ICE) */
 .l-hud-center {

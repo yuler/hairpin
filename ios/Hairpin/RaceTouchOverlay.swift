@@ -10,8 +10,8 @@ enum RaceTouchCaptureMode: Equatable {
 }
 
 /// UIKit multi-touch capture layer supporting simultaneous two-finger left/right steering
-/// (36% side hot zones) and touch-anywhere handbrake in Tilt mode, while carving out the
-/// top floating HUD and bottom Brake + Telemetry + Nitro FAB dock so multi-touch never conflicts.
+/// (compact 23% × 50% lower-corner hot zones) and touch-anywhere handbrake in Tilt mode,
+/// while carving out the top floating HUD and bottom Brake + Telemetry + Nitro FAB dock.
 struct RaceMultiTouchPad: UIViewRepresentable {
     let mode: RaceTouchCaptureMode
     let onTouchZonesChanged: (Bool, Bool) -> Void
@@ -38,12 +38,47 @@ struct RaceMultiTouchPad: UIViewRepresentable {
 }
 
 final class MultiTouchRacePadView: UIView {
-    static let sideZoneRatio: CGFloat = 0.36
+    struct TouchZoneMetrics {
+        let leftEdge: CGFloat
+        let rightEdge: CGFloat
+        let topY: CGFloat
+        let bottomY: CGFloat
+        let width: CGFloat
+        let height: CGFloat
+    }
+
+    static let sideZoneRatio: CGFloat = 0.23
+    static let touchZoneHeightRatio: CGFloat = 0.50
+    static let touchZoneMinHeight: CGFloat = 132
+    static let touchZoneMaxHeight: CGFloat = 216
+    static let touchZoneSideInset: CGFloat = 20
+    static let touchZoneBottomInset: CGFloat = 20
     static let topExclusionHeight: CGFloat = 62
     static let bottomExclusionHeight: CGFloat = 20
     /// Carved-out bottom-center dock bounding box covering BRAKE FAB (58pt) + Telemetry Card (~224pt) + NITRO FAB (58pt).
     static let bottomDockExclusionWidth: CGFloat = 396
     static let bottomDockExclusionHeight: CGFloat = 86
+
+    /// Shared geometry for both hit-testing (`MultiTouchRacePadView`) and dashed visuals (`TouchZoneVisualOverlay`)
+    /// so the interactive hot zones stay 1:1 aligned with the compact lower-corner thumb pads.
+    static func touchZoneMetrics(in size: CGSize) -> TouchZoneMetrics {
+        let bottomY = max(topExclusionHeight + 80, size.height - touchZoneBottomInset)
+        let maxAvailableH = max(80, bottomY - topExclusionHeight)
+        let targetH = min(touchZoneMaxHeight, max(touchZoneMinHeight, size.height * touchZoneHeightRatio))
+        let height = min(maxAvailableH, targetH)
+        let topY = bottomY - height
+        let leftEdge = size.width * sideZoneRatio
+        let rightEdge = size.width * (1.0 - sideZoneRatio)
+        let width = max(84, leftEdge - touchZoneSideInset)
+        return TouchZoneMetrics(
+            leftEdge: leftEdge,
+            rightEdge: rightEdge,
+            topY: topY,
+            bottomY: bottomY,
+            width: width,
+            height: height
+        )
+    }
 
     private enum Zone {
         case left
@@ -78,11 +113,6 @@ final class MultiTouchRacePadView: UIView {
         guard captureMode != .disabled, bounds.width > 0, bounds.height > 0 else {
             return false
         }
-        let topLimit = safeAreaInsets.top + Self.topExclusionHeight
-        let bottomLimit = bounds.height - max(Self.bottomExclusionHeight, safeAreaInsets.bottom + 8)
-        guard point.y >= topLimit, point.y <= bottomLimit else {
-            return false
-        }
         if isInsideBottomDockExclusion(point) {
             return false
         }
@@ -91,11 +121,16 @@ final class MultiTouchRacePadView: UIView {
         case .disabled:
             return false
         case .tiltHandbrake:
-            return true
+            let topLimit = safeAreaInsets.top + Self.topExclusionHeight
+            let bottomLimit = bounds.height - max(Self.bottomExclusionHeight, safeAreaInsets.bottom + 8)
+            return point.y >= topLimit && point.y <= bottomLimit
         case .touchZones:
-            let leftEdge = bounds.width * Self.sideZoneRatio
-            let rightEdge = bounds.width * (1.0 - Self.sideZoneRatio)
-            return point.x <= leftEdge || point.x >= rightEdge
+            let metrics = Self.touchZoneMetrics(in: bounds.size)
+            let bottomLimit = bounds.height - max(8, safeAreaInsets.bottom * 0.5)
+            guard point.y >= metrics.topY, point.y <= bottomLimit else {
+                return false
+            }
+            return point.x <= metrics.leftEdge || point.x >= metrics.rightEdge
         }
     }
 
@@ -152,10 +187,10 @@ final class MultiTouchRacePadView: UIView {
         case .tiltHandbrake:
             return .anywhere
         case .touchZones:
-            let leftEdge = bounds.width * Self.sideZoneRatio
-            let rightEdge = bounds.width * (1.0 - Self.sideZoneRatio)
-            if point.x <= leftEdge { return .left }
-            if point.x >= rightEdge { return .right }
+            let metrics = Self.touchZoneMetrics(in: bounds.size)
+            guard point.y >= metrics.topY else { return nil }
+            if point.x <= metrics.leftEdge { return .left }
+            if point.x >= metrics.rightEdge { return .right }
             return nil
         }
     }
@@ -195,33 +230,34 @@ struct TouchZoneVisualOverlay: View {
 
     var body: some View {
         GeometryReader { geo in
-            let sideInset: CGFloat = 20
-            let zoneW = max(90, geo.size.width * MultiTouchRacePadView.sideZoneRatio - sideInset)
-            let topInset: CGFloat = 56
-            let bottomInset: CGFloat = 26
-            let zoneH = max(80, geo.size.height - topInset - bottomInset)
+            let metrics = MultiTouchRacePadView.touchZoneMetrics(in: geo.size)
+            let sideInset = MultiTouchRacePadView.touchZoneSideInset
+            let bottomInset = MultiTouchRacePadView.touchZoneBottomInset
+            let badgeTopInset: CGFloat = 60
 
             ZStack {
                 if inputSource == .phoneTouch {
-                    HStack(spacing: 0) {
-                        zoneSurface(
-                            isLeft: true,
-                            isActive: leftPressed,
-                            showFlickRipple: flickSide < 0,
-                            width: zoneW,
-                            height: zoneH
-                        )
+                    VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        zoneSurface(
-                            isLeft: false,
-                            isActive: rightPressed,
-                            showFlickRipple: flickSide > 0,
-                            width: zoneW,
-                            height: zoneH
-                        )
+                        HStack(spacing: 0) {
+                            zoneSurface(
+                                isLeft: true,
+                                isActive: leftPressed,
+                                showFlickRipple: flickSide < 0,
+                                width: metrics.width,
+                                height: metrics.height
+                            )
+                            Spacer(minLength: 0)
+                            zoneSurface(
+                                isLeft: false,
+                                isActive: rightPressed,
+                                showFlickRipple: flickSide > 0,
+                                width: metrics.width,
+                                height: metrics.height
+                            )
+                        }
                     }
                     .padding(.horizontal, sideInset)
-                    .padding(.top, topInset)
                     .padding(.bottom, bottomInset)
 
                     if isDualHandbrake {
@@ -233,7 +269,7 @@ struct TouchZoneVisualOverlay: View {
                                 .padding(.vertical, 5)
                                 .background(palette.accentRed.opacity(0.18), in: Capsule())
                                 .overlay(Capsule().stroke(palette.accentRed.opacity(0.75), lineWidth: 1.2))
-                                .padding(.top, topInset + 8)
+                                .padding(.top, badgeTopInset)
                             Spacer()
                         }
                         .transition(.opacity.combined(with: .scale(scale: 0.92)))
@@ -246,7 +282,7 @@ struct TouchZoneVisualOverlay: View {
                                 .padding(.vertical, 5)
                                 .background(Color.black.opacity(0.62), in: Capsule())
                                 .overlay(Capsule().stroke(Color.white.opacity(0.24), lineWidth: 1))
-                                .padding(.top, topInset + 8)
+                                .padding(.top, badgeTopInset)
                             Spacer()
                         }
                         .transition(.opacity)
