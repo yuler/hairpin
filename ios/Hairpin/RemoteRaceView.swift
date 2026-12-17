@@ -141,6 +141,35 @@ struct RemoteRaceView: View {
             syncManager.setActiveRemoteHandlers(onPacket: nil, onCommand: nil)
             OrientationLock.lock(.portrait)
         }
+        .onChange(of: slot) { _, newSlot in
+            handleSlotTransition(to: newSlot)
+        }
+    }
+
+    private func handleSlotTransition(to newSlot: TrackSlot) {
+        countdownTask?.cancel()
+        if activeInputSource.isPhoneNative {
+            startCountdown(notifyWatch: false)
+        } else if syncManager.isReachable {
+            startCountdown(notifyWatch: true)
+        } else {
+            controller.reset(
+                track: track,
+                mode: store.controlMode,
+                inputSource: activeInputSource,
+                preferences: store.preferences,
+                transport: syncManager,
+                runMode: newSlot.runMode,
+                starThresholds: newSlot.campaignLevel?.starThresholds,
+                cameraMode: store.remoteCameraMode
+            )
+            finalSummary = nil
+            isNewBest = false
+            isDisconnectedPause = false
+            isWatchReady = false
+            phase = .lobby
+            syncManager.sendRemoteCommand(.openLobby(slotID: newSlot.id, trackTag: newSlot.shortTag))
+        }
     }
 
     // MARK: - Live Stage (Countdown + Running + Paused Overlay)

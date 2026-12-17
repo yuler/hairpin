@@ -14,10 +14,12 @@ struct RemoteControllerView: View {
     let syncManager: WatchSyncManager
     let onExit: () -> Void
 
+    @State private var currentSlotID: String
     @State private var phase: RemoteSessionPhase = .lobby
     @State private var stream: WatchRemoteStreamController
     @State private var crownValue: Double = 0
     @State private var countdownTick: Int = 3
+    @State private var countdownTask: Task<Void, Never>?
     @State private var telemetry = RemoteTelemetrySnapshot(
         remainingTime: RunEngine.runDuration,
         score: 0,
@@ -48,6 +50,7 @@ struct RemoteControllerView: View {
         self.rollMonitor = rollMonitor
         self.syncManager = syncManager
         self.onExit = onExit
+        self._currentSlotID = State(initialValue: initialSlotID)
         self._stream = State(
             initialValue: WatchRemoteStreamController(
                 crownSensitivityScale: crownSensitivityScale,
@@ -107,6 +110,7 @@ struct RemoteControllerView: View {
             isCrownFocused = true
         }
         .onDisappear {
+            countdownTask?.cancel()
             if mode == .roll {
                 rollMonitor.stop()
             }
@@ -464,9 +468,14 @@ struct RemoteControllerView: View {
     private func attachHandlers() {
         syncManager.setRemoteCommandHandler { command in
             switch command {
-            case .openLobby:
+            case .openLobby(let slotID, _):
+                countdownTask?.cancel()
+                currentSlotID = slotID
+                finishResult = nil
+                phase = .lobby
                 syncManager.sendRemoteCommand(.watchReady(mode: mode))
-            case .startCountdown:
+            case .startCountdown(let slotID):
+                currentSlotID = slotID
                 startLocalCountdown(notifyPhone: false)
             case .beginRun:
                 beginStreaming()
@@ -496,14 +505,16 @@ struct RemoteControllerView: View {
     }
 
     private func startLocalCountdown(notifyPhone: Bool) {
+        countdownTask?.cancel()
         finishResult = nil
         countdownTick = 3
         phase = .countdown
         if notifyPhone {
-            syncManager.sendRemoteCommand(.startCountdown(slotID: initialSlotID))
+            syncManager.sendRemoteCommand(.startCountdown(slotID: currentSlotID))
         }
-        Task {
+        countdownTask = Task {
             for tick in [3, 2, 1] {
+                guard !Task.isCancelled else { return }
                 await MainActor.run { countdownTick = tick }
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -511,6 +522,7 @@ struct RemoteControllerView: View {
     }
 
     private func beginStreaming() {
+        countdownTask?.cancel()
         crownValue = 0
         stream.lastCrownValue = 0
         stream.reset(neutralRoll: rollMonitor.currentRollRadians, mode: mode)
@@ -520,6 +532,7 @@ struct RemoteControllerView: View {
     }
 
     private func exitRemote() {
+        countdownTask?.cancel()
         syncManager.sendRemoteCommand(.exit)
         onExit()
     }

@@ -398,17 +398,18 @@ struct RunView: View {
     }
 
     private var compactPauseButton: some View {
-        Button(action: pauseManually) {
+        WatchGlassCompactButton(
+            shape: .circle,
+            strokeColor: palette.cardStroke,
+            accessibilityKey: "nav_pause",
+            action: pauseManually
+        ) {
             Image(systemName: "pause.fill")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(palette.primaryText)
-                .frame(width: 28, height: 28)
-                .modifier(WatchLiquidGlassCircleModifier(strokeColor: palette.cardStroke))
         }
-        .buttonStyle(.plain)
+        .fixedSize()
         .padding(4)
-        .contentShape(Circle())
-        .accessibilityLabel(Text("nav_pause"))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.leading, 8)
         .padding(.top, 2)

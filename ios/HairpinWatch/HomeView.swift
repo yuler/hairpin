@@ -150,33 +150,30 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button(action: onOpenCampaignPicker) {
+                    WatchGlassCompactButton(
+                        shape: .circle,
+                        strokeColor: palette.cardStroke,
+                        accessibilityKey: "campaign_levels_title",
+                        action: onOpenCampaignPicker
+                    ) {
                         Image(systemName: "square.grid.2x2")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(palette.primaryText)
-                            .frame(width: 30, height: 30)
-                            .modifier(WatchLiquidGlassCircleModifier(strokeColor: palette.cardStroke))
                     }
-                    .buttonStyle(.plain)
                     .fixedSize()
-                    .accessibilityLabel(Text("campaign_levels_title"))
 
-                    Button {
+                    WatchGlassCompactButton(
+                        shape: .circle,
+                        strokeColor: isPhoneReachable ? palette.green : Color.white.opacity(0.32),
+                        accessibilityKey: "remote_open_a11y"
+                    ) {
                         onOpenRemoteControl(levelSlot)
                     } label: {
                         Image(systemName: "iphone.radiowaves.left.and.right")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(isPhoneReachable ? palette.green : palette.primaryText)
-                            .frame(width: 30, height: 30)
-                            .modifier(
-                                WatchLiquidGlassCircleModifier(
-                                    strokeColor: isPhoneReachable ? palette.green : Color.white.opacity(0.32)
-                                )
-                            )
                     }
-                    .buttonStyle(.plain)
                     .fixedSize()
-                    .accessibilityLabel(Text("remote_open_a11y"))
                 }
 
                 modeQuickToggleBar(mode: mode)
@@ -239,33 +236,30 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button(action: onOpenCuratedStages) {
+                    WatchGlassCompactButton(
+                        shape: .capsule,
+                        strokeColor: palette.gold.opacity(0.45),
+                        accessibilityKey: "curated_stages_title",
+                        action: onOpenCuratedStages
+                    ) {
                         Text("S1-4")
                             .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                             .foregroundStyle(palette.gold)
-                            .frame(width: 34, height: 30)
-                            .modifier(WatchLiquidGlassCircleModifier(strokeColor: palette.gold.opacity(0.45)))
                     }
-                    .buttonStyle(.plain)
                     .fixedSize()
-                    .accessibilityLabel(Text("curated_stages_title"))
 
-                    Button {
+                    WatchGlassCompactButton(
+                        shape: .circle,
+                        strokeColor: isPhoneReachable ? palette.green : Color.white.opacity(0.32),
+                        accessibilityKey: "remote_open_a11y"
+                    ) {
                         onOpenRemoteControl(dailySlot)
                     } label: {
                         Image(systemName: "iphone.radiowaves.left.and.right")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(isPhoneReachable ? palette.green : palette.primaryText)
-                            .frame(width: 30, height: 30)
-                            .modifier(
-                                WatchLiquidGlassCircleModifier(
-                                    strokeColor: isPhoneReachable ? palette.green : Color.white.opacity(0.32)
-                                )
-                            )
                     }
-                    .buttonStyle(.plain)
                     .fixedSize()
-                    .accessibilityLabel(Text("remote_open_a11y"))
                 }
 
                 modeQuickToggleBar(mode: mode)

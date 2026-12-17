@@ -90,6 +90,60 @@ struct PhoneGlassCapsule<Content: View>: View {
     }
 }
 
+/// Interactive iOS 26 Liquid Glass capsule button using native `.buttonStyle(.glass)`
+/// with clean translucent fallback on iOS < 26.
+struct PhoneGlassCapsuleButton<Content: View>: View {
+    var forceDarkSurface: Bool = false
+    var strokeColor: Color? = nil
+    var accessibilityKey: LocalizedStringKey
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Button(action: action) {
+                HStack(spacing: 5) {
+                    content()
+                }
+                .padding(.horizontal, 4)
+                .frame(minHeight: 20)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+            .overlay(
+                Capsule()
+                    .stroke(strokeColor ?? .clear, lineWidth: strokeColor == nil ? 0 : 1.1)
+                    .allowsHitTesting(false)
+            )
+            .accessibilityLabel(Text(accessibilityKey))
+        } else {
+            Button(action: action) {
+                HStack(spacing: 6) {
+                    content()
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(
+                    forceDarkSurface
+                        ? AnyShapeStyle(Color.black.opacity(0.52))
+                        : AnyShapeStyle(.ultraThinMaterial),
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule().stroke(
+                        strokeColor ?? (forceDarkSurface ? Color.white.opacity(0.24) : Color.primary.opacity(0.14)),
+                        lineWidth: 1.1
+                    )
+                )
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(accessibilityKey))
+        }
+    }
+}
+
 /// Outlined pure-icon Liquid Glass button for Pause & Disconnect overlays (clear glass + colored outline, zero solid fill).
 struct PhoneGlassActionIconButton: View {
     enum Style {

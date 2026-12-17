@@ -20,18 +20,82 @@ struct WatchTopLeadingTitleToolbar: ToolbarContent {
     }
 }
 
-/// Interactive circular Liquid Glass surface (watchOS 26+) with ultra-thin material fallback.
-struct WatchLiquidGlassCircleModifier: ViewModifier {
-    let strokeColor: Color
+/// Compact watchOS 26 Liquid Glass button (circle or capsule) using native `.buttonStyle(.glass)`
+/// so tap gestures are never swallowed by `.glassEffect(.interactive())` inside `.buttonStyle(.plain)`.
+struct WatchGlassCompactButton<Label: View>: View {
+    enum ShapeKind {
+        case circle
+        case capsule
+    }
 
-    func body(content: Content) -> some View {
+    let shape: ShapeKind
+    let strokeColor: Color
+    let accessibilityKey: LocalizedStringKey
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
         if #available(watchOS 26.0, *) {
-            content
-                .glassEffect(.regular.interactive(), in: Circle())
+            watchOS26Button
         } else {
-            content
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(strokeColor, lineWidth: 1))
+            legacyButton
+        }
+    }
+
+    @available(watchOS 26.0, *)
+    @ViewBuilder
+    private var watchOS26Button: some View {
+        switch shape {
+        case .circle:
+            Button(action: action) {
+                label()
+                    .frame(width: 18, height: 18)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .controlSize(.mini)
+            .overlay(Circle().stroke(strokeColor, lineWidth: 1).allowsHitTesting(false))
+            .accessibilityLabel(Text(accessibilityKey))
+
+        case .capsule:
+            Button(action: action) {
+                label()
+                    .padding(.horizontal, 4)
+                    .frame(minHeight: 18)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
+            .controlSize(.mini)
+            .overlay(Capsule().stroke(strokeColor, lineWidth: 1).allowsHitTesting(false))
+            .accessibilityLabel(Text(accessibilityKey))
+        }
+    }
+
+    @ViewBuilder
+    private var legacyButton: some View {
+        switch shape {
+        case .circle:
+            Button(action: action) {
+                label()
+                    .frame(width: 30, height: 30)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(strokeColor, lineWidth: 1))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(accessibilityKey))
+
+        case .capsule:
+            Button(action: action) {
+                label()
+                    .padding(.horizontal, 8)
+                    .frame(minWidth: 30, minHeight: 26)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().stroke(strokeColor, lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(accessibilityKey))
         }
     }
 }
