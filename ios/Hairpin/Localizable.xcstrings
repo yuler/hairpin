@@ -2734,22 +2734,6 @@
         }
       }
     },
-    "pk_gc_retry": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign In"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重试登录"
-          }
-        }
-      }
-    },
     "pk_gc_signin_required": {
       "localizations": {
         "en": {
@@ -2810,22 +2794,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在与 %@ 同步房间配置…"
-          }
-        }
-      }
-    },
-    "pk_home_entry_sub": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4-digit room code · Live collision drift battle"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4 位房间号约战 · 实时双车碰撞漂移"
           }
         }
       }
@@ -4350,6 +4318,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "3→2 车道 · 高风险贴墙火花"
+          }
+        }
+      }
+    },
+    "pk_join_search_timeout": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No room found. Check the code and retry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没找到房间，请检查房间号后重试。"
+          }
+        }
+      }
+    },
+    "pk_gc_signed_in": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game Center signed in"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game Center 已登录"
+          }
+        }
+      }
+    },
+    "pk_gc_not_signed_in": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not signed in to Game Center"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未登录 Game Center"
+          }
+        }
+      }
+    },
+    "pk_gc_signin_button": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录"
+          }
+        }
+      }
+    },
+    "pk_gc_settings_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also sign in at Settings › Game Center."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可在 设置 › Game Center 中登录"
+          }
+        }
+      }
+    },
+    "pk_gc_open_profile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens your Game Center profile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Game Center 个人资料"
           }
         }
       }

@@ -1,5 +1,6 @@
 import HairpinKit
 import SwiftUI
+import UIKit
 
 /// Landscape top HUD for 1v1 real-time PK:
 /// - Top-left: exit room button + camera mode toggle
@@ -11,6 +12,7 @@ struct PKTopHUD: View {
     let localEngine: RunEngine
     let opponentEngine: RunEngine
     let opponentName: String
+    let opponentPhoto: UIImage?
     let rttMs: Double?
     let connectionQuality: PKConnectionQuality
     let cameraMode: RemoteCameraMode
@@ -106,9 +108,12 @@ struct PKTopHUD: View {
                 Divider().frame(height: 14).overlay(Color.white.opacity(0.24))
 
                 HStack(spacing: 4) {
-                    Text(opponentName.first.map { String($0).uppercased() } ?? "P")
-                        .font(.system(size: 11.5, weight: .black, design: .rounded))
-                        .foregroundStyle(palette.accentCyan.opacity(0.85))
+                    PKPlayerAvatar(
+                        photo: opponentPhoto,
+                        initial: PKPlayerAvatar.initial(of: opponentName, fallback: "P"),
+                        tint: palette.accentCyan,
+                        size: 18
+                    )
                     Text(metricString(for: opponentEngine))
                         .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
                         .monospacedDigit()
@@ -212,6 +217,9 @@ struct PKResultOverlay: View {
     let opponentForfeited: Bool
     let localSlot: PKPlayerSlot
     let opponentName: String
+    let localDisplayName: String
+    let localPhoto: UIImage?
+    let opponentPhoto: UIImage?
     let rollbackCount: Int
     let maxRollbackDepth: Int
     let desyncCount: Int
@@ -285,9 +293,17 @@ struct PKResultOverlay: View {
                         // Side-by-side bare scores matching Prototype 04 `pk-result`
                         HStack(alignment: .firstTextBaseline, spacing: 24) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("pk_you_label")
-                                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.72))
+                                HStack(spacing: 5) {
+                                    PKPlayerAvatar(
+                                        photo: localPhoto,
+                                        initial: PKPlayerAvatar.initial(of: localDisplayName, fallback: "Y"),
+                                        tint: palette.accentGold,
+                                        size: 18
+                                    )
+                                    Text("pk_you_label")
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white.opacity(0.72))
+                                }
                                 Text(
                                     result.winMode == .driftScore30s
                                         ? localScore.formatted(.number.grouping(.automatic))
@@ -299,10 +315,18 @@ struct PKResultOverlay: View {
                             }
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(opponentName)
-                                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                                    .foregroundStyle(palette.accentCyan.opacity(0.85))
-                                    .lineLimit(1)
+                                HStack(spacing: 5) {
+                                    PKPlayerAvatar(
+                                        photo: opponentPhoto,
+                                        initial: PKPlayerAvatar.initial(of: opponentName, fallback: "P"),
+                                        tint: palette.accentCyan,
+                                        size: 18
+                                    )
+                                    Text(opponentName)
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .foregroundStyle(palette.accentCyan.opacity(0.85))
+                                        .lineLimit(1)
+                                }
                                 Text(
                                     result.winMode == .driftScore30s
                                         ? oppScore.formatted(.number.grouping(.automatic))

@@ -23,6 +23,9 @@ final class GameCenterMatchManager: NSObject {
     private(set) var isDisconnectProtectionActive: Bool = false
     private(set) var isOpponentDisconnected: Bool = false
 
+    // Game Center photos (loaded in PKGameCenterIdentity.swift); nil falls back to initials.
+    var localPhoto: UIImage?
+    var opponentPhoto: UIImage?
     // Rematch coordination over the existing live GKMatch.
     private(set) var localRematchReady: Bool = false
     private(set) var remoteRematchReady: Bool = false
@@ -40,7 +43,7 @@ final class GameCenterMatchManager: NSObject {
     private var localSlot: PKPlayerSlot = .host
     private var pendingHostIntent: Bool = false
     private var hasStartedHandshake: Bool = false
-    private var opponentPlayerID: String = ""
+    private(set) var opponentPlayerID: String = ""
     private var opponentDisplayName: String = ""
     private var preferredWinMode: PKWinMode = .driftScore30s
     private var preferredStageSlot: TrackSlot = .daily(DailySeed.forDate(.now))
@@ -56,6 +59,9 @@ final class GameCenterMatchManager: NSObject {
     private var highLatencySince: Date?
 
     private static let connectionTimeoutSeconds: Int = 15
+    /// Host waits for a friend; a joiner with a wrong code should learn quickly (no server to validate codes).
+    private static let hostSearchTimeoutSeconds: Int = 120
+    private static let joinSearchTimeoutSeconds: Int = 30
 
     // Authentication and lobby state helpers live in PKAuthentication.swift.
 
@@ -119,12 +125,16 @@ final class GameCenterMatchManager: NSObject {
                 self.phase = .failed(message: error.localizedDescription)
             }
         }
+        let searchTimeout = isHostIntent ? Self.hostSearchTimeoutSeconds : Self.joinSearchTimeoutSeconds
+        let timeoutMessage = isHostIntent
+            ? String(localized: "pk_search_timeout")
+            : String(localized: "pk_join_search_timeout")
         connectionTimeoutTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(120))
+            try? await Task.sleep(for: .seconds(searchTimeout))
             guard !Task.isCancelled, let self, self.matchmakingTask != nil else { return }
             self.record("search timeout")
             self.cancelOrLeaveMatch(sendForfeit: false)
-            self.phase = .failed(message: String(localized: "pk_search_timeout"))
+            self.phase = .failed(message: timeoutMessage)
         }
     }
 
@@ -154,6 +164,7 @@ final class GameCenterMatchManager: NSObject {
         localSlot = PKPlayerSlot.initialSlot(isHostIntent: pendingHostIntent)
         opponentPlayerID = remotePlayerID
         opponentDisplayName = remoteDisplayName
+        loadOpponentPhoto(remotePlayerID: remotePlayerID, from: activeMatch)
         isOpponentDisconnected = false
         isDisconnectProtectionActive = false
         currentRttMs = nil
@@ -252,6 +263,7 @@ final class GameCenterMatchManager: NSObject {
         hasStartedHandshake = false
         pendingHostIntent = false
         opponentPlayerID = ""
+        opponentPhoto = nil
         localHandshake = nil
         currentRttMs = nil
         connectionQuality = .good
