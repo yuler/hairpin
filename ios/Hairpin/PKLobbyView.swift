@@ -15,6 +15,7 @@ struct PKLobbyView: View {
     let initialJoinCode: String?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var matchManager = GameCenterMatchManager()
     @State private var screen: Screen
@@ -166,7 +167,7 @@ struct PKLobbyView: View {
         }
         .onChange(of: initialJoinCode) { _, code in
             guard let code, PKRoomCode.isValid(code), activePKMatch == nil, readyConfig == nil else { return }
-            matchManager.cancelOrLeaveMatch(sendForfeit: false)
+            matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "invite")
             screen = .join
             joinRoomCode = code
             resumePendingRequest()
@@ -176,9 +177,19 @@ struct PKLobbyView: View {
                 resumePendingRequest()
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background:
+                matchManager.recordLifecycle("background")
+            case .active:
+                matchManager.recordLifecycle("foreground")
+            default:
+                break
+            }
+        }
         .onDisappear {
             if activePKMatch == nil {
-                matchManager.cancelOrLeaveMatch(sendForfeit: false)
+                matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "leave lobby")
             }
         }
         .onChange(of: matchManager.phase) { _, newPhase in
@@ -222,7 +233,7 @@ struct PKLobbyView: View {
                 store: store,
                 onExit: {
                     activePKMatch = nil
-                    matchManager.cancelOrLeaveMatch(sendForfeit: true)
+                    matchManager.cancelOrLeaveMatch(sendForfeit: true, reason: "exit race")
                     dismiss()
                 }
             )
@@ -503,7 +514,7 @@ struct PKLobbyView: View {
     }
 
     private func returnToMenu() {
-        matchManager.cancelOrLeaveMatch(sendForfeit: false)
+        matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "back")
         joinRoomCode = ""
         screen = .menu
     }
