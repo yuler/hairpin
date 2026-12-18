@@ -7,7 +7,9 @@
 # are reconciled from generated entitlements; stale/invalid App Store profiles are pruned and
 # active profiles are fetched (or created for the .p12 certificate); the archive is signed manually.
 # Env: BUILD_NUMBER (default: TZ=Asia/Shanghai date +%Y%m%d%H%M), ENV_FILE (default <repo>/.env),
-#      DESTINATION=upload|export (default upload; both leave the .ipa in ios/.build/testflight).
+#      DESTINATION=upload|export (default upload; both leave the .ipa in ios/.build/testflight),
+#      UPLOAD_ONLY=0|1 (default 0; skip build/sign and upload an existing .ipa),
+#      IPA_PATH (optional .ipa override when UPLOAD_ONLY=1; default first *.ipa in ios/.build/testflight).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,8 +17,8 @@ IOS_DIR=$ROOT/ios
 OUT=$IOS_DIR/.build/testflight
 BUNDLE_ID=dev.yuler.hairpin.ios
 WATCH_BUNDLE_ID=dev.yuler.hairpin.ios.watchkitapp
-CRED_VARS=(APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_BASE64
-  APPLE_TEAM_ID IOS_DISTRIBUTION_CERT_P12_BASE64 IOS_DISTRIBUTION_CERT_PASSWORD)
+ASC_CRED_VARS=(APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_BASE64)
+SIGNING_CRED_VARS=(APPLE_TEAM_ID IOS_DISTRIBUTION_CERT_P12_BASE64 IOS_DISTRIBUTION_CERT_PASSWORD)
 
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -30,17 +32,36 @@ if [[ -f $ENV_FILE ]]; then
   set +a
 fi
 
+UPLOAD_ONLY=${UPLOAD_ONLY:-0}
+[[ $UPLOAD_ONLY == 0 || $UPLOAD_ONLY == 1 ]] || die "UPLOAD_ONLY must be 0 or 1"
+DESTINATION=${DESTINATION:-upload}
+[[ $DESTINATION == upload || $DESTINATION == export ]] || die "DESTINATION must be upload or export"
+[[ $UPLOAD_ONLY == 0 || $DESTINATION == upload ]] || die "UPLOAD_ONLY=1 cannot be combined with DESTINATION=export"
+
+required_vars=("${ASC_CRED_VARS[@]}")
+if [[ $UPLOAD_ONLY == 0 ]]; then
+  required_vars+=("${SIGNING_CRED_VARS[@]}")
+fi
 missing=()
-for v in "${CRED_VARS[@]}"; do [[ -n ${!v:-} ]] || missing+=("$v"); done
+for v in "${required_vars[@]}"; do [[ -n ${!v:-} ]] || missing+=("$v"); done
 ((${#missing[@]} == 0)) || die "missing credentials: ${missing[*]}"
 command -v asc >/dev/null || die "asc not found (mise install)"
 
-DESTINATION=${DESTINATION:-upload}
-[[ $DESTINATION == upload || $DESTINATION == export ]] || die "DESTINATION must be upload or export"
-BUILD_NUMBER=${BUILD_NUMBER:-$(TZ=Asia/Shanghai date +%Y%m%d%H%M)}
-[[ $BUILD_NUMBER =~ ^[0-9]+$ ]] || die "BUILD_NUMBER must be digits (got '$BUILD_NUMBER')"
-VERSION=$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' "$IOS_DIR/project.yml" | head -n 1)
-[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "MARKETING_VERSION in ios/project.yml must be X.Y.Z (got '$VERSION')"
+if [[ $UPLOAD_ONLY == 1 ]]; then
+  if [[ -n ${IPA_PATH:-} ]]; then
+    IPA=$IPA_PATH
+  elif [[ -d $OUT ]]; then
+    IPA=$(find "$OUT" -maxdepth 1 -name '*.ipa' | head -n 1)
+  else
+    IPA=""
+  fi
+  [[ -n $IPA && -f $IPA ]] || die "no .ipa found (${IPA_PATH:-$OUT/*.ipa}); run 'mise run ios:testflight' first or set IPA_PATH"
+else
+  BUILD_NUMBER=${BUILD_NUMBER:-$(TZ=Asia/Shanghai date +%Y%m%d%H%M)}
+  [[ $BUILD_NUMBER =~ ^[0-9]+$ ]] || die "BUILD_NUMBER must be digits (got '$BUILD_NUMBER')"
+  VERSION=$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' "$IOS_DIR/project.yml" | head -n 1)
+  [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "MARKETING_VERSION in ios/project.yml must be X.Y.Z (got '$VERSION')"
+fi
 
 # No "//" in the path: xcconfig files treat it as a comment.
 TMP=${TMPDIR:-/tmp}
@@ -63,6 +84,7 @@ unset ASC_PROFILE
 export ASC_KEY_ID=$APP_STORE_CONNECT_KEY_ID ASC_ISSUER_ID=$APP_STORE_CONNECT_ISSUER_ID \
   ASC_PRIVATE_KEY_B64=$APP_STORE_CONNECT_API_KEY_BASE64 ASC_BYPASS_KEYCHAIN=1 ASC_CONFIG_PATH=$WORK/asc.json
 
+if [[ $UPLOAD_ONLY == 0 ]]; then
 # ── Signing identity ──────────────────────────────────────────────────────────
 pw=$(openssl rand -hex 24)
 p12=$WORK/dist.p12
@@ -198,16 +220,22 @@ run_xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUT" \
   -exportOptionsPlist "$WORK/ExportOptions.plist"
 IPA=$(find "$OUT" -maxdepth 1 -name '*.ipa' | head -n 1)
 [[ -n $IPA ]] || die "export produced no .ipa"
+fi
 
 # ── Upload ────────────────────────────────────────────────────────────────────
-if [[ $DESTINATION == upload ]]; then
+if [[ $UPLOAD_ONLY == 1 || $DESTINATION == upload ]]; then
   apps=$(asc apps list --bundle-id "$BUNDLE_ID" --output json) || die "asc apps list failed (key $ASC_KEY_ID)"
   APP_ID=$(plutil -extract data.0.id raw -o - - <<<"$apps" 2>/dev/null) ||
-    die "API key $ASC_KEY_ID (team $APPLE_TEAM_ID) sees no App Store Connect app with bundle id $BUNDLE_ID"
+    die "API key $ASC_KEY_ID${APPLE_TEAM_ID:+ (team $APPLE_TEAM_ID)} sees no App Store Connect app with bundle id $BUNDLE_ID"
   # Prefer builds upload over publish testflight --upload-only (still waits for ASC discovery).
   log "Uploading $(basename "$IPA") to TestFlight (app $APP_ID)"
   asc builds upload --app "$APP_ID" --ipa "$IPA" --output json >/dev/null
 fi
 
-log "Done: Hairpin watchOS $VERSION ($BUILD_NUMBER)"
-printf '%s (%s)\n' "$VERSION" "$BUILD_NUMBER"
+if [[ $UPLOAD_ONLY == 1 ]]; then
+  log "Done: uploaded $(basename "$IPA")"
+  printf '%s\n' "$IPA"
+else
+  log "Done: Hairpin watchOS $VERSION ($BUILD_NUMBER)"
+  printf '%s (%s)\n' "$VERSION" "$BUILD_NUMBER"
+fi

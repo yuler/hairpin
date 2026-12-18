@@ -43,6 +43,10 @@ depends = ["ios:test", "ios:build"]
 description = "Archive, sign, and upload HairpinWatch to TestFlight as MARKETING_VERSION (YYYYMMDDHHMM); DESTINATION=export only builds the .ipa"
 run = "./scripts/ios-testflight.sh"
 
+[tasks."ios:testflight:upload"]
+description = "Upload an existing .ipa from ios/.build/testflight (or IPA_PATH) to TestFlight without rebuilding"
+run = "UPLOAD_ONLY=1 ./scripts/ios-testflight.sh"
+
 [tasks."ios:open"]
 description = "Generate and open ios/Hairpin.xcodeproj in Xcode"
 depends = ["ios:project"]
