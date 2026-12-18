@@ -47,6 +47,11 @@ struct PKRaceView: View {
 
     private var darkPalette: CompanionPalette { CompanionPalette(isDark: true) }
 
+    private var localDisplayName: String {
+        if case .authenticated(let name) = matchManager.authState { return name }
+        return ""
+    }
+
     private var touchCaptureMode: RaceTouchCaptureMode {
         guard phase == .running || phase == .countdown else { return .disabled }
         return controller.inputSource == .phoneTilt ? .tiltHandbrake : .touchZones
@@ -123,6 +128,7 @@ struct PKRaceView: View {
                             localEngine: controller.localEngine,
                             opponentEngine: controller.opponentEngine,
                             opponentName: config.opponentName,
+                            opponentPhoto: matchManager.opponentPhoto,
                             rttMs: matchManager.currentRttMs,
                             connectionQuality: matchManager.connectionQuality,
                             cameraMode: store.remoteCameraMode,
@@ -197,6 +203,9 @@ struct PKRaceView: View {
                     opponentForfeited: opponentForfeited,
                     localSlot: config.localSlot,
                     opponentName: config.opponentName,
+                    localDisplayName: localDisplayName,
+                    localPhoto: matchManager.localPhoto,
+                    opponentPhoto: matchManager.opponentPhoto,
                     rollbackCount: controller.session.rollbackCount,
                     maxRollbackDepth: controller.session.maxRollbackDepth,
                     desyncCount: controller.session.desyncCount,
@@ -240,7 +249,12 @@ struct PKRaceView: View {
 
             HStack(spacing: 14) {
                 HStack(spacing: 5) {
-                    Circle().fill(Color.white).frame(width: 8, height: 8)
+                    PKPlayerAvatar(
+                        photo: matchManager.localPhoto,
+                        initial: PKPlayerAvatar.initial(of: localDisplayName, fallback: "Y"),
+                        tint: darkPalette.accentGold,
+                        size: 20
+                    )
                     Text("pk_you_label")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
@@ -249,7 +263,12 @@ struct PKRaceView: View {
                     .font(.system(size: 11, weight: .black, design: .monospaced))
                     .foregroundStyle(darkPalette.accentGold)
                 HStack(spacing: 5) {
-                    Circle().fill(darkPalette.accentCyan).frame(width: 8, height: 8)
+                    PKPlayerAvatar(
+                        photo: matchManager.opponentPhoto,
+                        initial: PKPlayerAvatar.initial(of: config.opponentName, fallback: "P"),
+                        tint: darkPalette.accentCyan,
+                        size: 20
+                    )
                     Text(config.opponentName)
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(darkPalette.accentCyan)

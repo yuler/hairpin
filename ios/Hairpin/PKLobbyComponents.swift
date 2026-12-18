@@ -1,5 +1,6 @@
 import HairpinKit
 import SwiftUI
+import UIKit
 
 // MARK: - Prototype 04 Room Code 4-Digit Glass Tiles
 
@@ -58,10 +59,12 @@ struct PKPlayerSlotRow: View {
     }
 
     let avatarText: String
+    var avatarPhoto: UIImage? = nil
     let avatarTint: Color
     let isDimmed: Bool
     let title: String
     var hostBadge: String? = nil
+    var selfBadge: String? = nil
     let subtitle: String?
     let trailing: TrailingAccessory
     let isDark: Bool
@@ -70,12 +73,13 @@ struct PKPlayerSlotRow: View {
     var body: some View {
         PhoneGlassCard(isDark: isDark, cornerRadius: 20, padding: 13) {
             HStack(spacing: 12) {
-                Text(avatarText)
-                    .font(.system(size: 16, weight: .black, design: .rounded))
-                    .foregroundStyle(isDimmed ? palette.secondaryText : avatarTint)
-                    .frame(width: 40, height: 40)
-                    .background(avatarTint.opacity(isDimmed ? 0.10 : 0.18), in: Circle())
-                    .overlay(Circle().stroke(avatarTint.opacity(isDimmed ? 0.25 : 0.55), lineWidth: 1.2))
+                PKPlayerAvatar(
+                    photo: avatarPhoto,
+                    initial: avatarText,
+                    tint: avatarTint,
+                    isDimmed: isDimmed,
+                    secondaryText: palette.secondaryText
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -83,6 +87,15 @@ struct PKPlayerSlotRow: View {
                             .font(.system(size: 15, weight: .bold, design: .rounded))
                             .foregroundStyle(isDimmed ? palette.secondaryText : palette.primaryText)
                             .lineLimit(1)
+
+                        if let selfBadge {
+                            Text(selfBadge)
+                                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                .foregroundStyle(palette.secondaryText)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(palette.secondaryText.opacity(0.14), in: Capsule())
+                        }
 
                         if let hostBadge {
                             Text(hostBadge)
@@ -220,6 +233,9 @@ struct PKGlassNumericKeypad: View {
 struct PKReadyRoomContent: View {
     let config: PKMatchLaunchConfig
     let localAvatarInitial: String
+    let localDisplayName: String
+    let localPhoto: UIImage?
+    let opponentPhoto: UIImage?
     let localControlMode: PhoneControlMode
     let currentRttMs: Double?
     let isDark: Bool
@@ -240,10 +256,12 @@ struct PKReadyRoomContent: View {
         VStack(spacing: 14) {
             PKPlayerSlotRow(
                 avatarText: localAvatarInitial,
+                avatarPhoto: localPhoto,
                 avatarTint: palette.accentGold,
                 isDimmed: false,
-                title: String(localized: "pk_slot_you"),
+                title: localDisplayName,
                 hostBadge: isHost ? String(localized: "pk_host_badge") : nil,
+                selfBadge: String(localized: "pk_slot_you"),
                 subtitle: localControlLabel,
                 trailing: .readyPill,
                 isDark: isDark,
@@ -252,6 +270,7 @@ struct PKReadyRoomContent: View {
 
             PKPlayerSlotRow(
                 avatarText: opponentInitial,
+                avatarPhoto: opponentPhoto,
                 avatarTint: palette.accentCyan,
                 isDimmed: false,
                 title: config.opponentName,
@@ -279,6 +298,71 @@ struct PKReadyRoomContent: View {
                 action: onLaunchRace
             ) {
                 Text(isHost ? "pk_ready_launch_cta" : "pk_ready_waiting_host_cta")
+            }
+        }
+    }
+}
+
+// MARK: - Room Card Icon Button & Error Banner
+
+/// Small circular icon button in the `pk-create` room-code card header.
+struct PKRoomCardIconButton: View {
+    let isDark: Bool
+    let palette: CompanionPalette
+    let systemName: String
+    let labelKey: LocalizedStringKey
+    let isAccent: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(isAccent ? palette.accentCyan : palette.primaryText)
+                .frame(width: 34, height: 34)
+                .background(
+                    isAccent
+                        ? palette.accentCyan.opacity(isDark ? 0.20 : 0.14)
+                        : (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle().stroke(
+                        isAccent
+                            ? palette.accentCyan.opacity(0.55)
+                            : (isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.10)),
+                        lineWidth: 1
+                    )
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(labelKey))
+    }
+}
+
+/// Inline red banner for matchmaking failures with a retry action.
+struct PKLobbyErrorBanner: View {
+    let message: String
+    let isDark: Bool
+    let palette: CompanionPalette
+    let onRetry: () -> Void
+
+    var body: some View {
+        PhoneGlassCard(isDark: isDark, cornerRadius: 16, accentStroke: palette.accentRed.opacity(0.55), padding: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(palette.accentRed)
+                Text(message)
+                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(2)
+                Spacer()
+                Button(action: onRetry) {
+                    Text("pk_retry_match")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.accentCyan)
+                }
+                .buttonStyle(.plain)
             }
         }
     }

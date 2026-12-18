@@ -43,7 +43,7 @@ extension GameCenterMatchManager {
     func authenticateIfNeeded() {
         let localPlayer = GKLocalPlayer.local
         if localPlayer.isAuthenticated {
-            authState = .authenticated(displayName: localPlayer.displayName)
+            markLocalPlayerAuthenticated()
             return
         }
         guard authState != .authenticating else { return }
@@ -64,7 +64,7 @@ extension GameCenterMatchManager {
         }
         let localPlayer = GKLocalPlayer.local
         if localPlayer.isAuthenticated {
-            authState = .authenticated(displayName: localPlayer.displayName)
+            markLocalPlayerAuthenticated()
         } else {
             let fallback = error?.localizedDescription
                 ?? String(localized: "pk_gc_unavailable_fallback")
@@ -79,7 +79,7 @@ extension GameCenterMatchManager {
         }
     }
 
-    private func topMostViewController() -> UIViewController? {
+    func topMostViewController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first(where: { $0.activationState == .foregroundActive })

@@ -81,21 +81,37 @@ struct PKLobbyView: View {
         return "Y"
     }
 
+    private var localDisplayName: String {
+        if case .authenticated(let name) = matchManager.authState, !name.isEmpty {
+            return name
+        }
+        return String(localized: "pk_slot_you")
+    }
+
+    private var showsBackChevron: Bool {
+        screen != .menu && readyConfig == nil
+    }
+
     var body: some View {
         ZStack {
             PhoneLiquidGlassBackdrop(isDark: isDark)
 
             VStack(spacing: 14) {
                 if !matchManager.authState.isAuthenticated {
-                    gcNoticeBanner
+                    identityCard
                 } else if case .failed(let message) = matchManager.phase {
-                    errorBanner(message: message)
+                    PKLobbyErrorBanner(message: message, isDark: isDark, palette: palette) {
+                        retryAfterError()
+                    }
                 }
 
                 if let config = readyConfig {
                     PKReadyRoomContent(
                         config: config,
                         localAvatarInitial: localAvatarInitial,
+                        localDisplayName: localDisplayName,
+                        localPhoto: matchManager.localPhoto,
+                        opponentPhoto: matchManager.opponentPhoto,
                         localControlMode: store.phoneControlMode,
                         currentRttMs: matchManager.currentRttMs,
                         isDark: isDark,
@@ -105,6 +121,9 @@ struct PKLobbyView: View {
                         }
                     )
                 } else if screen == .menu {
+                    if matchManager.authState.isAuthenticated {
+                        identityCard
+                    }
                     Spacer()
                     PhoneGlassPillButton(variant: .cyan, isDark: isDark) {
                         screen = .create
@@ -119,6 +138,7 @@ struct PKLobbyView: View {
                     } label: {
                         Label("pk_mode_join_room", systemImage: "link")
                     }
+                    .disabled(!matchManager.authState.isAuthenticated)
                     Spacer()
                 } else if screen == .create {
                     createRoomContent
@@ -132,7 +152,7 @@ struct PKLobbyView: View {
         }
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(screen != .menu && initialJoinCode == nil && readyConfig == nil)
+        .navigationBarBackButtonHidden(showsBackChevron)
         .sheet(isPresented: $showDiagnostics) {
             PKDiagnostics(manager: matchManager)
         }
@@ -146,7 +166,7 @@ struct PKLobbyView: View {
                     }
                 }
             }
-            if screen != .menu && initialJoinCode == nil && readyConfig == nil {
+            if showsBackChevron {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         returnToMenu()
@@ -244,7 +264,9 @@ struct PKLobbyView: View {
                         Spacer()
 
                         HStack(spacing: 8) {
-                            roomCardIconButton(
+                            PKRoomCardIconButton(
+                                isDark: isDark,
+                                palette: palette,
                                 systemName: "arrow.clockwise",
                                 labelKey: "pk_regenerate_code",
                                 isAccent: false
@@ -254,7 +276,9 @@ struct PKLobbyView: View {
                                 startHostRoom()
                             }
 
-                            roomCardIconButton(
+                            PKRoomCardIconButton(
+                                isDark: isDark,
+                                palette: palette,
                                 systemName: didCopyInvite ? "checkmark" : "doc.on.doc",
                                 labelKey: didCopyInvite ? "pk_copied_short" : "pk_copy_short",
                                 isAccent: false
@@ -308,10 +332,12 @@ struct PKLobbyView: View {
             if matchManager.isMatching {
                 PKPlayerSlotRow(
                     avatarText: localAvatarInitial,
+                    avatarPhoto: matchManager.localPhoto,
                     avatarTint: palette.accentGold,
                     isDimmed: false,
-                    title: String(localized: "pk_slot_you"),
+                    title: localDisplayName,
                     hostBadge: String(localized: "pk_host_badge"),
+                    selfBadge: String(localized: "pk_slot_you"),
                     subtitle: String(localized: "pk_host_controls_stage"),
                     trailing: .pulseDot(palette.accentGreen),
                     isDark: isDark,
@@ -330,37 +356,12 @@ struct PKLobbyView: View {
                 )
             }
             Spacer(minLength: 8)
+            if matchManager.isMatching {
+                PKCancelWaitingButton(isDark: isDark) {
+                    returnToMenu()
+                }
+            }
         }
-    }
-
-    private func roomCardIconButton(
-        systemName: String,
-        labelKey: LocalizedStringKey,
-        isAccent: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(isAccent ? palette.accentCyan : palette.primaryText)
-                .frame(width: 34, height: 34)
-                .background(
-                    isAccent
-                        ? palette.accentCyan.opacity(isDark ? 0.20 : 0.14)
-                        : (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)),
-                    in: Circle()
-                )
-                .overlay(
-                    Circle().stroke(
-                        isAccent
-                            ? palette.accentCyan.opacity(0.55)
-                            : (isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.10)),
-                        lineWidth: 1
-                    )
-                )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(labelKey))
     }
 
     private var waitingSlotTitle: String {
@@ -404,6 +405,12 @@ struct PKLobbyView: View {
                 .frame(maxWidth: .infinity)
             }
 
+            if isSearchingJoin {
+                PKCancelWaitingButton(isDark: isDark) {
+                    cancelJoinWaiting()
+                }
+            }
+
             Spacer(minLength: 4)
 
             PKGlassNumericKeypad(
@@ -417,59 +424,29 @@ struct PKLobbyView: View {
     }
 
 
-    // MARK: - Inline Banners (only shown on GC unauthenticated or error)
+    // MARK: - Identity Card
 
-    private var gcNoticeBanner: some View {
-        PhoneGlassCard(isDark: isDark, cornerRadius: 16, accentStroke: palette.accentGold.opacity(0.5), padding: 12) {
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(palette.accentGold)
-                    .frame(width: 8, height: 8)
-                Text("pk_gc_signin_required")
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-                    .lineLimit(2)
-                Spacer(minLength: 6)
-                Button {
-                    matchManager.authenticateIfNeeded()
-                } label: {
-                    Text("pk_gc_retry")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.accentCyan)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    private func errorBanner(message: String) -> some View {
-        PhoneGlassCard(isDark: isDark, cornerRadius: 16, accentStroke: palette.accentRed.opacity(0.55), padding: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(palette.accentRed)
-                Text(message)
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-                    .lineLimit(2)
-                Spacer()
-                Button {
-                    matchManager.resetErrorState()
-                    if screen == .create {
-                        startHostRoom()
-                    } else {
-                        startJoinRoom(code: joinRoomCode)
-                    }
-                } label: {
-                    Text("pk_retry_match")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.accentCyan)
-                }
-                .buttonStyle(.plain)
-            }
-        }
+    private var identityCard: some View {
+        PKGameCenterIdentityCard(
+            authState: matchManager.authState,
+            photo: matchManager.localPhoto,
+            isDark: isDark,
+            palette: palette,
+            onSignIn: { matchManager.authenticateIfNeeded() },
+            onOpenProfile: { matchManager.presentLocalPlayerProfile() }
+        )
     }
 
     // MARK: - Actions & Matchmaking Lifecycle
+
+    private func retryAfterError() {
+        matchManager.resetErrorState()
+        if screen == .create {
+            startHostRoom()
+        } else {
+            startJoinRoom(code: joinRoomCode)
+        }
+    }
 
     private func resumePendingRequest() {
         guard matchManager.authState.isAuthenticated, matchManager.phase == .idle else { return }
@@ -506,6 +483,12 @@ struct PKLobbyView: View {
         matchManager.cancelOrLeaveMatch(sendForfeit: false)
         joinRoomCode = ""
         screen = .menu
+    }
+
+    /// Stops the join search and re-opens the keypad so a mistyped code can be fixed right away.
+    private func cancelJoinWaiting() {
+        matchManager.cancelOrLeaveMatch(sendForfeit: false)
+        joinRoomCode = ""
     }
 
     private func handleJoinDigit(_ digit: String) {
