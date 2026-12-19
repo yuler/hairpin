@@ -58,13 +58,28 @@ public extension DailyTouge {
             case CuratedStage.razorGorge.seed:
                 primarySurface = .ice
                 secondarySurface = nil
+            case CuratedStage.mistRidge.seed:
+                primarySurface = .wet
+                secondarySurface = nil
+            case CuratedStage.gravelPass.seed:
+                primarySurface = .gravel
+                secondarySurface = nil
+            case CuratedStage.twinSwitchback.seed:
+                primarySurface = .wet
+                secondarySurface = .gravel
+            case CuratedStage.frostCrest.seed:
+                primarySurface = .ice
+                secondarySurface = nil
+            case CuratedStage.midnightAbyss.seed:
+                primarySurface = .ice
+                secondarySurface = .wet
             default:
                 return nil
             }
         }
 
         var surfaces = Array(repeating: SurfaceType.asphalt, count: pointCount)
-        let playableStart = 28
+        let playableStart = 48
         let playableEnd = max(playableStart + 20, pointCount - 48)
         let zoneSpan = 26
         let gapSpan = 34
@@ -92,7 +107,8 @@ public extension DailyTouge {
 
     internal static func dailyRotationInteractives(
         seed: DailySeed,
-        points: [TrackPoint]
+        points: [TrackPoint],
+        startDistance: Double = 0
     ) -> (boostPads: [BoostPad], obstacles: [TrackObstacle]) {
         guard points.count > 90 else {
             return ([], [])
@@ -103,23 +119,27 @@ public extension DailyTouge {
             includeObstacles = (rotation == 2 || rotation == 4)
         } else {
             switch seed {
-            case CuratedStage.classicTouge.seed:
+            case CuratedStage.classicTouge.seed, CuratedStage.mistRidge.seed, CuratedStage.frostCrest.seed:
                 includeObstacles = false
-            case CuratedStage.hairpinRush.seed, CuratedStage.razorGorge.seed:
+            case CuratedStage.hairpinRush.seed, CuratedStage.razorGorge.seed,
+                 CuratedStage.gravelPass.seed, CuratedStage.twinSwitchback.seed,
+                 CuratedStage.midnightAbyss.seed:
                 includeObstacles = true
             default:
                 return ([], [])
             }
         }
 
-        let playableStart = 32
+        let startIdx = points.firstIndex(where: { $0.distance >= startDistance + 180.0 }) ?? 48
+        let playableStart = min(max(48, startIdx), max(48, points.count - 60))
         let playableEnd = max(playableStart + 20, points.count - 52)
+        let playableLength = max(0, points[playableEnd].distance - points[playableStart].distance)
 
         var boostPads: [BoostPad] = []
         var obstacles: [TrackObstacle] = []
 
-        // Place 3 well-spaced boost pads along the playable stretch.
-        let padCount = 3
+        // Scale boost pad count smoothly with track length (~1 pad per 1,250u, minimum 3).
+        let padCount = max(3, Int((playableLength / 1250.0).rounded()))
         let span = playableEnd - playableStart
         for k in 0..<padCount {
             let idx = playableStart + Int(Double(span) * (Double(k) + 0.35) / Double(padCount))
@@ -137,7 +157,8 @@ public extension DailyTouge {
         }
 
         if includeObstacles {
-            let obsCount = 2
+            // Scale obstacle count smoothly with track length (~1 obstacle per 1,900u, minimum 2).
+            let obsCount = max(2, Int((playableLength / 1900.0).rounded()))
             for k in 0..<obsCount {
                 var idx = playableStart + Int(Double(span) * (Double(k) + 0.62) / Double(obsCount))
                 guard idx < playableEnd else { continue }
@@ -191,6 +212,11 @@ public extension CampaignChapter {
         case .monsoon: return [.wet, .gravel, .boostPad]
         case .gorge: return [.gravel, .obstacle, .boostPad]
         case .summit: return [.ice, .wet, .obstacle, .boostPad]
+        case .volcano: return [.gravel, .obstacle, .boostPad]
+        case .glacier: return [.ice, .wet, .boostPad]
+        case .eclipse: return [.gravel, .obstacle, .boostPad]
+        case .tempest: return [.wet, .gravel, .ice, .obstacle]
+        case .zenith: return [.ice, .wet, .gravel, .obstacle, .boostPad]
         }
     }
 }

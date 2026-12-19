@@ -182,6 +182,8 @@ public struct MatchEngine: Sendable {
             mode: .crown,
             inputSource: .phoneTouch,
             runMode: winMode.runMode,
+            scoreAttackDuration: RunEngine.runDuration,
+            finishRolloutDuration: 0,
             physicsConfig: physicsConfig,
             initialLateralOffset: -resolvedOffset
         )
@@ -190,6 +192,8 @@ public struct MatchEngine: Sendable {
             mode: .crown,
             inputSource: .phoneTouch,
             runMode: winMode.runMode,
+            scoreAttackDuration: RunEngine.runDuration,
+            finishRolloutDuration: 0,
             physicsConfig: physicsConfig,
             initialLateralOffset: resolvedOffset
         )
@@ -203,7 +207,7 @@ public struct MatchEngine: Sendable {
         startLateralOffset: Double? = nil
     ) {
         self.init(
-            track: trackSlot.generateTrack(),
+            track: trackSlot.generateTrack(durationSeconds: RunEngine.runDuration),
             winMode: winMode,
             physicsConfig: physicsConfig,
             collisionConfig: collisionConfig,

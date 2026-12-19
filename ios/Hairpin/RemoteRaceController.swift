@@ -51,6 +51,7 @@ final class RemoteRaceController {
             mode: mode,
             inputSource: inputSource,
             runMode: runMode,
+            scoreAttackDuration: preferences.scoreAttackDurationSeconds,
             starThresholds: starThresholds
         )
         self.engine = eng
@@ -80,6 +81,7 @@ final class RemoteRaceController {
             mode: mode,
             inputSource: inputSource,
             runMode: runMode,
+            scoreAttackDuration: preferences.scoreAttackDurationSeconds,
             starThresholds: starThresholds
         )
         self.engine = eng

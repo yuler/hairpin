@@ -2,17 +2,18 @@ import Foundation
 import Testing
 @testable import HairpinKit
 
-@Suite("Campaign 50 Levels & Segment Blueprint Tests")
+@Suite("Campaign 100 Levels & Segment Blueprint Tests")
 struct CampaignAndBlueprintTests {
-    @Test("All 50 campaign levels generate valid, finite, deterministic tracks")
-    func all50LevelsGenerateCleanly() {
-        #expect(CampaignCatalog.allLevels.count == 50)
+    @Test("All 100 campaign levels generate valid, finite, deterministic tracks")
+    func all100LevelsGenerateCleanly() {
+        #expect(CampaignCatalog.allLevels.count == 100)
         for level in CampaignCatalog.allLevels {
             let trackA = CampaignCatalog.generateTrack(for: level.number)
             let trackB = CampaignCatalog.generateTrack(for: level.number)
             #expect(trackA == trackB)
             #expect(trackA.points.count >= 60)
-            #expect(trackA.finishDistance > 500)
+            #expect(trackA.startDistance >= 200)
+            #expect(trackA.finishDistance > 4000)
             #expect(trackA.finishDistance < trackA.totalLength)
             #expect(level.starThresholds.threeStar < level.starThresholds.twoStar)
             #expect(level.starThresholds.twoStar < level.starThresholds.oneStar)
@@ -63,7 +64,7 @@ struct CampaignAndBlueprintTests {
         )
 
         var steps = 0
-        while !engine.isFinished && steps < 4000 {
+        while !engine.isFinished && steps < 6000 {
             let q = engine.lastQuery
             let targetHeading = q.tangent.angle
             let err = Math2D.normalizeAngle(targetHeading - engine.car.carHeading)

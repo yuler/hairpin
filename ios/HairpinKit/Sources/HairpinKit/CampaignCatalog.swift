@@ -1,12 +1,17 @@
 import Foundation
 
-/// Five progressive 10-level chapters forming the 50-level Campaign.
+/// Ten progressive 10-level chapters forming the 100-level Campaign (~45s → 5 min).
 public enum CampaignChapter: Int, CaseIterable, Codable, Equatable, Hashable, Sendable, Identifiable {
-    case academy = 1   // Lv 1–10: Onboarding & control mastery (10–15s, pure asphalt)
-    case canyon = 2    // Lv 11–20: Flowing speed & boost pads (18–22s)
-    case monsoon = 3   // Lv 21–30: Technical double-apex & wet/gravel grip (20–25s)
-    case gorge = 4     // Lv 31–40: Narrow choke points, obstacles & hairpins (25–30s)
-    case summit = 5    // Lv 41–50: Extreme ice switchbacks & ultimate 3★ pace (28–35s)
+    case academy = 1   // Lv 1–10: Onboarding & rhythm mastery (45–60s)
+    case canyon = 2    // Lv 11–20: Flowing speed & boost pads (65–85s)
+    case monsoon = 3   // Lv 21–30: Technical double-apex & wet/gravel grip (85–110s)
+    case gorge = 4     // Lv 31–40: Narrow choke points, obstacles & hairpins (110–135s)
+    case summit = 5    // Lv 41–50: Ice switchbacks & technical exits (135–165s)
+    case volcano = 6   // Lv 51–60: High-tempo chicanes, gravel & boost chains (165–195s)
+    case glacier = 7   // Lv 61–70: Extended ice & wet pendulum switchbacks (195–225s)
+    case eclipse = 8   // Lv 71–80: Narrow 3→2 canyon with obstacles & choke points (225–255s)
+    case tempest = 9   // Lv 81–90: Mixed storm surfaces & rapid hairpin clusters (255–280s)
+    case zenith = 10   // Lv 91–100: Ultimate 5-minute endurance mountain pass (280–310s)
 
     public var id: Int { rawValue }
 
@@ -16,13 +21,7 @@ public enum CampaignChapter: Int, CaseIterable, Codable, Equatable, Hashable, Se
     }
 
     public var titleKey: String {
-        switch self {
-        case .academy: return "chapter_1_title"
-        case .canyon: return "chapter_2_title"
-        case .monsoon: return "chapter_3_title"
-        case .gorge: return "chapter_4_title"
-        case .summit: return "chapter_5_title"
-        }
+        "chapter_\(rawValue)_title"
     }
 
     public var badgeTag: String {
@@ -30,7 +29,7 @@ public enum CampaignChapter: Int, CaseIterable, Codable, Equatable, Hashable, Se
     }
 
     public static func chapter(for levelNumber: Int) -> CampaignChapter {
-        let clamped = max(1, min(50, levelNumber))
+        let clamped = max(1, min(CampaignCatalog.totalLevels, levelNumber))
         let idx = (clamped - 1) / 10 + 1
         return CampaignChapter(rawValue: idx) ?? .academy
     }
@@ -60,22 +59,27 @@ public struct StarThresholds: Sendable, Equatable, Hashable, Codable {
         // Nominal speed ~112 u/s; clean apex + nitro pace can average ~118–126 u/s.
         let goldSpeed: Double = switch chapter {
         case .academy: 92.0
-        case .canyon: 102.0
-        case .monsoon: 106.0
-        case .gorge: 110.0
-        case .summit: 114.0
+        case .canyon: 100.0
+        case .monsoon: 104.0
+        case .gorge: 108.0
+        case .summit: 111.0
+        case .volcano: 113.0
+        case .glacier: 114.0
+        case .eclipse: 115.0
+        case .tempest: 116.0
+        case .zenith: 118.0
         }
         let silverSpeed = goldSpeed * 0.86
-        let bronzeSpeed = goldSpeed * 0.70
+        let bronzeSpeed = goldSpeed * 0.72
 
         let t3 = ((finishDistance / goldSpeed) * 10.0).rounded() / 10.0
         let t2 = ((finishDistance / silverSpeed) * 10.0).rounded() / 10.0
         let t1 = ((finishDistance / bronzeSpeed) * 10.0).rounded() / 10.0
-        return StarThresholds(threeStar: max(5.0, t3), twoStar: max(t3 + 1.5, t2), oneStar: max(t2 + 2.5, t1))
+        return StarThresholds(threeStar: max(5.0, t3), twoStar: max(t3 + 2.0, t2), oneStar: max(t2 + 3.0, t1))
     }
 }
 
-/// Metadata for a single Campaign level (1...50).
+/// Metadata for a single Campaign level (1...100).
 public struct CampaignLevel: Sendable, Equatable, Hashable, Codable, Identifiable {
     public let number: Int
     public let chapter: CampaignChapter
@@ -106,12 +110,12 @@ public struct CampaignLevel: Sendable, Equatable, Hashable, Codable, Identifiabl
     }
 }
 
-/// Deterministic 50-level Campaign catalog with hand-crafted onboarding (Lv 1–10)
-/// and chapter-templated mountain stages (Lv 11–50).
+/// Deterministic 100-level Campaign catalog with extended onboarding (Lv 1–10, ~45–60s)
+/// and 9 progressive mountain chapters (Lv 11–100, scaling smoothly from ~1 min to ~5 min).
 public enum CampaignCatalog {
-    public static let totalLevels: Int = 50
+    public static let totalLevels: Int = 100
 
-    /// All 50 campaign levels in ascending order (`1...50`).
+    /// All 100 campaign levels in ascending order (`1...100`).
     public static let allLevels: [CampaignLevel] = (1...totalLevels).map { makeLevel($0) }
 
     public static func level(_ number: Int) -> CampaignLevel {
@@ -158,136 +162,133 @@ public enum CampaignCatalog {
         )
     }
 
-    /// Hand-crafted onboarding levels 1–10 teaching one driving mechanic per stage (~10–15s each),
-    /// starting 5 lanes wide and progressively tapering to 4 lanes (and 3 lanes in late Lv 8–10).
+    /// Extended onboarding levels 1–10 (~45–60s each, ~4,800–6,400u) teaching one core mechanic per level
+    /// with repeated rhythmic sections so players genuinely master each skill before moving on.
     private static func onboardingBlueprint(level: Int, seed: DailySeed) -> TrackBlueprint {
+        var rng = SplitMix64(seed: UInt64(bitPattern: Int64(seed.rawValue)) ^ 0x4F4E424F415244)
         let lanes5 = TrackLaneMetrics.halfWidth(forLanes: 5)
         let lanes4 = TrackLaneMetrics.halfWidth(forLanes: 4)
         let lanes3 = TrackLaneMetrics.halfWidth(forLanes: 3)
-        let segments: [TrackSegmentSpec]
 
-        switch level {
-        case 1:
-            // Lv 1: Gentle steering straight + soft right/left bends (5 → 4 lanes)
-            segments = [
-                .init(kind: .straight, length: 320, halfWidth: lanes5),
-                .init(kind: .gentleCurve, length: 360, angleDegrees: 42, halfWidth: lanes5),
-                .init(kind: .gentleCurve, length: 340, angleDegrees: -42, halfWidth: lanes4),
-                .init(kind: .straight, length: 220, halfWidth: lanes4),
-            ]
-        case 2:
-            // Lv 2: Left & right sweeping bends (5 → 4 lanes)
-            segments = [
-                .init(kind: .straight, length: 200, halfWidth: lanes5),
-                .init(kind: .gentleCurve, length: 340, angleDegrees: -60, halfWidth: lanes5),
-                .init(kind: .straight, length: 180, halfWidth: lanes4),
-                .init(kind: .gentleCurve, length: 340, angleDegrees: 65, halfWidth: lanes4),
-                .init(kind: .straight, length: 220, halfWidth: lanes4),
-            ]
-        case 3:
-            // Lv 3: Flowing S-curve rhythm (5 → 4 lanes)
-            segments = [
-                .init(kind: .straight, length: 180, halfWidth: lanes5),
-                .init(kind: .sCurve, length: 520, angleDegrees: 58, halfWidth: lanes5),
-                .init(kind: .sCurve, length: 520, angleDegrees: -60, halfWidth: lanes4),
-                .init(kind: .straight, length: 200, halfWidth: lanes4),
-            ]
-        case 4:
-            // Lv 4: First drift initiation into a sweeping corner (5 → 4 lanes)
-            segments = [
-                .init(kind: .straight, length: 180, halfWidth: lanes5),
-                .init(kind: .gentleCurve, length: 320, angleDegrees: 85, halfWidth: lanes5),
-                .init(kind: .straight, length: 160, halfWidth: lanes4),
-                .init(kind: .gentleCurve, length: 320, angleDegrees: -90, halfWidth: lanes4),
-                .init(kind: .gentleCurve, length: 260, angleDegrees: 50, halfWidth: lanes4),
-                .init(kind: .straight, length: 180, halfWidth: lanes4),
-            ]
-        case 5:
-            // Lv 5: Holding the golden sweet-spot drift arc + early Boost Pad introduction (5 → 4 lanes)
-            segments = [
-                .init(kind: .straight, length: 160, halfWidth: lanes5),
-                .init(kind: .doubleApex, length: 440, angleDegrees: 105, halfWidth: lanes5),
-                .init(kind: .straight, length: 180, halfWidth: lanes4, hasBoostPad: true),
-                .init(kind: .doubleApex, length: 440, angleDegrees: -105, halfWidth: lanes4),
-                .init(kind: .straight, length: 200, halfWidth: lanes4),
-            ]
-        case 6:
-            // Lv 6: Clipping the inner Apex + first Water (WATER) surface grip zone (5 → 4 lanes)
-            segments = [
-                .init(kind: .straight, length: 160, halfWidth: lanes5),
-                .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: lanes5),
-                .init(kind: .straight, length: 150, halfWidth: lanes4),
-                .init(kind: .gentleCurve, length: 280, angleDegrees: 115, halfWidth: lanes4, surface: .wet),
-                .init(kind: .gentleCurve, length: 280, angleDegrees: -95, halfWidth: lanes4),
-                .init(kind: .straight, length: 220, halfWidth: lanes4),
-            ]
-        case 7:
-            // Lv 7: First sharp Hairpin + early Boost Pad taste on the mid straight (5 → 4 lanes)
-            segments = [
-                .init(kind: .straight, length: 180, halfWidth: lanes5),
-                .init(kind: .hairpin180, length: 320, angleDegrees: 140, halfWidth: lanes5),
-                .init(kind: .straight, length: 180, halfWidth: lanes4, hasBoostPad: true),
-                .init(kind: .hairpin180, length: 320, angleDegrees: -155, halfWidth: lanes4),
-                .init(kind: .gentleCurve, length: 240, angleDegrees: 65, halfWidth: lanes4),
-                .init(kind: .straight, length: 180, halfWidth: lanes4),
-            ]
-        case 8:
-            // Lv 8: Chained pendulum drift through S-curves & light wet chicane (5 → 4 → 3 lanes)
-            segments = [
-                .init(kind: .straight, length: 150, halfWidth: lanes5),
-                .init(kind: .sCurve, length: 420, angleDegrees: 72, halfWidth: lanes4),
-                .init(kind: .chicane, length: 360, angleDegrees: -68, halfWidth: lanes4, surface: .wet),
-                .init(kind: .sCurve, length: 420, angleDegrees: 70, halfWidth: lanes3),
-                .init(kind: .straight, length: 180, halfWidth: lanes3, hasBoostPad: true),
-            ]
-        case 9:
-            // Lv 9: First Obstacle avoidance + charge Nitro & unleash across finish boost pad (5 → 4 → 3 lanes)
-            segments = [
-                .init(kind: .straight, length: 140, halfWidth: lanes5),
-                .init(kind: .hairpin180, length: 300, angleDegrees: -135, halfWidth: lanes4),
-                .init(kind: .hairpin180, length: 300, angleDegrees: 150, halfWidth: lanes4, obstacleSide: 1),
-                .init(kind: .gentleCurve, length: 240, angleDegrees: -75, halfWidth: lanes3),
-                .init(kind: .straight, length: 440, halfWidth: lanes3, hasBoostPad: true),
-            ]
-        default:
-            // Lv 10: Chapter 1 Graduation Mini-Pass combining basics with light wet & finish boost (5 → 4 → 3 lanes)
-            segments = [
-                .init(kind: .straight, length: 150, halfWidth: lanes5),
-                .init(kind: .sCurve, length: 400, angleDegrees: 70, halfWidth: lanes4),
-                .init(kind: .hairpin180, length: 300, angleDegrees: -145, halfWidth: lanes4),
-                .init(kind: .doubleApex, length: 380, angleDegrees: 130, halfWidth: lanes3, surface: .wet),
-                .init(kind: .chicane, length: 320, angleDegrees: -65, halfWidth: lanes3),
-                .init(kind: .straight, length: 240, halfWidth: lanes3, hasBoostPad: true),
-            ]
+        let targetLength = 4_800.0 + Double(level - 1) * 180.0
+        var segments: [TrackSegmentSpec] = [.init(kind: .straight, length: 220, halfWidth: lanes5)]
+        var builtLength = 220.0
+        var turnSign: Double = (level % 2 == 0) ? -1.0 : 1.0
+        var idx = 0
+
+        while builtLength < targetLength - 260.0 {
+            let progress = builtLength / targetLength
+            let hw: Double
+            if level >= 8 {
+                hw = progress < 0.35 ? lanes5 : (progress < 0.72 ? lanes4 : lanes3)
+            } else {
+                hw = progress < 0.45 ? lanes5 : lanes4
+            }
+
+            let spec: TrackSegmentSpec
+            switch level {
+            case 1:
+                // Lv 1: Gentle steering bends & sweeping transitions
+                let len = rng.nextRange(340, 420)
+                let kind: TrackSegmentKind = (idx % 4 == 3) ? .straight : .gentleCurve
+                let ang = kind == .straight ? 0 : turnSign * rng.nextRange(42, 62)
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw)
+            case 2:
+                // Lv 2: Wider alternating curves
+                let len = rng.nextRange(320, 400)
+                let kind: TrackSegmentKind = (idx % 5 == 4) ? .straight : .gentleCurve
+                let ang = kind == .straight ? 0 : turnSign * rng.nextRange(60, 82)
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw)
+            case 3:
+                // Lv 3: Flowing S-curve rhythm
+                let kind: TrackSegmentKind = (idx % 3 == 2) ? .gentleCurve : .sCurve
+                let len = kind == .sCurve ? rng.nextRange(440, 540) : rng.nextRange(300, 360)
+                let ang = turnSign * rng.nextRange(58, 76)
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw)
+            case 4:
+                // Lv 4: Drift initiation into deeper sweeping corners
+                let kind: TrackSegmentKind = (idx % 3 == 0) ? .sCurve : .gentleCurve
+                let len = kind == .sCurve ? rng.nextRange(420, 500) : rng.nextRange(300, 360)
+                let ang = turnSign * (kind == .sCurve ? rng.nextRange(65, 82) : rng.nextRange(82, 108))
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw)
+            case 5:
+                // Lv 5: Double-apex drift arc + Boost Pad introduction
+                let isStraight = (idx % 3 == 2)
+                let kind: TrackSegmentKind = isStraight ? .straight : .doubleApex
+                let len = isStraight ? rng.nextRange(240, 300) : rng.nextRange(380, 460)
+                let ang = isStraight ? 0 : turnSign * rng.nextRange(98, 122)
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw, hasBoostPad: isStraight)
+            case 6:
+                // Lv 6: Inner apex clipping + first Water (wet) surface zones
+                let kind: TrackSegmentKind = (idx % 3 == 1) ? .doubleApex : .gentleCurve
+                let len = rng.nextRange(300, 390)
+                let ang = turnSign * rng.nextRange(88, 118)
+                let surface: SurfaceType = (idx % 3 == 1) ? .wet : .asphalt
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw, surface: surface)
+            case 7:
+                // Lv 7: Sharp 180° hairpins + exit boost pads
+                let isStraight = (idx % 3 == 2)
+                let kind: TrackSegmentKind = isStraight ? .straight : .hairpin180
+                let len = isStraight ? rng.nextRange(220, 280) : rng.nextRange(290, 350)
+                let ang = isStraight ? 0 : turnSign * rng.nextRange(132, 158)
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw, hasBoostPad: isStraight)
+            case 8:
+                // Lv 8: Chained pendulum drift through S-curves & wet chicanes
+                let kind: TrackSegmentKind = (idx % 2 == 0) ? .sCurve : .chicane
+                let len = kind == .sCurve ? rng.nextRange(400, 480) : rng.nextRange(320, 390)
+                let ang = turnSign * rng.nextRange(68, 86)
+                let surface: SurfaceType = (kind == .chicane && idx % 4 == 1) ? .wet : .asphalt
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw, surface: surface, hasBoostPad: idx % 5 == 4)
+            case 9:
+                // Lv 9: Obstacle avoidance + hairpin + nitro straight combos
+                let kind: TrackSegmentKind = (idx % 3 == 0) ? .hairpin180 : ((idx % 3 == 1) ? .sCurve : .gentleCurve)
+                let len = rng.nextRange(290, 400)
+                let ang = turnSign * (kind == .hairpin180 ? rng.nextRange(135, 160) : rng.nextRange(70, 95))
+                let obs = (idx % 4 == 2) ? (idx % 8 == 2 ? 1 : -1) : 0
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw, hasBoostPad: idx % 4 == 3, obstacleSide: obs)
+            default:
+                // Lv 10: Chapter 1 Graduation Pass combining all basics
+                let kinds: [TrackSegmentKind] = [.sCurve, .hairpin180, .doubleApex, .chicane]
+                let kind = kinds[idx % kinds.count]
+                let len = rng.nextRange(300, 410)
+                let ang = turnSign * (kind == .hairpin180 ? rng.nextRange(135, 160) : rng.nextRange(72, 125))
+                let surface: SurfaceType = (idx % 4 == 2) ? .wet : .asphalt
+                let obs = (idx % 5 == 3) ? (turnSign > 0 ? 1 : -1) : 0
+                spec = .init(kind: kind, length: len, angleDegrees: ang, halfWidth: hw, surface: surface, hasBoostPad: idx % 4 == 3, obstacleSide: obs)
+            }
+
+            segments.append(spec)
+            builtLength += spec.length
+            turnSign = -turnSign
+            idx += 1
         }
 
+        segments.append(.init(kind: .straight, length: 260, halfWidth: level >= 8 ? lanes3 : lanes4, hasBoostPad: level == 5 || level >= 7))
         return TrackBlueprint(seed: seed, defaultHalfWidth: lanes4, segments: segments)
     }
 
-    /// Deterministic chapter-templated tracks for Levels 11–50 with progressive length,
-    /// chapter + in-track lane narrowing, corner complexity, and surface/boost/obstacle hooks.
+    /// Deterministic chapter-templated tracks for Levels 11–100 scaling smoothly in length
+    /// (~6,800u / ~1 min at Lv 11 → ~34,500u / ~5 min at Lv 100) and corner/surface/obstacle complexity.
     private static func chapterBlueprint(level: Int, seed: DailySeed) -> TrackBlueprint {
         var rng = SplitMix64(seed: UInt64(bitPattern: Int64(seed.rawValue)) ^ 0x43414D504149474E)
         let chapter = CampaignChapter.chapter(for: level)
         let tierIndex = (level - 1) % 10 // 0...9 within chapter
 
-        let laneStages: [Int]
-        let segmentCount: Int
-        switch chapter {
-        case .academy:
-            laneStages = [5, 4]; segmentCount = 6
-        case .canyon:
-            laneStages = [5, 4, 3]
-            segmentCount = 7 + (tierIndex >= 5 ? 1 : 0)
-        case .monsoon:
-            laneStages = [4, 3]
-            segmentCount = 8 + (tierIndex >= 4 ? 1 : 0)
-        case .gorge:
-            laneStages = [4, 3, 2]
-            segmentCount = 9 + (tierIndex >= 5 ? 1 : 0)
-        case .summit:
-            laneStages = [3, 2]
-            segmentCount = 10 + (tierIndex >= 5 ? 1 : 0)
+        // Smooth length budget: Lv 11 ≈ 6,800u (~65s) → Lv 100 ≈ 34,800u (~300s / 5 min).
+        let levelProgress = Double(level - 11) / Double(totalLevels - 11) // 0.0 ... 1.0
+        let targetLength = 6_800.0 + levelProgress * 28_000.0
+
+        let laneStages: [Int] = switch chapter {
+        case .academy: [5, 4]
+        case .canyon: [5, 4, 3]
+        case .monsoon: [4, 3]
+        case .gorge: [4, 3, 2]
+        case .summit: [3, 2]
+        case .volcano: [4, 3, 2]
+        case .glacier: [3, 2]
+        case .eclipse: [3, 2]
+        case .tempest: [3, 2]
+        case .zenith: [3, 2]
         }
 
         let startWidth = TrackLaneMetrics.halfWidth(forLanes: laneStages.first ?? 3)
@@ -295,115 +296,33 @@ public enum CampaignCatalog {
         let defaultWidth = TrackLaneMetrics.halfWidth(forLanes: laneStages[laneStages.count / 2])
 
         var segments: [TrackSegmentSpec] = []
-        segments.reserveCapacity(segmentCount + 2)
-        segments.append(.init(kind: .straight, length: 140, halfWidth: startWidth))
+        segments.append(.init(kind: .straight, length: 180, halfWidth: startWidth))
+        var builtLength = 180.0
 
         var turnSign: Double = rng.nextUnit() < 0.5 ? 1.0 : -1.0
-        for idx in 0..<segmentCount {
-            let stageIndex = min(laneStages.count - 1, Int((Double(idx) / Double(max(1, segmentCount))) * Double(laneStages.count)))
+        var idx = 0
+
+        while builtLength < targetLength - 240.0 {
+            let progress = min(0.999, builtLength / targetLength)
+            let stageIndex = min(laneStages.count - 1, Int(progress * Double(laneStages.count)))
             let segLanes = laneStages[stageIndex]
             let segBaseWidth = TrackLaneMetrics.halfWidth(forLanes: segLanes)
             let chokeWidth = TrackLaneMetrics.halfWidth(forLanes: max(TrackLaneMetrics.minLanes, segLanes - 1))
 
-            let roll = rng.nextUnit()
-            let kind: TrackSegmentKind
-            let length: Double
-            let angle: Double
-            var hw = segBaseWidth
+            let (kind, length, angle, hw) = nextSegmentGeometry(
+                chapter: chapter,
+                turnSign: turnSign,
+                segBaseWidth: segBaseWidth,
+                chokeWidth: chokeWidth,
+                rng: &rng
+            )
 
-            switch chapter {
-            case .academy, .canyon:
-                if roll < 0.25 {
-                    kind = .sCurve; length = rng.nextRange(340, 420); angle = turnSign * rng.nextRange(65, 85)
-                } else if roll < 0.50 {
-                    kind = .hairpin180; length = rng.nextRange(270, 320); angle = turnSign * rng.nextRange(130, 155)
-                } else if roll < 0.72 {
-                    kind = .doubleApex; length = rng.nextRange(340, 410); angle = turnSign * rng.nextRange(100, 130)
-                } else if roll < 0.88 {
-                    kind = .chicane; length = rng.nextRange(280, 340); angle = turnSign * rng.nextRange(60, 78)
-                } else {
-                    kind = .straight; length = rng.nextRange(220, 300); angle = 0
-                }
-
-            case .monsoon:
-                if roll < 0.30 {
-                    kind = .hairpin180; length = rng.nextRange(250, 300); angle = turnSign * rng.nextRange(135, 165)
-                } else if roll < 0.58 {
-                    kind = .doubleApex; length = rng.nextRange(330, 400); angle = turnSign * rng.nextRange(110, 140)
-                } else if roll < 0.80 {
-                    kind = .chicane; length = rng.nextRange(260, 320); angle = turnSign * rng.nextRange(68, 86)
-                } else if roll < 0.92 {
-                    kind = .chokePoint; length = rng.nextRange(210, 260); angle = 0; hw = chokeWidth
-                } else {
-                    kind = .sCurve; length = rng.nextRange(320, 380); angle = turnSign * rng.nextRange(75, 92)
-                }
-
-            case .gorge:
-                if roll < 0.38 {
-                    kind = .hairpin180; length = rng.nextRange(235, 285); angle = turnSign * rng.nextRange(145, 175)
-                } else if roll < 0.62 {
-                    kind = .chicane; length = rng.nextRange(240, 295); angle = turnSign * rng.nextRange(74, 92)
-                } else if roll < 0.80 {
-                    kind = .chokePoint; length = rng.nextRange(200, 250); angle = 0; hw = chokeWidth
-                } else {
-                    kind = .doubleApex; length = rng.nextRange(310, 370); angle = turnSign * rng.nextRange(120, 150)
-                }
-
-            case .summit:
-                if roll < 0.44 {
-                    kind = .hairpin180; length = rng.nextRange(225, 275); angle = turnSign * rng.nextRange(150, 180)
-                } else if roll < 0.70 {
-                    kind = .chicane; length = rng.nextRange(230, 280); angle = turnSign * rng.nextRange(78, 96)
-                } else if roll < 0.86 {
-                    kind = .doubleApex; length = rng.nextRange(300, 360); angle = turnSign * rng.nextRange(125, 155)
-                } else {
-                    kind = .chokePoint; length = rng.nextRange(190, 240); angle = 0; hw = chokeWidth
-                }
-            }
-
-            // Progressive chapter mechanics (Phase 2):
-            // Ch 2 (Canyon): Boost pads on straights/exits
-            // Ch 3 (Monsoon): Wet & gravel grip zones + boost pads
-            // Ch 4 (Gorge): Road barriers/obstacles + gravel + boost pads
-            // Ch 5 (Summit): Ice low-grip zones + obstacles + boost pads
-            var segSurface: SurfaceType = .asphalt
-            var segBoostPad = false
-            var segObstacleSide = 0
-
-            switch chapter {
-            case .academy:
-                break
-            case .canyon:
-                segBoostPad = (idx % 3 == 1) || kind == .straight
-                if kind != .chokePoint && kind != .straight && (idx % 4 == 2) {
-                    segObstacleSide = (idx % 2 == 0) ? 1 : -1
-                }
-            case .monsoon:
-                segBoostPad = (idx % 3 == 2)
-                if idx % 3 == 0 {
-                    segSurface = .wet
-                } else if tierIndex >= 5 && idx % 4 == 1 {
-                    segSurface = .gravel
-                }
-            case .gorge:
-                segBoostPad = (idx % 4 == 2)
-                if idx % 3 == 1 {
-                    segSurface = .gravel
-                }
-                if kind != .chokePoint && (idx % 3 == 0) {
-                    segObstacleSide = (idx % 2 == 0) ? 1 : -1
-                }
-            case .summit:
-                segBoostPad = (idx % 4 == 1)
-                if idx % 2 == 0 {
-                    segSurface = .ice
-                } else if idx % 3 == 1 {
-                    segSurface = .wet
-                }
-                if kind != .chokePoint && (idx % 3 == 2) {
-                    segObstacleSide = (idx % 2 == 0) ? -1 : 1
-                }
-            }
+            let (segSurface, segBoostPad, segObstacleSide) = nextSegmentMechanics(
+                chapter: chapter,
+                tierIndex: tierIndex,
+                idx: idx,
+                kind: kind
+            )
 
             segments.append(TrackSegmentSpec(
                 kind: kind,
@@ -415,16 +334,181 @@ public enum CampaignCatalog {
                 obstacleSide: segObstacleSide
             ))
 
+            builtLength += length
             if kind != .straight && kind != .chokePoint {
                 turnSign = -turnSign
             } else if idx % 2 == 0 {
                 turnSign = -turnSign
             }
+            idx += 1
         }
 
-        // Clean finish sprint straight at the final narrowed lane width.
-        segments.append(.init(kind: .straight, length: 200, halfWidth: endWidth))
-
+        segments.append(.init(kind: .straight, length: 240, halfWidth: endWidth))
         return TrackBlueprint(seed: seed, defaultHalfWidth: defaultWidth, segments: segments)
+    }
+
+    private static func nextSegmentGeometry(
+        chapter: CampaignChapter,
+        turnSign: Double,
+        segBaseWidth: Double,
+        chokeWidth: Double,
+        rng: inout SplitMix64
+    ) -> (TrackSegmentKind, Double, Double, Double) {
+        let roll = rng.nextUnit()
+        switch chapter {
+        case .academy, .canyon:
+            if roll < 0.25 {
+                return (.sCurve, rng.nextRange(340, 420), turnSign * rng.nextRange(65, 85), segBaseWidth)
+            } else if roll < 0.50 {
+                return (.hairpin180, rng.nextRange(270, 320), turnSign * rng.nextRange(130, 155), segBaseWidth)
+            } else if roll < 0.72 {
+                return (.doubleApex, rng.nextRange(340, 410), turnSign * rng.nextRange(100, 130), segBaseWidth)
+            } else if roll < 0.88 {
+                return (.chicane, rng.nextRange(280, 340), turnSign * rng.nextRange(60, 78), segBaseWidth)
+            } else {
+                return (.straight, rng.nextRange(220, 300), 0, segBaseWidth)
+            }
+
+        case .monsoon:
+            if roll < 0.30 {
+                return (.hairpin180, rng.nextRange(250, 300), turnSign * rng.nextRange(135, 165), segBaseWidth)
+            } else if roll < 0.58 {
+                return (.doubleApex, rng.nextRange(330, 400), turnSign * rng.nextRange(110, 140), segBaseWidth)
+            } else if roll < 0.80 {
+                return (.chicane, rng.nextRange(260, 320), turnSign * rng.nextRange(68, 86), segBaseWidth)
+            } else if roll < 0.92 {
+                return (.chokePoint, rng.nextRange(210, 260), 0, chokeWidth)
+            } else {
+                return (.sCurve, rng.nextRange(320, 380), turnSign * rng.nextRange(75, 92), segBaseWidth)
+            }
+
+        case .gorge, .volcano:
+            if roll < 0.36 {
+                return (.hairpin180, rng.nextRange(235, 285), turnSign * rng.nextRange(145, 175), segBaseWidth)
+            } else if roll < 0.64 {
+                return (.chicane, rng.nextRange(240, 295), turnSign * rng.nextRange(74, 94), segBaseWidth)
+            } else if roll < 0.82 {
+                return (.chokePoint, rng.nextRange(200, 250), 0, chokeWidth)
+            } else {
+                return (.doubleApex, rng.nextRange(310, 370), turnSign * rng.nextRange(120, 150), segBaseWidth)
+            }
+
+        case .summit, .glacier:
+            if roll < 0.42 {
+                return (.hairpin180, rng.nextRange(225, 275), turnSign * rng.nextRange(150, 180), segBaseWidth)
+            } else if roll < 0.68 {
+                return (.chicane, rng.nextRange(230, 280), turnSign * rng.nextRange(78, 96), segBaseWidth)
+            } else if roll < 0.86 {
+                return (.doubleApex, rng.nextRange(300, 360), turnSign * rng.nextRange(125, 155), segBaseWidth)
+            } else {
+                return (.chokePoint, rng.nextRange(190, 240), 0, chokeWidth)
+            }
+
+        case .eclipse, .tempest, .zenith:
+            if roll < 0.46 {
+                return (.hairpin180, rng.nextRange(215, 268), turnSign * rng.nextRange(155, 180), segBaseWidth)
+            } else if roll < 0.72 {
+                return (.chicane, rng.nextRange(220, 272), turnSign * rng.nextRange(82, 102), segBaseWidth)
+            } else if roll < 0.88 {
+                return (.doubleApex, rng.nextRange(290, 350), turnSign * rng.nextRange(130, 160), segBaseWidth)
+            } else {
+                return (.chokePoint, rng.nextRange(185, 235), 0, chokeWidth)
+            }
+        }
+    }
+
+    private static func nextSegmentMechanics(
+        chapter: CampaignChapter,
+        tierIndex: Int,
+        idx: Int,
+        kind: TrackSegmentKind
+    ) -> (SurfaceType, Bool, Int) {
+        var segSurface: SurfaceType = .asphalt
+        var segBoostPad = false
+        var segObstacleSide = 0
+
+        switch chapter {
+        case .academy:
+            break
+        case .canyon:
+            segBoostPad = (idx % 4 == 1) || kind == .straight
+            if kind != .chokePoint && kind != .straight && (idx % 6 == 3) {
+                segObstacleSide = (idx % 2 == 0) ? 1 : -1
+            }
+        case .monsoon:
+            segBoostPad = (idx % 4 == 2)
+            if idx % 3 == 0 {
+                segSurface = .wet
+            } else if tierIndex >= 4 && idx % 5 == 1 {
+                segSurface = .gravel
+            }
+        case .gorge:
+            segBoostPad = (idx % 5 == 2)
+            if idx % 3 == 1 {
+                segSurface = .gravel
+            }
+            if kind != .chokePoint && (idx % 4 == 0) {
+                segObstacleSide = (idx % 2 == 0) ? 1 : -1
+            }
+        case .summit:
+            segBoostPad = (idx % 5 == 1)
+            if idx % 3 == 0 {
+                segSurface = .ice
+            } else if idx % 4 == 1 {
+                segSurface = .wet
+            }
+            if kind != .chokePoint && (idx % 5 == 2) {
+                segObstacleSide = (idx % 2 == 0) ? -1 : 1
+            }
+        case .volcano:
+            segBoostPad = (idx % 3 == 1)
+            if idx % 3 == 0 {
+                segSurface = .gravel
+            }
+            if kind != .chokePoint && (idx % 4 == 2) {
+                segObstacleSide = (idx % 2 == 0) ? 1 : -1
+            }
+        case .glacier:
+            segBoostPad = (idx % 5 == 2)
+            if idx % 2 == 0 {
+                segSurface = .ice
+            } else if idx % 3 == 1 {
+                segSurface = .wet
+            }
+        case .eclipse:
+            segBoostPad = (idx % 4 == 3)
+            if idx % 4 == 1 {
+                segSurface = .gravel
+            }
+            if kind != .chokePoint && (idx % 3 == 0) {
+                segObstacleSide = (idx % 2 == 0) ? -1 : 1
+            }
+        case .tempest:
+            segBoostPad = (idx % 5 == 2)
+            if idx % 4 == 0 {
+                segSurface = .wet
+            } else if idx % 4 == 1 {
+                segSurface = .gravel
+            } else if idx % 4 == 2 {
+                segSurface = .ice
+            }
+            if kind != .chokePoint && (idx % 4 == 3) {
+                segObstacleSide = (idx % 2 == 0) ? 1 : -1
+            }
+        case .zenith:
+            segBoostPad = (idx % 4 == 1)
+            if idx % 3 == 0 {
+                segSurface = .ice
+            } else if idx % 3 == 1 {
+                segSurface = .wet
+            } else if idx % 5 == 2 {
+                segSurface = .gravel
+            }
+            if kind != .chokePoint && (idx % 3 == 2) {
+                segObstacleSide = (idx % 2 == 0) ? -1 : 1
+            }
+        }
+
+        return (segSurface, segBoostPad, segObstacleSide)
     }
 }

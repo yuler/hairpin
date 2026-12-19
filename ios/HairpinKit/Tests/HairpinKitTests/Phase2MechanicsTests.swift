@@ -90,14 +90,14 @@ struct Phase2MechanicsTests {
         #expect(engine.score >= 200)
     }
 
-    @Test("All 5 chapters have distinct visual themes including off-road backdrop")
-    func allFiveChapterThemesAreDistinct() {
+    @Test("All 10 chapters have distinct visual themes including off-road backdrop")
+    func allTenChapterThemesAreDistinct() {
         let themes = CampaignChapter.allCases.map { ChapterTheme.theme(for: $0) }
-        #expect(themes.count == 5)
+        #expect(themes.count == 10)
         let uniqueRails = Set(themes.map { "\($0.rail.r)-\($0.rail.g)-\($0.rail.b)" })
         let uniqueBackdrops = Set(themes.map { "\($0.background.r)-\($0.background.g)-\($0.background.b)" })
-        #expect(uniqueRails.count == 5)
-        #expect(uniqueBackdrops.count == 5)
+        #expect(uniqueRails.count == 10)
+        #expect(uniqueBackdrops.count == 10)
     }
 
     @Test("Daily Touge rotates deterministic track mechanics by date seed and reports mechanic tags")

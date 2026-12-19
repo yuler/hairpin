@@ -393,7 +393,8 @@ struct RemoteRaceView: View {
                     let outcome = store.recordRemoteCampaignRun(levelNumber: levelNum, summary: summary)
                     recordedNewBest = outcome.isNewBestTime
                 } else {
-                    recordedNewBest = store.recordRun(slotID: slot.id, summary: summary)
+                    let pbKey = slot.scoreAttackStorageKey(durationMinutes: store.scoreAttackDurationMinutes)
+                    recordedNewBest = store.recordRun(slotID: pbKey, summary: summary)
                 }
                 syncManager.push(store.makeSyncPayload())
                 finalSummary = summary

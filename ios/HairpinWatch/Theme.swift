@@ -127,11 +127,23 @@ enum HPFormat {
     }
 
     static func seconds(_ value: Double) -> String {
-        String(format: "%.1fs", max(0, value))
+        let clamped = max(0, value)
+        if clamped >= 60.0 {
+            let mins = Int(clamped) / 60
+            let rem = clamped - Double(mins * 60)
+            return String(format: "%d:%04.1f", mins, rem)
+        }
+        return String(format: "%.1fs", clamped)
     }
 
     static func lapTime(_ value: Double) -> String {
-        String(format: "%.2fs", max(0, value))
+        let clamped = max(0, value)
+        if clamped >= 60.0 {
+            let mins = Int(clamped) / 60
+            let rem = clamped - Double(mins * 60)
+            return String(format: "%d:%05.2f", mins, rem)
+        }
+        return String(format: "%.2fs", clamped)
     }
 }
 
@@ -153,9 +165,8 @@ final class TrackRecordStore {
     private static let legacyModeKey = "hairpin.controlMode"
     private static let preferencesKey = "hairpin.preferences.v1"
     private static let onboardingKey = "hairpin.hasCompletedOnboarding.v1"
-    private static let campaignProgressKey = "hairpin.campaignProgress.v1"
-    private static let slotBestKeyPrefix = "hairpin.trackBest."
-    private static let legacyDailyBestKeyPrefix = "hairpin.dailyBest."
+    private static let campaignProgressKey = "hairpin.campaignProgress.v2"
+    private static let slotBestKeyPrefix = "hairpin.trackBest.v2."
 
     private(set) var preferences: HairpinPreferences
     private(set) var bestRecords: [String: TrackBestRecord] = [:]
@@ -188,6 +199,10 @@ final class TrackRecordStore {
 
     var rollMaxDegrees: Double {
         preferences.rollMaxDegrees
+    }
+
+    var scoreAttackDurationMinutes: Int {
+        preferences.scoreAttackDurationMinutes
     }
 
     init(slots: [TrackSlot]) {
@@ -261,6 +276,14 @@ final class TrackRecordStore {
         persistPreferences()
     }
 
+    func setScoreAttackDurationMinutes(_ minutes: Int) {
+        let clamped = HairpinPreferences.clampedScoreAttackDurationMinutes(minutes)
+        guard preferences.scoreAttackDurationMinutes != clamped else { return }
+        preferences.scoreAttackDurationMinutes = clamped
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
     /// Merges an incoming sync payload from iPhone. Returns `true` if local state changed.
     @discardableResult
     func applySyncedPayload(_ payload: CompanionSyncPayload) -> Bool {
@@ -315,31 +338,36 @@ final class TrackRecordStore {
     func reload(slots: [TrackSlot]) {
         var loaded: [String: TrackBestRecord] = [:]
         for slot in slots {
-            if let record = Self.loadBest(for: slot) {
-                loaded[slot.id] = record
+            for mins in HairpinPreferences.scoreAttackDurationMinuteSteps {
+                let key = slot.scoreAttackStorageKey(durationMinutes: mins)
+                if let record = Self.loadBest(forKey: key) {
+                    loaded[key] = record
+                }
             }
         }
         bestRecords = loaded
     }
 
-    func bestRecord(for slot: TrackSlot) -> TrackBestRecord? {
-        bestRecords[slot.id]
+    func bestRecord(for slot: TrackSlot, durationMinutes: Int? = nil) -> TrackBestRecord? {
+        let mins = durationMinutes ?? scoreAttackDurationMinutes
+        return bestRecords[slot.scoreAttackStorageKey(durationMinutes: mins)]
     }
 
-    /// Saves a completed run if it beats the track's best score. Returns `true` if a new best was set.
+    /// Saves a completed run if it beats the track's best score for the current duration. Returns `true` if a new best was set.
     @discardableResult
-    func record(summary: RunSummary, for slot: TrackSlot) -> Bool {
-        let previous = bestRecords[slot.id]?.bestScore
+    func record(summary: RunSummary, for slot: TrackSlot, durationMinutes: Int? = nil) -> Bool {
+        let key = slot.scoreAttackStorageKey(durationMinutes: durationMinutes ?? scoreAttackDurationMinutes)
+        let previous = bestRecords[key]?.bestScore
         let isNewBest = previous == nil || summary.score > (previous ?? 0)
         if isNewBest {
             let record = TrackBestRecord(
-                slotID: slot.id,
+                slotID: key,
                 bestScore: summary.score,
                 bestTrace: summary.trace
             )
-            bestRecords[slot.id] = record
+            bestRecords[key] = record
             if let data = try? JSONEncoder().encode(record) {
-                UserDefaults.standard.set(data, forKey: Self.slotBestKeyPrefix + slot.id)
+                UserDefaults.standard.set(data, forKey: Self.slotBestKeyPrefix + key)
             }
         }
         return isNewBest
@@ -375,23 +403,11 @@ final class TrackRecordStore {
         }
     }
 
-    private static func loadBest(for slot: TrackSlot) -> TrackBestRecord? {
-        if let data = UserDefaults.standard.data(forKey: slotBestKeyPrefix + slot.id),
+    private static func loadBest(forKey key: String) -> TrackBestRecord? {
+        if let data = UserDefaults.standard.data(forKey: slotBestKeyPrefix + key),
            let record = try? JSONDecoder().decode(TrackBestRecord.self, from: data) {
             return record
         }
-
-        // Preserve existing Daily Touge best scores saved before multi-stage support.
-        if case .daily(let seed) = slot,
-           let legacyData = UserDefaults.standard.data(forKey: legacyDailyBestKeyPrefix + String(seed.rawValue)),
-           let legacy = try? JSONDecoder().decode(LegacyDailyBestRecord.self, from: legacyData) {
-            return TrackBestRecord(
-                slotID: slot.id,
-                bestScore: legacy.bestScore,
-                bestTrace: legacy.bestTrace
-            )
-        }
-
         return nil
     }
 }

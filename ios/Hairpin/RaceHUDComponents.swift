@@ -115,7 +115,7 @@ struct RaceTopHUD: View {
             strokeColor: centerStrokeColor
         ) {
             if engine.runMode == .timeTrial {
-                Text(String(format: "%.2fs", engine.elapsedTime))
+                Text(formatRaceClock(engine.elapsedTime))
                     .font(.system(size: 15, weight: .heavy, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(

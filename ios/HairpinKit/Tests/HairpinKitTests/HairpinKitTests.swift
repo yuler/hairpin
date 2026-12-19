@@ -188,13 +188,19 @@ struct HairpinKitTests {
         #expect(planner.flush(at: 0.25) == nil)
     }
 
-    @Test("Full 30-second run finishes cleanly and produces RunSummary")
+    @Test("Full 30-second run finishes cleanly after inertia rollout and produces RunSummary")
     func fullThirtySecondRun() {
-        let track = DailyTouge.generate(seed: DailySeed(rawValue: 20261215))
-        var engine = RunEngine(track: track, mode: .roll)
+        let track = DailyTouge.generate(seed: DailySeed(rawValue: 20261215), durationSeconds: 30.0)
+        var engine = RunEngine(track: track, mode: .roll, scoreAttackDuration: 30.0)
 
         let dt = 1.0 / 60.0
         for _ in 0..<1805 {
+            engine.step(input: SteeringFrame(steering: 0), dt: dt)
+        }
+        #expect(engine.isCrossingFinish)
+        #expect(!engine.isFinished)
+
+        for _ in 0..<100 {
             engine.step(input: SteeringFrame(steering: 0), dt: dt)
         }
 
@@ -238,7 +244,7 @@ struct HairpinKitTests {
             for j in (i + 1)..<generated.count {
                 #expect(generated[i].1.points != generated[j].1.points)
             }
-            var engine = RunEngine(track: generated[i].1, mode: .crown)
+            var engine = RunEngine(track: generated[i].1, mode: .crown, scoreAttackDuration: 30.0, finishRolloutDuration: 0)
             for _ in 0..<1805 {
                 engine.step(input: SteeringFrame(steering: 0), dt: 1.0 / 60.0)
             }

@@ -3,6 +3,7 @@ import Foundation
 public struct DriftPhysicsConfig: Sendable, Equatable {
     public var maxSpeed: Double
     public var minSpeed: Double
+    public var handbrakeMinSpeed: Double
     public var accelRate: Double
     public var driftDragFactor: Double
     public var handbrakeDragFactor: Double
@@ -28,9 +29,10 @@ public struct DriftPhysicsConfig: Sendable, Equatable {
     public static let `default` = DriftPhysicsConfig(
         maxSpeed: 126.0,
         minSpeed: 54.0,
+        handbrakeMinSpeed: 24.0,
         accelRate: 62.0,
         driftDragFactor: 42.0,
-        handbrakeDragFactor: 70.0,
+        handbrakeDragFactor: 138.0,
         baseTurnRate: 2.25,
         flickYawBoost: 1.20,
         velocityFollowRate: 5.4,
@@ -51,6 +53,7 @@ public struct DriftPhysicsConfig: Sendable, Equatable {
     public init(
         maxSpeed: Double,
         minSpeed: Double,
+        handbrakeMinSpeed: Double = 24.0,
         accelRate: Double,
         driftDragFactor: Double,
         handbrakeDragFactor: Double,
@@ -72,6 +75,7 @@ public struct DriftPhysicsConfig: Sendable, Equatable {
     ) {
         self.maxSpeed = maxSpeed
         self.minSpeed = minSpeed
+        self.handbrakeMinSpeed = handbrakeMinSpeed
         self.accelRate = accelRate
         self.driftDragFactor = driftDragFactor
         self.handbrakeDragFactor = handbrakeDragFactor
@@ -141,6 +145,7 @@ public struct PhysicsStepResult: Sendable, Equatable {
     public let didSpinOut: Bool
     public let didHitWall: Bool
     public let didHitObstacle: Bool
+    public let hitObstacleID: Int?
     public let isWallTapping: Bool
     public let wallContactPoint: Vec2?
 
@@ -151,6 +156,7 @@ public struct PhysicsStepResult: Sendable, Equatable {
         didSpinOut: Bool,
         didHitWall: Bool,
         didHitObstacle: Bool = false,
+        hitObstacleID: Int? = nil,
         isWallTapping: Bool,
         wallContactPoint: Vec2?
     ) {
@@ -160,6 +166,7 @@ public struct PhysicsStepResult: Sendable, Equatable {
         self.didSpinOut = didSpinOut
         self.didHitWall = didHitWall
         self.didHitObstacle = didHitObstacle
+        self.hitObstacleID = hitObstacleID
         self.isWallTapping = isWallTapping
         self.wallContactPoint = wallContactPoint
     }
@@ -179,7 +186,8 @@ public enum DriftPhysics {
         input: SteeringFrame,
         track: DailyTouge,
         config: DriftPhysicsConfig = .default,
-        externalSpeedMultiplier: Double = 1.0
+        externalSpeedMultiplier: Double = 1.0,
+        ignoredObstacleIDs: Set<Int> = []
     ) -> PhysicsStepResult {
         step(
             state: &state,
@@ -187,7 +195,8 @@ public enum DriftPhysics {
             dt: fixedStepDt,
             track: track,
             config: config,
-            externalSpeedMultiplier: externalSpeedMultiplier
+            externalSpeedMultiplier: externalSpeedMultiplier,
+            ignoredObstacleIDs: ignoredObstacleIDs
         )
     }
 
@@ -198,7 +207,8 @@ public enum DriftPhysics {
         dt: Double,
         track: DailyTouge,
         config: DriftPhysicsConfig = .default,
-        externalSpeedMultiplier: Double = 1.0
+        externalSpeedMultiplier: Double = 1.0,
+        ignoredObstacleIDs: Set<Int> = []
     ) -> PhysicsStepResult {
         let clampedDt = Math2D.clamp(dt, min: 1.0 / 240.0, max: 1.0 / 20.0)
         let steer = Math2D.clamp(input.steering, min: -1.0, max: 1.0)
@@ -271,9 +281,9 @@ public enum DriftPhysics {
             state.grip = max(state.grip, 0.65)
         }
 
-        // 5. Global auto-throttle + natural drift drag + surface drag + Nitro/Boost.
+        // 5. Global auto-throttle (cut while handbrake is held) + natural drift drag + surface drag + Nitro/Boost.
         let slipNorm = Math2D.clamp(abs(Math2D.radiansToDegrees(state.slipAngle)) / 60.0, min: 0, max: 1)
-        var accel = config.accelRate * (1.0 - 0.55 * slipNorm)
+        var accel: Double = input.handbrake ? 0.0 : (config.accelRate * (1.0 - 0.55 * slipNorm))
         accel -= slipNorm * slipNorm * config.driftDragFactor * surfaceDrag
         if surfaceDrag > 1.01 {
             accel -= (surfaceDrag - 1.0) * 65.0
@@ -291,11 +301,12 @@ public enum DriftPhysics {
         let targetMaxSpeed = input.nitroBoost
             ? (config.maxSpeed * max(config.nitroSpeedMultiplier, boostMult))
             : (config.maxSpeed * boostMult)
+        let floorSpeed = input.handbrake ? config.handbrakeMinSpeed : min(state.speed, config.minSpeed)
         if !effectiveNitro && state.speed > config.maxSpeed {
             // Smoothly bleed excess post-boost speed back down to standard top speed.
             state.speed = max(config.maxSpeed, state.speed - 56.0 * clampedDt)
         } else {
-            state.speed = Math2D.clamp(state.speed + accel * clampedDt, min: config.minSpeed, max: targetMaxSpeed)
+            state.speed = Math2D.clamp(state.speed + accel * clampedDt, min: floorSpeed, max: targetMaxSpeed)
         }
 
         // 6. Integrate position and resolve forgiving guardrail collision.
@@ -307,20 +318,36 @@ public enum DriftPhysics {
 
         var didHitWall = false
         var didHitObstacle = false
+        var hitObstacleID: Int? = nil
         var isWallTapping = false
         var wallContact: Vec2? = nil
 
-        // 6b. Check road barrier / cone obstacle collision.
+        // 6b. Check road barrier / cone obstacle collision with open-lane deflection (anti-stuck).
         for obs in track.obstacles {
+            guard !ignoredObstacleIDs.contains(obs.id) else { continue }
             guard abs(obs.distance - query.distanceAlongTrack) <= obs.radius + 14.0 else { continue }
             let delta = state.position - obs.position
             let minDist = obs.radius + config.carHalfWidth
             let distSq = delta.lengthSquared
             if distSq < minDist * minDist {
                 didHitObstacle = true
-                let pushDir = distSq > 1e-6 ? (delta / distSq.squareRoot()) : (query.normal * (obs.lateralOffset >= 0 ? -1.0 : 1.0))
-                state.position = obs.position + pushDir * (minDist + 2.0)
-                state.speed = max(config.minSpeed, state.speed * 0.65)
+                hitObstacleID = obs.id
+                let openSide: Double = obs.lateralOffset >= 0 ? -1.0 : 1.0
+                let radialDir = distSq > 1e-6 ? (delta / distSq.squareRoot()) : (query.normal * openSide)
+                let blendedPush = (radialDir + query.normal * (openSide * 1.15) + query.tangent * 0.35).normalized
+                state.position = obs.position + blendedPush * (minDist + 2.5)
+
+                // Deflect heading & velocity smoothly toward the open lane so the car never wedges into the barrier.
+                let tangentAngle = query.tangent.angle
+                let deflectAngle = Math2D.normalizeAngle(tangentAngle + openSide * Math2D.degreesToRadians(14.0))
+                state.velocityAngle = deflectAngle
+                state.carHeading = Math2D.normalizeAngle(
+                    state.velocityAngle + Math2D.normalizeAngle(state.carHeading - state.velocityAngle) * 0.35
+                )
+                state.slipAngle = Math2D.normalizeAngle(state.carHeading - state.velocityAngle)
+                let obsFloor = min(state.speed, config.minSpeed)
+                state.speed = max(obsFloor, state.speed * 0.65)
+                state.grip = max(state.grip, 0.72)
                 wallContact = obs.position
                 query = track.query(point: state.position, hintIndex: state.trackSegmentIndex)
                 state.trackSegmentIndex = query.segmentIndex
@@ -372,6 +399,7 @@ public enum DriftPhysics {
             didSpinOut: didSpinOut,
             didHitWall: didHitWall,
             didHitObstacle: didHitObstacle,
+            hitObstacleID: hitObstacleID,
             isWallTapping: isWallTapping,
             wallContactPoint: wallContact
         )

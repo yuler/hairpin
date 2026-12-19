@@ -48,8 +48,10 @@ struct CompanionTracksSection: View {
     let tracks: [String: DailyTouge]
     let personalBests: PersonalBestStore
     let selectedInputSource: InputSource
+    let selectedDurationMinutes: Int
     let isWatchPaired: Bool
     let palette: CompanionPalette
+    let onSelectDurationMinutes: (Int) -> Void
     let onStartTrack: (TrackSlot, InputSource) -> Void
 
     private var sourceAccent: Color {
@@ -62,12 +64,18 @@ struct CompanionTracksSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("section_tracks")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(palette.primaryText)
-                .lineLimit(1)
-                .frame(height: 22, alignment: .leading)
-                .padding(.horizontal, 2)
+            HStack(spacing: 8) {
+                Text("section_tracks")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(1)
+                    .frame(height: 22, alignment: .leading)
+
+                Spacer(minLength: 6)
+
+                durationSelectorBar
+            }
+            .padding(.horizontal, 2)
 
             ForEach(slots) { slot in
                 trackRow(for: slot)
@@ -75,10 +83,40 @@ struct CompanionTracksSection: View {
         }
     }
 
+    private var durationSelectorBar: some View {
+        HStack(spacing: 4) {
+            ForEach(HairpinPreferences.scoreAttackDurationMinuteSteps, id: \.self) { mins in
+                let isSelected = mins == selectedDurationMinutes
+                Button {
+                    onSelectDurationMinutes(mins)
+                } label: {
+                    Text("\(mins)m")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(isSelected ? Color.black : palette.secondaryText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            isSelected ? palette.accentCyan : palette.cardBg,
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule().stroke(
+                                isSelected ? palette.accentCyan : palette.cardStroke,
+                                lineWidth: 1
+                            )
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     private func trackRow(for slot: TrackSlot) -> some View {
-        let track = tracks[slot.id] ?? slot.generateTrack()
-        let record = personalBests.record(for: slot.id, source: selectedInputSource)
-        let previewTrace = record?.bestTrace ?? personalBests.highestRecord(for: slot.id)?.bestTrace
+        let track = tracks[slot.id] ?? slot.generateTrack(durationSeconds: Double(selectedDurationMinutes) * 60.0)
+        let pbKey = slot.scoreAttackStorageKey(durationMinutes: selectedDurationMinutes)
+        let record = personalBests.record(for: pbKey, source: selectedInputSource)
+        let previewTrace = record?.bestTrace ?? personalBests.highestRecord(for: pbKey)?.bestTrace
 
         return Button {
             onStartTrack(slot, selectedInputSource)
