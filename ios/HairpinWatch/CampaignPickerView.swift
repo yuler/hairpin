@@ -34,7 +34,8 @@ struct CampaignPickerView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    // Chapter pill selector (CH1..CH5)
+                    // Chapter pill selector (CH1..CH10)
+                    ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
                         ForEach(CampaignChapter.allCases) { chapter in
                             let isSelected = chapter == selectedChapter
@@ -48,7 +49,7 @@ struct CampaignPickerView: View {
                                     .foregroundStyle(
                                         isSelected ? palette.goldButtonInk : (isUnlocked ? palette.primaryText : palette.dim)
                                     )
-                                    .frame(maxWidth: .infinity)
+                                    .padding(.horizontal, 9)
                                     .padding(.vertical, 5)
                                     .background(
                                         isSelected ? palette.gold : palette.statBackground,
@@ -63,6 +64,7 @@ struct CampaignPickerView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    }
                     }
 
                     // Chapter title + total stars summary

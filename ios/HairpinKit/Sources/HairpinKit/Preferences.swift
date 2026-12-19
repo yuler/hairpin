@@ -56,6 +56,10 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
     public static let phoneTiltMaxDegreesSteps: [Double] = [33.0, 29.0, 25.0, 21.0, 17.0]
     public static let phoneTiltMaxDegreesRange: ClosedRange<Double> = 17.0...33.0
 
+    public static let defaultScoreAttackDurationMinutes: Int = 3
+    public static let scoreAttackDurationMinuteSteps: [Int] = [1, 2, 3, 4, 5]
+    public static let scoreAttackDurationMinuteRange: ClosedRange<Int> = 1...5
+
     /// Visual appearance for iPhone Companion (Apple Watch always stays pure OLED dark).
     public var theme: AppTheme
     public var language: AppLanguage
@@ -78,10 +82,16 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
     public var autoTriggerNitro: Bool
     /// Shows the live in-race mini-map (iPhone full card / Watch edge corner progress rail; default `true`).
     public var showMiniMap: Bool
+    /// Drift Score Attack countdown duration in whole minutes (`1...5`, default `3`).
+    public var scoreAttackDurationMinutes: Int
     /// Active car livery & drift trail cosmetic loadout (unlocked via Campaign star milestones).
     public var cosmetics: CosmeticSelection
     /// Unix timestamp (seconds) of the latest local edit for last-write-wins merging.
     public var updatedAt: TimeInterval
+
+    public var scoreAttackDurationSeconds: Double {
+        Double(Self.clampedScoreAttackDurationMinutes(scoreAttackDurationMinutes)) * 60.0
+    }
 
     private enum CodingKeys: String, CodingKey {
         case theme
@@ -96,6 +106,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         case phoneHapticsEnabled
         case autoTriggerNitro
         case showMiniMap
+        case scoreAttackDurationMinutes
         case cosmetics
         case updatedAt
     }
@@ -113,6 +124,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         phoneHapticsEnabled: Bool = true,
         autoTriggerNitro: Bool = false,
         showMiniMap: Bool = true,
+        scoreAttackDurationMinutes: Int = HairpinPreferences.defaultScoreAttackDurationMinutes,
         cosmetics: CosmeticSelection = .default,
         updatedAt: TimeInterval = 0
     ) {
@@ -128,6 +140,7 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         self.phoneHapticsEnabled = phoneHapticsEnabled
         self.autoTriggerNitro = autoTriggerNitro
         self.showMiniMap = showMiniMap
+        self.scoreAttackDurationMinutes = Self.clampedScoreAttackDurationMinutes(scoreAttackDurationMinutes)
         self.cosmetics = cosmetics
         self.updatedAt = updatedAt
     }
@@ -155,8 +168,19 @@ public struct HairpinPreferences: Codable, Equatable, Sendable {
         self.phoneHapticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .phoneHapticsEnabled) ?? true
         self.autoTriggerNitro = try container.decodeIfPresent(Bool.self, forKey: .autoTriggerNitro) ?? false
         self.showMiniMap = try container.decodeIfPresent(Bool.self, forKey: .showMiniMap) ?? true
+        let rawDuration = try container.decodeIfPresent(Int.self, forKey: .scoreAttackDurationMinutes)
+            ?? Self.defaultScoreAttackDurationMinutes
+        self.scoreAttackDurationMinutes = Self.clampedScoreAttackDurationMinutes(rawDuration)
         self.cosmetics = try container.decodeIfPresent(CosmeticSelection.self, forKey: .cosmetics) ?? .default
         self.updatedAt = try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
+    }
+
+    public static func clampedScoreAttackDurationMinutes(_ value: Int) -> Int {
+        max(scoreAttackDurationMinuteRange.lowerBound, min(scoreAttackDurationMinuteRange.upperBound, value))
+    }
+
+    public static func steppedScoreAttackDurationMinutes(from current: Int, by delta: Int) -> Int {
+        clampedScoreAttackDurationMinutes(clampedScoreAttackDurationMinutes(current) + delta)
     }
 
     public static func clampedCrownSensitivity(_ value: Double) -> Double {
@@ -304,8 +328,10 @@ public struct SyncedBestRecord: Codable, Equatable, Sendable {
 }
 
 /// Full WatchConnectivity sync envelope exchanged between iPhone and Apple Watch.
+/// Version `v2` intentionally resets legacy 50-level / 30s-only progress across paired devices
+/// while keeping user preferences intact.
 public struct CompanionSyncPayload: Codable, Equatable, Sendable {
-    public static let contextKey = "hairpin.sync.payload.v1"
+    public static let contextKey = "hairpin.sync.payload.v2"
     public static let pingMessageKey = "hairpin.sync.ping.v1"
 
     public static func makePingMessage() -> [String: Any] {

@@ -29,6 +29,7 @@ struct HomeView: View {
     let onSelectCosmetics: (CosmeticSelection) -> Void
     let onOpenOnboarding: () -> Void
     let onOpenCuratedStages: () -> Void
+    let onCycleScoreAttackDuration: () -> Void
     let onOpenRemoteControl: (TrackSlot) -> Void
 
     @State private var crownSpin: Double = 0
@@ -206,6 +207,20 @@ struct HomeView: View {
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(palette.dim)
 
+                    Button {
+                        WatchHaptics.play(.slideTexture)
+                        onCycleScoreAttackDuration()
+                    } label: {
+                        Text("\(preferences.scoreAttackDurationMinutes)m")
+                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.cyan)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(palette.cyan.opacity(0.16), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
                     Spacer(minLength: 4)
 
                     Text(dailyBestRecord.map { HPFormat.score($0.bestScore) } ?? "--")
@@ -244,7 +259,7 @@ struct HomeView: View {
                         accessibilityKey: "curated_stages_title",
                         action: onOpenCuratedStages
                     ) {
-                        Text("S1-4")
+                        Text("S1-9")
                             .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                             .foregroundStyle(palette.gold)
                     }

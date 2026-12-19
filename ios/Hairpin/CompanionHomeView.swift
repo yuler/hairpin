@@ -45,9 +45,10 @@ struct CompanionHomeView: View {
         self.syncManager = syncManager
         self._pendingPKRoomCode = pendingPKRoomCode
         let initialSlots = TrackSlot.allSlots(for: .now)
+        let durationSecs = store.preferences.scoreAttackDurationSeconds
         var initialTracks: [String: DailyTouge] = [:]
         for slot in initialSlots {
-            initialTracks[slot.id] = slot.generateTrack()
+            initialTracks[slot.id] = slot.generateTrack(durationSeconds: durationSecs)
         }
         self._slots = State(initialValue: initialSlots)
         self._tracks = State(initialValue: initialTracks)
@@ -139,8 +140,14 @@ struct CompanionHomeView: View {
                             tracks: tracks,
                             personalBests: store.personalBests,
                             selectedInputSource: selectedPBSource,
+                            selectedDurationMinutes: store.scoreAttackDurationMinutes,
                             isWatchPaired: syncManager.isPaired,
                             palette: palette,
+                            onSelectDurationMinutes: { mins in
+                                store.setScoreAttackDurationMinutes(mins)
+                                syncManager.push(store.makeSyncPayload())
+                                regenerateScoreAttackTracks()
+                            },
                             onStartTrack: { slot, source in
                                 activeRace = RaceLaunchRequest(slot: slot, inputSource: source)
                             }
@@ -188,7 +195,8 @@ struct CompanionHomeView: View {
         .fullScreenCover(item: $activeRace) { request in
             RemoteRaceView(
                 slot: request.slot,
-                track: tracks[request.slot.id] ?? request.slot.generateTrack(),
+                track: tracks[request.slot.id]
+                    ?? request.slot.generateTrack(durationSeconds: store.preferences.scoreAttackDurationSeconds),
                 store: store,
                 syncManager: syncManager,
                 initialInputSource: request.inputSource,
@@ -210,6 +218,9 @@ struct CompanionHomeView: View {
                 selectedPBSource = InputSource.phoneNative(mode: newMode)
             }
         }
+        .onChange(of: store.scoreAttackDurationMinutes) { _, _ in
+            regenerateScoreAttackTracks()
+        }
         .onAppear {
             attachIdleRemoteHandler()
             consumePendingPKRoomCode()
@@ -217,6 +228,15 @@ struct CompanionHomeView: View {
         .onChange(of: pendingPKRoomCode) { _, _ in
             consumePendingPKRoomCode()
         }
+    }
+
+    private func regenerateScoreAttackTracks() {
+        let durationSecs = store.preferences.scoreAttackDurationSeconds
+        var updated = tracks
+        for slot in slots {
+            updated[slot.id] = slot.generateTrack(durationSeconds: durationSecs)
+        }
+        tracks = updated
     }
 
     private func consumePendingPKRoomCode() {

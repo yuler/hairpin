@@ -123,7 +123,11 @@ public struct RunEngine: Sendable {
     public static let physicsVersion: UInt16 = FixedTimestep.physicsVersion
 
     public static let runDuration: Double = 30.0
-    public static let maxTimeTrialDuration: Double = 180.0
+    public static let defaultScoreAttackDuration: Double = 180.0
+    public static let maxTimeTrialDuration: Double = 600.0
+    public static let finishRolloutDuration: Double = 1.35
+    public static let obstacleHitCooldown: Double = 0.65
+    public static let stuckResetThresholdSeconds: Double = 1.5
     public static let nitroDuration: Double = 1.5
     public static let apexExitBoostDuration: Double = 0.65
     public static let apexExitBoostMultiplier: Double = 1.18
@@ -138,13 +142,18 @@ public struct RunEngine: Sendable {
     public let mode: ControlMode
     public let inputSource: InputSource
     public let runMode: RunMode
+    public let scoreAttackDuration: Double
+    public let finishRolloutDuration: Double
     public let starThresholds: StarThresholds?
     public let physicsConfig: DriftPhysicsConfig
 
     public private(set) var car: CarState
     public private(set) var tick: UInt32 = 0
     public private(set) var elapsedTime: Double = 0
+    public private(set) var isCrossingFinish: Bool = false
+    public private(set) var rolloutElapsed: Double = 0
     public private(set) var isFinished: Bool = false
+    public private(set) var didAutoResetCount: Int = 0
 
     public private(set) var score: Int = 0
     public private(set) var combo: Int = 1
@@ -214,11 +223,15 @@ public struct RunEngine: Sendable {
     private var previousLeftWheel: Vec2?
     private var previousRightWheel: Vec2?
     private var sparkRng: SplitMix64
+    private var obstacleCooldowns: [Int: Double] = [:]
+    private var stuckAnchorDistance: Double = 0
+    private var stuckTimer: Double = 0
+    private var lockedSummary: RunSummary?
 
     public var remainingTime: Double {
         switch runMode {
         case .scoreAttack30s:
-            return max(0, Self.runDuration - elapsedTime)
+            return max(0, scoreAttackDuration - elapsedTime)
         case .timeTrial:
             return elapsedTime
         }
@@ -229,6 +242,8 @@ public struct RunEngine: Sendable {
         mode: ControlMode,
         inputSource: InputSource? = nil,
         runMode: RunMode = .scoreAttack30s,
+        scoreAttackDuration: Double = RunEngine.runDuration,
+        finishRolloutDuration: Double = RunEngine.finishRolloutDuration,
         starThresholds: StarThresholds? = nil,
         physicsConfig: DriftPhysicsConfig = .default,
         hapticInterval: Double = 0.095,
@@ -238,22 +253,27 @@ public struct RunEngine: Sendable {
         self.mode = mode
         self.inputSource = inputSource ?? InputSource.watchStandalone(mode: mode)
         self.runMode = runMode
+        self.scoreAttackDuration = max(10.0, scoreAttackDuration)
+        self.finishRolloutDuration = max(0.0, finishRolloutDuration)
         self.starThresholds = starThresholds
         self.physicsConfig = physicsConfig
         self.hapticPlanner = HapticPlanner(minInterval: hapticInterval)
         self.sparkRng = SplitMix64(seed: UInt64(bitPattern: Int64(track.seed.rawValue)) ^ 0x535041524B)
 
-        let startPoint = track.points.first ?? TrackPoint(
-            position: .zero,
-            tangent: Vec2(x: 0, y: -1),
-            normal: Vec2(x: 1, y: 0),
-            distance: 0,
-            curvature: 0
-        )
+        let startPoint = track.points.isEmpty
+            ? TrackPoint(
+                position: .zero,
+                tangent: Vec2(x: 0, y: -1),
+                normal: Vec2(x: 1, y: 0),
+                distance: 0,
+                curvature: 0
+            )
+            : track.sample(atDistance: track.startDistance)
         let startHeading = startPoint.tangent.angle
         let maxStartOffset = max(0, startPoint.halfWidth - physicsConfig.carHalfWidth - 1.0)
         let clampedOffset = Math2D.clamp(initialLateralOffset, min: -maxStartOffset, max: maxStartOffset)
         let startPosition = startPoint.position + startPoint.normal * clampedOffset
+        let initialQuery = track.query(point: startPosition, hintIndex: 0)
         self.car = CarState(
             position: startPosition,
             carHeading: startHeading,
@@ -261,9 +281,10 @@ public struct RunEngine: Sendable {
             slipAngle: 0,
             grip: 1.0,
             speed: 86.0,
-            trackSegmentIndex: 0
+            trackSegmentIndex: initialQuery.segmentIndex
         )
-        self.lastQuery = track.query(point: startPosition, hintIndex: 0)
+        self.lastQuery = initialQuery
+        self.stuckAnchorDistance = initialQuery.distanceAlongTrack
     }
 
     /// Steps the run forward by one exact fixed 60Hz tick and increments `tick`.
@@ -274,14 +295,20 @@ public struct RunEngine: Sendable {
         return step(input: input, dt: Self.fixedStepDt)
     }
 
-    /// Steps the 30-second run forward by `dt` seconds and returns any emitted haptic cue.
+    /// Steps the run forward by `dt` seconds and returns any emitted haptic cue.
     @discardableResult
     public mutating func step(input: SteeringFrame, dt: Double) -> HapticCue? {
         guard !isFinished else { return nil }
         let clampedDt = Math2D.clamp(dt, min: 1.0 / 240.0, max: 1.0 / 20.0)
+
+        if isCrossingFinish {
+            stepFinishRollout(dt: clampedDt)
+            return nil
+        }
+
         switch runMode {
         case .scoreAttack30s:
-            elapsedTime = min(Self.runDuration, elapsedTime + clampedDt)
+            elapsedTime = min(scoreAttackDuration, elapsedTime + clampedDt)
         case .timeTrial:
             elapsedTime = min(Self.maxTimeTrialDuration, elapsedTime + clampedDt)
         }
@@ -291,6 +318,18 @@ public struct RunEngine: Sendable {
         apexGlowTimer = max(0, apexGlowTimer - clampedDt)
         apexExitBoostRemaining = max(0, apexExitBoostRemaining - clampedDt)
         boostPadRemaining = max(0, boostPadRemaining - clampedDt)
+
+        if !obstacleCooldowns.isEmpty {
+            var updatedCooldowns: [Int: Double] = [:]
+            updatedCooldowns.reserveCapacity(obstacleCooldowns.count)
+            for (obsID, remaining) in obstacleCooldowns {
+                let next = remaining - clampedDt
+                if next > 0 {
+                    updatedCooldowns[obsID] = next
+                }
+            }
+            obstacleCooldowns = updatedCooldowns
+        }
 
         if input.nitroBoost && isNitroReady {
             nitroRemaining = Self.nitroDuration
@@ -319,10 +358,38 @@ public struct RunEngine: Sendable {
             dt: clampedDt,
             track: track,
             config: physicsConfig,
-            externalSpeedMultiplier: externalBoost
+            externalSpeedMultiplier: externalBoost,
+            ignoredObstacleIDs: Set(obstacleCooldowns.keys)
         )
+        if let hitID = result.hitObstacleID {
+            obstacleCooldowns[hitID] = Self.obstacleHitCooldown
+        }
         lastQuery = result.query
         isInSweetSpot = result.isInSweetSpot
+
+        // Stuck-car safety net: if the car makes <12u forward progress over 1.5s while not braking,
+        // smoothly recenter it on the track centerline so it can never remain wedged.
+        let forwardDelta = lastQuery.distanceAlongTrack - stuckAnchorDistance
+        if forwardDelta >= 12.0 || input.handbrake {
+            stuckAnchorDistance = lastQuery.distanceAlongTrack
+            stuckTimer = 0
+        } else {
+            stuckTimer += clampedDt
+            if stuckTimer >= Self.stuckResetThresholdSeconds {
+                let safePt = track.sample(atDistance: lastQuery.distanceAlongTrack)
+                car.position = safePt.position
+                car.carHeading = safePt.tangent.angle
+                car.velocityAngle = safePt.tangent.angle
+                car.slipAngle = 0
+                car.grip = 1.0
+                car.speed = max(car.speed, physicsConfig.minSpeed)
+                lastQuery = track.query(point: car.position, hintIndex: car.trackSegmentIndex)
+                car.trackSegmentIndex = lastQuery.segmentIndex
+                stuckAnchorDistance = lastQuery.distanceAlongTrack
+                stuckTimer = 0
+                didAutoResetCount += 1
+            }
+        }
 
         // Trigger on-road Boost Pad once per pad.
         if let pad = result.query.activeBoostPad, !triggeredBoostPadIDs.contains(pad.id) {
@@ -454,21 +521,69 @@ public struct RunEngine: Sendable {
 
         switch runMode {
         case .scoreAttack30s:
-            if elapsedTime >= Self.runDuration - 1e-9 {
-                elapsedTime = Self.runDuration
-                isFinished = true
+            if elapsedTime >= scoreAttackDuration - 1e-9 {
+                elapsedTime = scoreAttackDuration
+                beginFinishRollout()
             }
         case .timeTrial:
             if result.query.isPastFinish || elapsedTime >= Self.maxTimeTrialDuration - 1e-9 {
                 if elapsedTime >= Self.maxTimeTrialDuration - 1e-9 {
                     elapsedTime = Self.maxTimeTrialDuration
                 }
-                isFinished = true
                 hapticPlanner.enqueue(.apexKiss)
+                beginFinishRollout()
             }
         }
 
         return hapticPlanner.flush(at: elapsedTime)
+    }
+
+    private mutating func beginFinishRollout() {
+        lockedSummary = buildSummarySnapshot()
+        if finishRolloutDuration <= 1e-6 {
+            isFinished = true
+            isCrossingFinish = false
+        } else {
+            isCrossingFinish = true
+            rolloutElapsed = 0
+            nitroRemaining = 0
+            apexExitBoostRemaining = 0
+            boostPadRemaining = 0
+        }
+    }
+
+    private mutating func stepFinishRollout(dt: Double) {
+        rolloutElapsed += dt
+        wallAlertTimer = max(0, wallAlertTimer - dt)
+        apexGlowTimer = max(0, apexGlowTimer - dt)
+
+        // Smooth inertia coast-down past the checkered line with throttle released.
+        let tangentAngle = lastQuery.tangent.angle
+        let velDelta = Math2D.normalizeAngle(tangentAngle - car.velocityAngle)
+        car.velocityAngle = Math2D.normalizeAngle(car.velocityAngle + velDelta * min(1.0, 4.5 * dt))
+        let headDelta = Math2D.normalizeAngle(car.velocityAngle - car.carHeading)
+        car.carHeading = Math2D.normalizeAngle(car.carHeading + headDelta * min(1.0, 5.5 * dt))
+        car.slipAngle = Math2D.normalizeAngle(car.carHeading - car.velocityAngle)
+        car.speed = max(14.0, car.speed - 56.0 * dt)
+
+        let velocity = Vec2.fromAngle(car.velocityAngle, length: car.speed)
+        car.position = car.position + velocity * dt
+        var query = track.query(point: car.position, hintIndex: car.trackSegmentIndex)
+        let maxLateral = max(4.0, query.halfWidth - physicsConfig.carHalfWidth)
+        if abs(query.lateralOffset) > maxLateral {
+            let side: Double = query.lateralOffset >= 0 ? 1.0 : -1.0
+            car.position = query.centerlinePoint + query.normal * (side * (maxLateral - 1.5))
+            query = track.query(point: car.position, hintIndex: query.segmentIndex)
+        }
+        car.trackSegmentIndex = query.segmentIndex
+        lastQuery = query
+        isInSweetSpot = false
+        updateSparks(dt: dt)
+
+        if rolloutElapsed >= finishRolloutDuration {
+            isCrossingFinish = false
+            isFinished = true
+        }
     }
 
     /// Computes camera focus point shifted ~25% ahead along the upcoming track tangent.
@@ -481,6 +596,10 @@ public struct RunEngine: Sendable {
 
     /// Builds the final run summary for ResultView & persistence.
     public func makeSummary() -> RunSummary {
+        lockedSummary ?? buildSummarySnapshot()
+    }
+
+    private func buildSummarySnapshot() -> RunSummary {
         let stars: Int
         if runMode == .timeTrial, let thresholds = starThresholds {
             stars = thresholds.stars(for: elapsedTime)

@@ -19,6 +19,7 @@ final class RunSimulationController {
         track: DailyTouge,
         mode: ControlMode,
         runMode: RunMode = .scoreAttack30s,
+        scoreAttackDuration: Double = RunEngine.defaultScoreAttackDuration,
         starThresholds: StarThresholds? = nil,
         neutralRoll: Double,
         crownSensitivityScale: Double = HairpinPreferences.defaultCrownSensitivityScale,
@@ -29,6 +30,7 @@ final class RunSimulationController {
             track: track,
             mode: mode,
             runMode: runMode,
+            scoreAttackDuration: scoreAttackDuration,
             starThresholds: starThresholds
         )
         self.crownFilter = CrownSteeringFilter(sensitivityScale: crownSensitivityScale)
@@ -144,6 +146,7 @@ struct RunView: View {
         track: DailyTouge,
         mode: ControlMode,
         runMode: RunMode = .scoreAttack30s,
+        scoreAttackDuration: Double = RunEngine.defaultScoreAttackDuration,
         starThresholds: StarThresholds? = nil,
         chapterTheme: ChapterTheme? = nil,
         ghostRecording: GhostRecording? = nil,
@@ -174,6 +177,7 @@ struct RunView: View {
                 track: track,
                 mode: mode,
                 runMode: runMode,
+                scoreAttackDuration: scoreAttackDuration,
                 starThresholds: starThresholds,
                 neutralRoll: neutralRoll,
                 crownSensitivityScale: crownSensitivityScale,

@@ -33,11 +33,12 @@ struct RootView: View {
 
     init() {
         let initialSlots = TrackSlot.scoreAttackSlots(for: .now)
+        let initialStore = TrackRecordStore(slots: initialSlots)
+        let durationSecs = initialStore.preferences.scoreAttackDurationSeconds
         var initialTracks: [String: DailyTouge] = [:]
         for slot in initialSlots {
-            initialTracks[slot.id] = slot.generateTrack()
+            initialTracks[slot.id] = slot.generateTrack(durationSeconds: durationSecs)
         }
-        let initialStore = TrackRecordStore(slots: initialSlots)
         let continueSlot = TrackSlot.campaign(initialStore.campaignProgress.continueLevelNumber)
         initialTracks[continueSlot.id] = continueSlot.generateTrack()
 
@@ -61,7 +62,7 @@ struct RootView: View {
     }
 
     private func track(for slot: TrackSlot) -> DailyTouge {
-        tracks[slot.id] ?? slot.generateTrack()
+        tracks[slot.id] ?? slot.generateTrack(durationSeconds: store.preferences.scoreAttackDurationSeconds)
     }
 
     var body: some View {
@@ -119,7 +120,7 @@ struct RootView: View {
                         continueTrack: track(for: continueSlot),
                         dailySlot: dailySlot,
                         dailyTrack: track(for: dailySlot),
-                        dailyBestRecord: store.bestRecords[dailySlot.id],
+                        dailyBestRecord: store.bestRecord(for: dailySlot),
                         curatedStageCount: curatedSlots.count,
                         selectedPage: $homePage,
                         preferences: store.preferences,
@@ -159,6 +160,9 @@ struct RootView: View {
                         onOpenCuratedStages: {
                             screen = .curatedStages
                         },
+                        onCycleScoreAttackDuration: {
+                            cycleScoreAttackDuration()
+                        },
                         onOpenRemoteControl: { slot in
                             screen = .remoteControl(initialSlotID: slot.id)
                         }
@@ -182,6 +186,10 @@ struct RootView: View {
                         stages: curatedSlots,
                         tracks: tracks,
                         bestRecords: store.bestRecords,
+                        durationMinutes: store.scoreAttackDurationMinutes,
+                        onCycleDuration: {
+                            cycleScoreAttackDuration()
+                        },
                         onSelectStage: { slot in
                             activeSlot = slot
                             launchOrigin = .curatedStages
@@ -199,6 +207,7 @@ struct RootView: View {
                         rollMaxDegrees: store.rollMaxDegrees,
                         rollMonitor: rollMonitor,
                         slot: activeSlot,
+                        scoreAttackDurationMinutes: store.scoreAttackDurationMinutes,
                         onBack: returnToLaunchOrigin,
                         onLaunch: { neutralRoll in
                             screen = .running(neutralRoll: neutralRoll)
@@ -210,6 +219,7 @@ struct RootView: View {
                         track: track(for: activeSlot),
                         mode: store.controlMode,
                         runMode: activeSlot.runMode,
+                        scoreAttackDuration: store.preferences.scoreAttackDurationSeconds,
                         starThresholds: activeSlot.campaignLevel?.starThresholds,
                         chapterTheme: activeSlot.campaignLevel.map { ChapterTheme.theme(for: $0.chapter) },
                         ghostRecording: activeSlot.campaignLevel.flatMap { store.campaignProgress.records[$0.number]?.bestGhost },
@@ -298,7 +308,11 @@ struct RootView: View {
         .onAppear {
             syncManager.activate(
                 onReceivePayload: { incoming in
+                    let prevMins = store.scoreAttackDurationMinutes
                     store.applySyncedPayload(incoming)
+                    if store.scoreAttackDurationMinutes != prevMins {
+                        regenerateScoreAttackTracks()
+                    }
                 },
                 onReceivePing: {
                     WatchHaptics.play(.driftStart)
@@ -365,6 +379,25 @@ struct RootView: View {
         }
     }
 
+    private func cycleScoreAttackDuration() {
+        let current = store.scoreAttackDurationMinutes
+        let next = current >= HairpinPreferences.scoreAttackDurationMinuteRange.upperBound
+            ? HairpinPreferences.scoreAttackDurationMinuteRange.lowerBound
+            : (current + 1)
+        store.setScoreAttackDurationMinutes(next)
+        syncManager.push(store.makeSyncPayload())
+        regenerateScoreAttackTracks()
+    }
+
+    private func regenerateScoreAttackTracks() {
+        let durationSecs = store.preferences.scoreAttackDurationSeconds
+        var updated = tracks
+        for slot in slots {
+            updated[slot.id] = slot.generateTrack(durationSeconds: durationSecs)
+        }
+        tracks = updated
+    }
+
     private func refreshDailyTrackIfNeeded() {
         let today = DailySeed.forDate(.now)
         let todaySlot = TrackSlot.daily(today)
@@ -373,7 +406,7 @@ struct RootView: View {
         let wasOnDaily = (activeSlot.id == first.id)
         tracks.removeValue(forKey: first.id)
         slots[0] = todaySlot
-        tracks[todaySlot.id] = todaySlot.generateTrack()
+        tracks[todaySlot.id] = todaySlot.generateTrack(durationSeconds: store.preferences.scoreAttackDurationSeconds)
         if wasOnDaily {
             activeSlot = todaySlot
         }

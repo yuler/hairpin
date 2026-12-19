@@ -51,6 +51,11 @@ func pkSlotSubtitle(_ slot: TrackSlot) -> String {
         case .classicTouge: return String(localized: "pk_stage_s2_desc")
         case .hairpinRush: return String(localized: "pk_stage_s3_desc")
         case .razorGorge: return String(localized: "pk_stage_s4_desc")
+        case .mistRidge: return String(localized: "pk_stage_s5_desc")
+        case .gravelPass: return String(localized: "pk_stage_s6_desc")
+        case .twinSwitchback: return String(localized: "pk_stage_s7_desc")
+        case .frostCrest: return String(localized: "pk_stage_s8_desc")
+        case .midnightAbyss: return String(localized: "pk_stage_s9_desc")
         }
     case .campaign(let num):
         let level = CampaignCatalog.level(num)
@@ -81,7 +86,7 @@ struct PKMiniTrackPreview: View {
     let palette: CompanionPalette
 
     private var miniPoints: [Vec2] {
-        slot.generateTrack().normalizedMiniPoints(count: 64)
+        slot.generateTrack(durationSeconds: RunEngine.runDuration).normalizedMiniPoints(count: 64)
     }
 
     var body: some View {
