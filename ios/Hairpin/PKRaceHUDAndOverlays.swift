@@ -13,6 +13,7 @@ struct PKTopHUD: View {
     let opponentEngine: RunEngine
     let opponentName: String
     let opponentPhoto: UIImage?
+    let transportKind: PKTransportKind?
     let rttMs: Double?
     let connectionQuality: PKConnectionQuality
     let cameraMode: RemoteCameraMode
@@ -126,9 +127,14 @@ struct PKTopHUD: View {
     private var rttBadgeCapsule: some View {
         let color = rttColor
         return PhoneGlassCapsule(forceDarkSurface: true, strokeColor: color.opacity(0.65)) {
-            Image(systemName: "wifi")
+            Image(systemName: transportKind == .lan ? "dot.radiowaves.left.and.right" : "wifi")
                 .font(.system(size: 10.5, weight: .bold))
                 .foregroundStyle(color)
+            if transportKind == .lan {
+                Text("LAN")
+                    .font(.system(size: 10, weight: .black, design: .rounded))
+                    .foregroundStyle(color)
+            }
             if let rttMs {
                 Text("\(Int(rttMs.rounded()))ms")
                     .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
@@ -220,9 +226,6 @@ struct PKResultOverlay: View {
     let localDisplayName: String
     let localPhoto: UIImage?
     let opponentPhoto: UIImage?
-    let rollbackCount: Int
-    let maxRollbackDepth: Int
-    let desyncCount: Int
     let localRematchReady: Bool
     let remoteRematchReady: Bool
     let isOpponentDisconnected: Bool

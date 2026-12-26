@@ -1,9 +1,8 @@
-import GameKit
 import HairpinKit
 import SwiftUI
 import UIKit
 
-/// Game Center lobby. TestFlight reports live in PKDiagnostics.swift.
+/// Unified LAN + Relay 1v1 PK lobby (zero Game Center login requirement).
 struct PKLobbyView: View {
     private enum Screen {
         case menu
@@ -16,7 +15,7 @@ struct PKLobbyView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var matchManager = GameCenterMatchManager()
+    @State private var matchManager = PKMatchManager()
     @State private var screen: Screen
     @State private var hostRoomCode: String = PKRoomCode.generate()
     @State private var joinRoomCode: String
@@ -26,6 +25,8 @@ struct PKLobbyView: View {
     @State private var didCopyInvite: Bool = false
     @State private var showStageConfigSheet: Bool = false
     @State private var showVersionMismatchAlert: Bool = false
+    @State private var showEditNameAlert: Bool = false
+    @State private var draftNickname: String = ""
     @State private var activePKMatch: PKMatchLaunchConfig?
     @State private var showDiagnostics = false
 
@@ -62,6 +63,10 @@ struct PKLobbyView: View {
         return nil
     }
 
+    private var displayedHostCode: String {
+        !matchManager.activeRoomCode.isEmpty ? matchManager.activeRoomCode : hostRoomCode
+    }
+
     private var navigationTitleText: String {
         if let config = readyConfig {
             return String(localized: "pk_ready_nav_title \(config.roomCode)")
@@ -75,17 +80,7 @@ struct PKLobbyView: View {
     }
 
     private var localAvatarInitial: String {
-        if case .authenticated(let name) = matchManager.authState, let first = name.first {
-            return String(first).uppercased()
-        }
-        return "Y"
-    }
-
-    private var localDisplayName: String {
-        if case .authenticated(let name) = matchManager.authState, !name.isEmpty {
-            return name
-        }
-        return String(localized: "pk_slot_you")
+        PKPlayerAvatar.initial(of: matchManager.localDisplayName, fallback: "D")
     }
 
     private var showsBackChevron: Bool {
@@ -97,9 +92,7 @@ struct PKLobbyView: View {
             PhoneLiquidGlassBackdrop(isDark: isDark)
 
             VStack(spacing: 14) {
-                if !matchManager.authState.isAuthenticated {
-                    identityCard
-                } else if case .failed(let message) = matchManager.phase {
+                if case .failed(let message) = matchManager.phase {
                     PKLobbyErrorBanner(message: message, isDark: isDark, palette: palette) {
                         retryAfterError()
                     }
@@ -109,9 +102,9 @@ struct PKLobbyView: View {
                     PKReadyRoomContent(
                         config: config,
                         localAvatarInitial: localAvatarInitial,
-                        localDisplayName: localDisplayName,
-                        localPhoto: matchManager.localPhoto,
-                        opponentPhoto: matchManager.opponentPhoto,
+                        localDisplayName: matchManager.localDisplayName,
+                        localPhoto: nil,
+                        opponentPhoto: nil,
                         localControlMode: store.phoneControlMode,
                         currentRttMs: matchManager.currentRttMs,
                         isDark: isDark,
@@ -121,8 +114,13 @@ struct PKLobbyView: View {
                         }
                     )
                 } else if screen == .menu {
-                    if matchManager.authState.isAuthenticated {
-                        identityCard
+                    PKLocalIdentityCard(
+                        displayName: matchManager.localDisplayName,
+                        isDark: isDark,
+                        palette: palette
+                    ) {
+                        draftNickname = matchManager.localDisplayName
+                        showEditNameAlert = true
                     }
                     Spacer()
                     PhoneGlassPillButton(variant: .cyan, isDark: isDark) {
@@ -132,13 +130,12 @@ struct PKLobbyView: View {
                     } label: {
                         Label("pk_mode_create_room", systemImage: "plus.circle")
                     }
-                    .disabled(!matchManager.authState.isAuthenticated)
                     PhoneGlassPillButton(variant: .ghost, isDark: isDark) {
                         screen = .join
+                        matchManager.startBrowsingNearby()
                     } label: {
                         Label("pk_mode_join_room", systemImage: "link")
                     }
-                    .disabled(!matchManager.authState.isAuthenticated)
                     Spacer()
                 } else if screen == .create {
                     createRoomContent
@@ -155,6 +152,13 @@ struct PKLobbyView: View {
         .navigationBarBackButtonHidden(showsBackChevron)
         .sheet(isPresented: $showDiagnostics) {
             PKDiagnostics(manager: matchManager)
+        }
+        .alert(Text("pk_edit_nickname"), isPresented: $showEditNameAlert) {
+            TextField(String(localized: "pk_nickname_placeholder"), text: $draftNickname)
+            Button("pk_save_nickname") {
+                matchManager.updateLocalDisplayName(draftNickname)
+            }
+            Button("pk_cancel_waiting", role: .cancel) {}
         }
         .toolbar {
             if PKDiagnostics.isEnabled {
@@ -181,29 +185,31 @@ struct PKLobbyView: View {
         }
         .onAppear {
             OrientationLock.lock(.portrait)
-            matchManager.authenticateIfNeeded()
-            resumePendingRequest()
+            if screen == .join {
+                matchManager.startBrowsingNearby()
+                if PKRoomCode.isValid(joinRoomCode) {
+                    startJoinRoom(code: joinRoomCode)
+                }
+            }
         }
         .onChange(of: initialJoinCode) { _, code in
             guard let code, PKRoomCode.isValid(code), activePKMatch == nil, readyConfig == nil else { return }
             matchManager.cancelOrLeaveMatch(sendForfeit: false)
             screen = .join
             joinRoomCode = code
-            resumePendingRequest()
-        }
-        .onChange(of: matchManager.authState) { _, newState in
-            if newState.isAuthenticated {
-                resumePendingRequest()
-            }
+            matchManager.startBrowsingNearby()
+            startJoinRoom(code: code)
         }
         .onDisappear {
             if activePKMatch == nil {
+                matchManager.stopBrowsingNearby()
                 matchManager.cancelOrLeaveMatch(sendForfeit: false)
             }
         }
         .onChange(of: matchManager.phase) { _, newPhase in
             switch newPhase {
             case .readyToRace(let config):
+                matchManager.stopBrowsingNearby()
                 activePKMatch = config
             case .versionMismatch:
                 showVersionMismatchAlert = true
@@ -251,7 +257,6 @@ struct PKLobbyView: View {
         }
     }
 
-
     private var createRoomContent: some View {
         VStack(spacing: 14) {
             PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 16) {
@@ -288,7 +293,7 @@ struct PKLobbyView: View {
                             .disabled(!matchManager.isSearching)
                             .opacity(matchManager.isSearching ? 1 : 0.45)
 
-                            if let shareURL = PKRoomCode.deepLinkURL(for: hostRoomCode) {
+                            if let shareURL = PKRoomCode.deepLinkURL(for: displayedHostCode) {
                                 ShareLink(
                                     item: shareURL,
                                     subject: Text("pk_share_subject"),
@@ -309,7 +314,7 @@ struct PKLobbyView: View {
                     }
 
                     PKRoomCodeDigitsRow(
-                        code: hostRoomCode,
+                        code: displayedHostCode,
                         activeIndex: nil,
                         isDark: isDark,
                         palette: palette
@@ -332,10 +337,10 @@ struct PKLobbyView: View {
             if matchManager.isMatching {
                 PKPlayerSlotRow(
                     avatarText: localAvatarInitial,
-                    avatarPhoto: matchManager.localPhoto,
+                    avatarPhoto: nil,
                     avatarTint: palette.accentGold,
                     isDimmed: false,
-                    title: localDisplayName,
+                    title: matchManager.localDisplayName,
                     hostBadge: String(localized: "pk_host_badge"),
                     selfBadge: String(localized: "pk_slot_you"),
                     subtitle: String(localized: "pk_host_controls_stage"),
@@ -367,15 +372,32 @@ struct PKLobbyView: View {
     private var waitingSlotTitle: String {
         if matchManager.phase == .connecting { return String(localized: "pk_connecting") }
         if case .handshaking(let opponent) = matchManager.phase {
-            return String(localized: "pk_handshaking_with \(opponent)")
+            return opponent.isEmpty
+                ? String(localized: "pk_connecting")
+                : String(localized: "pk_handshaking_with \(opponent)")
         }
         return String(localized: "pk_slot_waiting_opponent")
     }
 
-
     private var joinRoomContent: some View {
         let isSearchingJoin = matchManager.isMatching
-        return VStack(spacing: 16) {
+        return VStack(spacing: 14) {
+            if !matchManager.nearbyRooms.isEmpty && !isSearchingJoin {
+                PKNearbyRoomsCard(
+                    rooms: matchManager.nearbyRooms,
+                    isDark: isDark,
+                    palette: palette
+                ) { room in
+                    joinRoomCode = room.roomCode
+                    matchManager.joinNearbyRoom(
+                        room,
+                        winMode: selectedWinMode,
+                        stageSlot: activeStageSlot,
+                        localControlMode: store.phoneControlMode
+                    )
+                }
+            }
+
             PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 18) {
                 VStack(spacing: 12) {
                     Text("pk_enter_code_label")
@@ -415,26 +437,12 @@ struct PKLobbyView: View {
 
             PKGlassNumericKeypad(
                 isDark: isDark,
-                isDisabled: isSearchingJoin || !matchManager.authState.isAuthenticated,
+                isDisabled: isSearchingJoin,
                 palette: palette,
                 onDigit: handleJoinDigit,
                 onBackspace: handleJoinBackspace
             )
         }
-    }
-
-
-    // MARK: - Identity Card
-
-    private var identityCard: some View {
-        PKGameCenterIdentityCard(
-            authState: matchManager.authState,
-            photo: matchManager.localPhoto,
-            isDark: isDark,
-            palette: palette,
-            onSignIn: { matchManager.authenticateIfNeeded() },
-            onOpenProfile: { matchManager.presentLocalPlayerProfile() }
-        )
     }
 
     // MARK: - Actions & Matchmaking Lifecycle
@@ -448,20 +456,9 @@ struct PKLobbyView: View {
         }
     }
 
-    private func resumePendingRequest() {
-        guard matchManager.authState.isAuthenticated, matchManager.phase == .idle else { return }
-        if screen == .create {
-            startHostRoom()
-        } else if screen == .join, PKRoomCode.isValid(joinRoomCode) {
-            startJoinRoom(code: joinRoomCode)
-        }
-    }
-
     private func startHostRoom() {
-        guard matchManager.authState.isAuthenticated else { return }
-        matchManager.startMatchmaking(
+        matchManager.startHostRoom(
             roomCode: hostRoomCode,
-            isHostIntent: true,
             winMode: selectedWinMode,
             stageSlot: activeStageSlot,
             localControlMode: store.phoneControlMode
@@ -469,10 +466,9 @@ struct PKLobbyView: View {
     }
 
     private func startJoinRoom(code: String) {
-        guard PKRoomCode.isValid(code), matchManager.authState.isAuthenticated else { return }
-        matchManager.startMatchmaking(
-            roomCode: code,
-            isHostIntent: false,
+        guard PKRoomCode.isValid(code) else { return }
+        matchManager.joinByRoomCode(
+            code,
             winMode: selectedWinMode,
             stageSlot: activeStageSlot,
             localControlMode: store.phoneControlMode
@@ -480,12 +476,12 @@ struct PKLobbyView: View {
     }
 
     private func returnToMenu() {
+        matchManager.stopBrowsingNearby()
         matchManager.cancelOrLeaveMatch(sendForfeit: false)
         joinRoomCode = ""
         screen = .menu
     }
 
-    /// Stops the join search and re-opens the keypad so a mistyped code can be fixed right away.
     private func cancelJoinWaiting() {
         matchManager.cancelOrLeaveMatch(sendForfeit: false)
         joinRoomCode = ""
@@ -506,8 +502,9 @@ struct PKLobbyView: View {
     }
 
     private var shareMessageText: String {
-        let link = PKRoomCode.deepLinkURL(for: hostRoomCode)?.absoluteString ?? "hairpin://pk/\(hostRoomCode)"
-        return String(localized: "pk_invite_clipboard_text \(hostRoomCode) \(link)")
+        let code = displayedHostCode
+        let link = PKRoomCode.deepLinkURL(for: code)?.absoluteString ?? "hairpin://pk/\(code)"
+        return String(localized: "pk_invite_clipboard_text \(code) \(link)")
     }
 
     private func copyInviteToClipboard() {

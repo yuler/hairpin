@@ -38,6 +38,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         NSMotionUsageDescription: Hairpin uses device tilt to steer in Landscape Tilt mode.
+        NSLocalNetworkUsageDescription: Hairpin discovers and connects to nearby iPhones on your local network for low-latency 1v1 PK races.
+        NSBonjourServices:
+          - _hairpin._udp
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -46,10 +49,6 @@ targets:
           - CFBundleURLName: dev.yuler.hairpin.pk
             CFBundleURLSchemes:
               - hairpin
-    entitlements:
-      path: Hairpin/Hairpin.entitlements
-      properties:
-        com.apple.developer.game-center: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.yuler.hairpin.ios

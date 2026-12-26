@@ -16,8 +16,10 @@ enum PKStageRenderer {
     static func drawPKStage(
         context: GraphicsContext,
         size: CGSize,
-        matchEngine: MatchEngine,
-        localSlot: PKPlayerSlot,
+        track: DailyTouge,
+        winMode: PKWinMode,
+        localEngine: RunEngine,
+        opponentEngine: RunEngine,
         palette: CompanionPalette,
         chapterTheme: ChapterTheme? = nil,
         isLocalHandbrakeActive: Bool,
@@ -26,8 +28,6 @@ enum PKStageRenderer {
         cameraWorldRotation: Double,
         cameraZoomNormalized: Double
     ) {
-        let localEngine = matchEngine.engine(for: localSlot)
-        let opponentEngine = matchEngine.engine(for: localSlot.opponent)
 
         let isLandscape = size.width > size.height
         let referenceSpan = min(size.width, size.height)
@@ -78,7 +78,7 @@ enum PKStageRenderer {
         }
 
         // 2. Visible track slice around local car.
-        let pts = matchEngine.track.points
+        let pts = track.points
         guard pts.count >= 2 else { return }
         let idx = localEngine.car.trackSegmentIndex
         let startIdx = max(0, idx - 64)
@@ -142,7 +142,7 @@ enum PKStageRenderer {
 
         // Boost pads & obstacles.
         let localDist = localEngine.lastQuery.distanceAlongTrack
-        for pad in matchEngine.track.boostPads where abs(pad.distance - localDist) <= 460 {
+        for pad in track.boostPads where abs(pad.distance - localDist) <= 460 {
             StageTrackElementsRenderer.drawBoostPad(
                 context: context,
                 pad: pad,
@@ -152,7 +152,7 @@ enum PKStageRenderer {
                 color: palette.accentCyan
             )
         }
-        for obs in matchEngine.track.obstacles where abs(obs.distance - localDist) <= 460 {
+        for obs in track.obstacles where abs(obs.distance - localDist) <= 460 {
             StageTrackElementsRenderer.drawObstacle(
                 context: context,
                 obstacle: obs,
@@ -164,16 +164,16 @@ enum PKStageRenderer {
         }
 
         // Checkered finish gate in Time Trial PK mode.
-        if matchEngine.winMode == .timeTrial {
-            let finishDist = matchEngine.track.finishDistance
+        if winMode == .timeTrial {
+            let finishDist = track.finishDistance
             if finishDist >= localDist - 220 && finishDist <= localDist + 520 {
-                let fp = matchEngine.track.sample(atDistance: finishDist)
+                let fp = track.sample(atDistance: finishDist)
                 PhoneStageRenderer.drawCheckeredGate(context: context, point: fp, toScreen: toScreen)
             }
         }
 
         // Golden apex zones.
-        for zone in matchEngine.track.apexZones {
+        for zone in track.apexZones {
             guard zone.endDistance >= localDist - 180,
                   zone.startDistance <= localDist + 480,
                   zone.innerArcPoints.count >= 2 else { continue }
