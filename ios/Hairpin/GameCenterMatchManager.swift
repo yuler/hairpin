@@ -211,9 +211,9 @@ final class GameCenterMatchManager: NSObject {
         guard let match = activeMatch, !match.players.isEmpty else { return }
         let mode: GKMatch.SendDataMode
         switch packet {
-        case .inputBundle, .ping, .pong, .checksum:
+        case .inputBundle, .ping, .pong, .checksum, .stateSnapshot, .guestInput:
             mode = .unreliable
-        case .handshake, .rematchRequest, .forfeit, .startRace:
+        case .handshake, .rematchRequest, .forfeit, .startRace, .startAck, .matchFinalResult:
             mode = .reliable
         }
         let payload = packet.encode()
@@ -308,6 +308,8 @@ final class GameCenterMatchManager: NSObject {
             if case .lobbyReady(let config) = phase {
                 phase = .readyToRace(config)
             }
+        case .stateSnapshot, .guestInput, .startAck, .matchFinalResult:
+            break
         }
     }
 

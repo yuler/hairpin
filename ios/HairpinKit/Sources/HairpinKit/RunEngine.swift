@@ -780,4 +780,51 @@ public struct RunEngine: Sendable {
             )
         }
     }
+
+    // MARK: - Host-Authoritative Guest Sync Helpers
+
+    /// Applies reconciled physics pose from the Host onto a Guest-rendered `RunEngine`.
+    public mutating func applyReconciledCar(_ newCar: CarState) {
+        let query = track.query(point: newCar.position, hintIndex: car.trackSegmentIndex)
+        var resolved = newCar
+        resolved.trackSegmentIndex = query.segmentIndex
+        car = resolved
+        lastQuery = query
+    }
+
+    /// Adopts Host-authoritative HUD & scoring metrics verbatim so Guest never diverges from Host.
+    public mutating func applyAuthoritativeMetrics(from snapshot: PKCarSnapshot) {
+        score = snapshot.score
+        combo = snapshot.combo
+        maxCombo = snapshot.maxCombo
+        apexCount = snapshot.apexCount
+        elapsedTime = snapshot.elapsedTime
+        nitroCharge = snapshot.nitroCharge
+        nitroRemaining = snapshot.nitroRemaining
+        isInSweetSpot = snapshot.isInSweetSpot
+        isFinished = snapshot.isFinished
+        boostPadRemaining = snapshot.isBoostPadActive ? max(boostPadRemaining, 0.1) : 0
+        apexExitBoostRemaining = snapshot.isApexBoostActive ? max(apexExitBoostRemaining, 0.1) : 0
+    }
+
+    /// Restores Host-authoritative HUD metrics after a local Guest prediction physics step.
+    public mutating func restoreAuthoritativeMetrics(
+        score: Int,
+        combo: Int,
+        maxCombo: Int,
+        apexCount: Int,
+        elapsedTime: Double,
+        nitroCharge: Double,
+        nitroRemaining: Double,
+        isFinished: Bool
+    ) {
+        self.score = score
+        self.combo = combo
+        self.maxCombo = maxCombo
+        self.apexCount = apexCount
+        self.elapsedTime = elapsedTime
+        self.nitroCharge = nitroCharge
+        self.nitroRemaining = nitroRemaining
+        self.isFinished = isFinished
+    }
 }
