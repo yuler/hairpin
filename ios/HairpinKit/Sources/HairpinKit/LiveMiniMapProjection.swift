@@ -75,7 +75,7 @@ public struct LiveMiniMapData: Equatable, Sendable {
 }
 
 public extension DailyTouge {
-    /// Builds a precomputed vertical bottom-to-top live mini-map projection covering `0...finishDistance`.
+    /// Builds a precomputed vertical bottom-to-top live mini-map projection covering `startDistance...finishDistance`.
     func makeLiveMiniMapData(sampleCount: Int = 72) -> LiveMiniMapData {
         guard points.count >= 2, sampleCount >= 2 else {
             return LiveMiniMapData(
@@ -89,14 +89,15 @@ public extension DailyTouge {
             )
         }
 
-        let playableLength = finishDistance > 0 ? min(finishDistance, totalLength) : totalLength
-        let denom = max(1e-6, playableLength)
+        let playableStart = min(max(0, startDistance), totalLength)
+        let playableEnd = finishDistance > playableStart ? min(finishDistance, totalLength) : totalLength
+        let playableSpan = max(1e-6, playableEnd - playableStart)
 
         var sampledPoints: [TrackPoint] = []
         sampledPoints.reserveCapacity(sampleCount)
         for i in 0..<sampleCount {
             let t = Double(i) / Double(sampleCount - 1)
-            sampledPoints.append(sample(atDistance: t * playableLength))
+            sampledPoints.append(sample(atDistance: playableStart + t * playableSpan))
         }
 
         var rawMinX = Double.infinity
@@ -131,22 +132,22 @@ public extension DailyTouge {
                 || abs(tp.curvature) >= 0.0115
             return LiveMiniMapSample(
                 point: project(tp.position),
-                progress: Math2D.clamp(d / denom, min: 0.0, max: 1.0),
+                progress: Math2D.clamp((d - playableStart) / playableSpan, min: 0.0, max: 1.0),
                 surface: tp.surface,
                 isSharpHairpin: isHairpin
             )
         }
 
         let boostPadPoints: [Vec2] = boostPads
-            .filter { $0.distance <= playableLength }
+            .filter { $0.distance >= playableStart && $0.distance <= playableEnd }
             .map { project($0.centerPoint) }
 
         let hairpinTicks: [LiveMiniMapHairpinTick] = apexZones
-            .filter { $0.peakDistance <= playableLength }
+            .filter { $0.peakDistance >= playableStart && $0.peakDistance <= playableEnd }
             .map { zone in
                 LiveMiniMapHairpinTick(
                     id: zone.id,
-                    progress: Math2D.clamp(zone.peakDistance / denom, min: 0.0, max: 1.0),
+                    progress: Math2D.clamp((zone.peakDistance - playableStart) / playableSpan, min: 0.0, max: 1.0),
                     turnDirection: zone.turnDirection < 0 ? -1.0 : 1.0
                 )
             }

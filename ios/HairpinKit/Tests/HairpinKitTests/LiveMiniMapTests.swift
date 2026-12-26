@@ -40,10 +40,13 @@ struct LiveMiniMapTests {
             #expect(pad.y >= 0.0 && pad.y <= 1.0)
         }
 
-        // World point mapping matches sampled start point.
-        let startMapped = mini.mapWorldPoint(track.points[0].position)
+        // World point mapping aligns the spawn start line (excluding rear apron) with sample[0].
+        let spawnPoint = track.sample(atDistance: track.startDistance).position
+        let startMapped = mini.mapWorldPoint(spawnPoint)
         #expect(abs(startMapped.x - mini.samples[0].point.x) < 1e-4)
         #expect(abs(startMapped.y - mini.samples[0].point.y) < 1e-4)
+        #expect(abs(mini.samples[0].progress) < 1e-6)
+        #expect(abs(mini.samples.last!.progress - 1.0) < 1e-6)
     }
 
     @Test("HairpinPreferences.showMiniMap defaults to true and decodes legacy JSON safely")
