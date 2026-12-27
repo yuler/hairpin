@@ -343,7 +343,7 @@ struct RootView: View {
                 refreshDailyTrackIfNeeded()
                 let resolved = TrackSlot.from(slotID: slotID) ?? TrackSlot.campaign(continueLevel.number)
                 if tracks[resolved.id] == nil {
-                    tracks[resolved.id] = resolved.generateTrack()
+                    tracks[resolved.id] = resolved.generateTrack(durationSeconds: store.preferences.scoreAttackDurationSeconds)
                 }
                 activeSlot = resolved
                 launchOrigin = resolved.isCampaign ? .campaignHome : .scoreAttackHome
