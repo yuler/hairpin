@@ -1,12 +1,17 @@
 import Foundation
 import HairpinKit
 
-/// Drives a deterministic 60Hz 1v1 PK `RollbackSession` outside SwiftUI view invalidation.
-/// Supports iPhone local inputs only (Touch or Tilt), spawns collision sparks & heavy haptics,
-/// and smoothly tracks the local car in landscape view.
+/// Drives a Host-Authoritative 60Hz 1v1 PK session outside SwiftUI view invalidation.
+/// - Host runs the single authoritative `PKHostSession` (`MatchEngine`) and broadcasts 30Hz snapshots.
+/// - Guest runs `PKGuestSession` (0ms local prediction + smooth reconciliation + Host-authoritative HUD/result).
 @MainActor
 final class PKRaceController {
-    private(set) var session: RollbackSession
+    private enum RoleSession {
+        case host(PKHostSession)
+        case guest(PKGuestSession)
+    }
+
+    private var roleSession: RoleSession
     private var accumulator = FixedTimestepAccumulator()
     private(set) var inputProvider: any RaceInputProvider
     let haptics = PhoneHapticsEngine()
@@ -27,9 +32,43 @@ final class PKRaceController {
     var cameraWorldRotation: Double
     var cameraZoomNormalized: Double
 
-    var localSlot: PKPlayerSlot { session.localSlot }
-    var localEngine: RunEngine { session.engine.engine(for: session.localSlot) }
-    var opponentEngine: RunEngine { session.engine.engine(for: session.localSlot.opponent) }
+    let localSlot: PKPlayerSlot
+
+    var track: DailyTouge {
+        switch roleSession {
+        case .host(let s): s.engine.track
+        case .guest(let s): s.track
+        }
+    }
+
+    var winMode: PKWinMode {
+        switch roleSession {
+        case .host(let s): s.engine.winMode
+        case .guest(let s): s.winMode
+        }
+    }
+
+    var localEngine: RunEngine {
+        switch roleSession {
+        case .host(let s): s.engine.host
+        case .guest(let s): s.localEngine
+        }
+    }
+
+    var opponentEngine: RunEngine {
+        switch roleSession {
+        case .host(let s): s.engine.guest
+        case .guest(let s): s.opponentEngine
+        }
+    }
+
+    var currentMatchResult: PKMatchResult? {
+        switch roleSession {
+        case .host(let s): s.engine.matchResult
+        case .guest(let s): s.authoritativeResult
+        }
+    }
+
     var inputSource: InputSource { inputProvider.inputSource }
     var currentSteering: Double { inputProvider.currentSteering }
     var currentTiltDegrees: Double? { inputProvider.currentTiltDegrees }
@@ -45,12 +84,16 @@ final class PKRaceController {
         preferences: HairpinPreferences,
         cameraMode: RemoteCameraMode = .close
     ) {
-        let engine = MatchEngine(trackSlot: config.stageSlot, winMode: config.winMode)
-        let session = RollbackSession(engine: engine, localSlot: config.localSlot)
-        self.session = session
+        self.localSlot = config.localSlot
+        let track = config.stageSlot.generateTrack(durationSeconds: RunEngine.runDuration)
+        self.roleSession = Self.makeSession(slot: config.localSlot, track: track, winMode: config.winMode)
         self.inputProvider = Self.makeLocalProvider(preferences: preferences)
 
-        let local = engine.engine(for: config.localSlot)
+        let local: RunEngine
+        switch self.roleSession {
+        case .host(let s): local = s.engine.host
+        case .guest(let s): local = s.localEngine
+        }
         self.cameraPosition = local.car.position
         self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - local.lastQuery.tangent.angle)
         self.cameraZoomNormalized = cameraMode == .overview ? 1.0 : 0.0
@@ -62,12 +105,12 @@ final class PKRaceController {
         cameraMode: RemoteCameraMode
     ) {
         inputProvider.stop()
-        let engine = MatchEngine(trackSlot: config.stageSlot, winMode: config.winMode)
-        self.session = RollbackSession(engine: engine, localSlot: config.localSlot)
+        let track = config.stageSlot.generateTrack(durationSeconds: RunEngine.runDuration)
+        self.roleSession = Self.makeSession(slot: config.localSlot, track: track, winMode: config.winMode)
         self.accumulator.reset()
         self.inputProvider = Self.makeLocalProvider(preferences: preferences)
 
-        let local = engine.engine(for: config.localSlot)
+        let local = localEngine
         self.cameraPosition = local.car.position
         self.cameraWorldRotation = Math2D.normalizeAngle(-.pi / 2.0 - local.lastQuery.tangent.angle)
         self.cameraZoomNormalized = cameraMode == .overview ? 1.0 : 0.0
@@ -127,27 +170,54 @@ final class PKRaceController {
         }
     }
 
-    func ingestRemoteBundle(
-        _ bundle: PKInputBundlePacket,
-        onSendChecksum: (UInt32, UInt64) -> Void
+    // MARK: - Network Ingestion
+
+    func ingestGuestInput(_ packet: PKGuestInputPacket) {
+        guard case .host(var hostSession) = roleSession else { return }
+        hostSession.receiveGuestInput(packet)
+        roleSession = .host(hostSession)
+    }
+
+    func ingestHostSnapshot(
+        _ snapshot: PKStateSnapshotPacket,
+        hapticsEnabled: Bool,
+        onFinish: @escaping @MainActor (PKMatchResult) -> Void
     ) {
-        let result = session.receiveRemoteBundle(bundle)
-        if let checksum = result.outboundChecksum {
-            onSendChecksum(checksum.tick, checksum.value)
+        guard case .guest(var guestSession) = roleSession else { return }
+        let effect = guestSession.receiveHostSnapshot(snapshot)
+        roleSession = .guest(guestSession)
+
+        if let contact = effect.collisionPoint {
+            collisionCalloutTimer = 0.85
+            spawnCollisionSparks(at: contact, normalAngle: localEngine.car.velocityAngle, impactSpeed: 75)
+            haptics.play(.wallHit, enabled: hapticsEnabled)
+        }
+        if let result = effect.finalResult {
+            reportFinishIfNeeded(result, onFinish: onFinish)
         }
     }
 
-    func ingestRemoteChecksum(tick: UInt32, value: UInt64) {
-        _ = session.receiveRemoteChecksum(tick: tick, value: value)
+    func ingestFinalResult(
+        _ result: PKMatchResult,
+        onFinish: @escaping @MainActor (PKMatchResult) -> Void
+    ) {
+        if case .guest(var guestSession) = roleSession {
+            guestSession.receiveFinalResult(result)
+            roleSession = .guest(guestSession)
+        }
+        reportFinishIfNeeded(result, onFinish: onFinish)
     }
+
+    // MARK: - Frame Advance
 
     func advance(
         to now: Date,
         cameraMode: RemoteCameraMode,
         hapticsEnabled: Bool,
         autoTriggerNitro: Bool,
-        onSendInput: (PKInputBundlePacket) -> Void,
-        onSendChecksum: (UInt32, UInt64) -> Void,
+        onSendSnapshot: (PKStateSnapshotPacket) -> Void,
+        onSendGuestInput: (PKGuestInputPacket) -> Void,
+        onSendFinalResult: (PKMatchResult) -> Void,
         onFinish: @escaping @MainActor (PKMatchResult) -> Void
     ) {
         let dt: Double
@@ -158,7 +228,7 @@ final class PKRaceController {
         }
         lastFrameDate = now
 
-        if let finishedResult = session.engine.matchResult {
+        if let finishedResult = currentMatchResult {
             updateCollisionSparks(dt: dt)
             reportFinishIfNeeded(finishedResult, onFinish: onFinish)
             return
@@ -175,7 +245,7 @@ final class PKRaceController {
         }
 
         accumulator.advance(deltaTime: dt) { stepDt in
-            guard !session.engine.isFinished else { return }
+            guard currentMatchResult == nil else { return }
             var input = inputProvider.nextFrame(dt: stepDt)
             if autoTriggerNitro && localEngine.isNitroReady && !input.nitroBoost {
                 input = SteeringFrame(
@@ -189,19 +259,37 @@ final class PKRaceController {
                 flickVisualSide = input.flickImpulse < 0 ? -1 : 1
                 flickVisualTimer = 0.55
             }
-            let tickResult = session.advanceLocalTick(input: input)
-            onSendInput(tickResult.outboundInputPacket)
 
-            if let checksum = tickResult.outboundChecksum {
-                onSendChecksum(checksum.tick, checksum.value)
-            }
-            if let cue = tickResult.stepEvents.haptic(for: localSlot) {
-                haptics.play(cue, enabled: hapticsEnabled)
-            }
-            if let collision = tickResult.stepEvents.collision {
-                collisionCalloutTimer = 0.85
-                spawnCollisionSparks(for: collision)
-                haptics.play(.wallHit, enabled: hapticsEnabled)
+            switch roleSession {
+            case .host(var hostSession):
+                let out = hostSession.advanceTick(hostInput: input)
+                roleSession = .host(hostSession)
+                if let snapshot = out.outboundSnapshot {
+                    onSendSnapshot(snapshot)
+                }
+                if let finalResult = out.outboundFinalResult {
+                    onSendFinalResult(finalResult)
+                }
+                if let cue = out.stepEvents.haptic(for: .host) {
+                    haptics.play(cue, enabled: hapticsEnabled)
+                }
+                if let collision = out.stepEvents.collision {
+                    collisionCalloutTimer = 0.85
+                    spawnCollisionSparks(
+                        at: collision.contactPoint,
+                        normalAngle: collision.normal.angle,
+                        impactSpeed: collision.impactSpeed
+                    )
+                    haptics.play(.wallHit, enabled: hapticsEnabled)
+                }
+
+            case .guest(var guestSession):
+                let out = guestSession.advanceLocalTick(input: input)
+                roleSession = .guest(guestSession)
+                onSendGuestInput(out.outboundInput)
+                if let cue = out.localHaptic {
+                    haptics.play(cue, enabled: hapticsEnabled)
+                }
             }
         }
 
@@ -209,7 +297,7 @@ final class PKRaceController {
 
         // Smooth track-up camera follow anchored to local car.
         let local = localEngine
-        let aheadSample = session.engine.track.sample(atDistance: local.lastQuery.distanceAlongTrack + 52.0)
+        let aheadSample = track.sample(atDistance: local.lastQuery.distanceAlongTrack + 52.0)
         let blendedTangent = Math2D.lerp(local.lastQuery.tangent, aheadSample.tangent, t: 0.45).normalized
         let targetRotation = Math2D.normalizeAngle(-.pi / 2.0 - blendedTangent.angle)
         let rotDelta = Math2D.normalizeAngle(targetRotation - cameraWorldRotation)
@@ -218,12 +306,21 @@ final class PKRaceController {
         let targetZoom: Double = cameraMode == .overview ? 1.0 : 0.0
         cameraZoomNormalized += (targetZoom - cameraZoomNormalized) * min(1.0, 6.5 * dt)
 
-        if let finishedResult = session.engine.matchResult {
+        if let finishedResult = currentMatchResult {
             reportFinishIfNeeded(finishedResult, onFinish: onFinish)
         }
     }
 
     // MARK: - Private Helpers
+
+    private static func makeSession(slot: PKPlayerSlot, track: DailyTouge, winMode: PKWinMode) -> RoleSession {
+        switch slot {
+        case .host:
+            return .host(PKHostSession(engine: MatchEngine(track: track, winMode: winMode)))
+        case .guest:
+            return .guest(PKGuestSession(track: track, winMode: winMode))
+        }
+    }
 
     private func reportFinishIfNeeded(
         _ result: PKMatchResult,
@@ -236,17 +333,16 @@ final class PKRaceController {
         }
     }
 
-    private func spawnCollisionSparks(for event: CarCollisionEvent) {
-        let baseAngle = event.normal.angle
-        let speedScale = Math2D.clamp(45.0 + event.impactSpeed * 0.9, min: 50.0, max: 140.0)
+    private func spawnCollisionSparks(at contactPoint: Vec2, normalAngle: Double, impactSpeed: Double) {
+        let speedScale = Math2D.clamp(45.0 + impactSpeed * 0.9, min: 50.0, max: 140.0)
         for index in 0..<10 {
             let spread = (Double(index) / 9.0 - 0.5) * .pi * 1.4
-            let angle = baseAngle + spread + (index % 2 == 0 ? 0.0 : .pi)
+            let angle = normalAngle + spread + (index % 2 == 0 ? 0.0 : .pi)
             let speed = speedScale * (0.55 + Double((index * 37) % 10) * 0.06)
             let life = 0.24 + Double((index * 19) % 7) * 0.025
             collisionSparks.append(
                 PKCollisionSpark(
-                    position: event.contactPoint,
+                    position: contactPoint,
                     velocity: Vec2(x: cos(angle) * speed, y: sin(angle) * speed),
                     remainingLife: life,
                     maxLife: life,
