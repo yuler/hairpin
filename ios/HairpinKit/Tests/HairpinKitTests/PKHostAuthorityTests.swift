@@ -120,6 +120,33 @@ struct PKHostAuthorityTests {
         #expect(decodedSnap.matchResult?.winner == .guest)
     }
 
+    @Test("Handshake displayName longer than 64 UTF-8 bytes is truncated on Unicode scalar boundaries")
+    func handshakeDisplayNameTruncatesOnScalarBoundaries() throws {
+        // 20 four-byte emoji = 80 bytes. 22 three-byte CJK characters = 66 bytes, so a raw
+        // 64-byte prefix would split the 22nd character (bytes 63..<66).
+        let cases: [(name: String, expected: String)] = [
+            (String(repeating: "\u{6F02}", count: 22), String(repeating: "\u{6F02}", count: 21)),
+            (String(repeating: "\u{1F697}", count: 20), String(repeating: "\u{1F697}", count: 16)),
+            (String(repeating: "a", count: 63) + "\u{6F02}", String(repeating: "a", count: 63)),
+            (String(repeating: "a", count: 70), String(repeating: "a", count: 64)),
+        ]
+        for (name, expected) in cases {
+            let packet = PKHandshakePacket(
+                slot: .guest,
+                winMode: .timeTrial,
+                stageSeed: 1,
+                stageSlotID: "daily-1",
+                ready: true,
+                displayName: name
+            )
+            guard case let .handshake(decoded)? = PKPacket.decode(PKPacket.handshake(packet).encode()) else {
+                Issue.record("Handshake with long displayName failed to decode")
+                continue
+            }
+            #expect(decoded.displayName == expected)
+        }
+    }
+
     @Test("Host and Guest finish with 100% identical scores and winner under 200ms RTT + 25% packet loss")
     func highLatencyAndPacketLossProducesIdenticalResult() throws {
         let track = TrackSlot.daily(DailySeed(rawValue: 20261227)).generateTrack(durationSeconds: 30.0)

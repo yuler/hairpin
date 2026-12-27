@@ -59,6 +59,18 @@ public struct PKHandshakePacket: Equatable, Hashable, Sendable {
     public static let maxStageSlotIDBytes: Int = 256
     public static let maxDisplayNameBytes: Int = 64
 
+    /// UTF-8 bytes of the display name capped at maxDisplayNameBytes, cut only on Unicode
+    /// scalar boundaries so the trailing field always decodes as valid UTF-8 on the peer.
+    static func truncatedDisplayNameBytes(_ name: String) -> [UInt8] {
+        var bytes: [UInt8] = []
+        for scalar in name.unicodeScalars {
+            let encoded = Array(String(scalar).utf8)
+            if bytes.count + encoded.count > maxDisplayNameBytes { break }
+            bytes.append(contentsOf: encoded)
+        }
+        return bytes
+    }
+
     public let physicsVersion: UInt16
     public let slot: PKPlayerSlot
     public let winMode: PKWinMode
@@ -182,7 +194,7 @@ public enum PKPacket: Equatable, Sendable {
             writer.writeBytes(utf8)
             writer.writeUInt8(packet.controlMode == .touch ? 0 : 1)
             if !packet.displayName.isEmpty {
-                let nameBytes = Array(packet.displayName.utf8.prefix(PKHandshakePacket.maxDisplayNameBytes))
+                let nameBytes = PKHandshakePacket.truncatedDisplayNameBytes(packet.displayName)
                 writer.writeUInt8(UInt8(nameBytes.count))
                 writer.writeBytes(nameBytes)
             }
