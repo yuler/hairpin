@@ -57,6 +57,10 @@ final class PKMatchManager {
     var handshakeRetryTask: Task<Void, Never>?
     var startRaceRetryTask: Task<Void, Never>?
     private var searchTimeoutTask: Task<Void, Never>?
+    /// True while a guest joined by room code is waiting on the relay and has not paired yet,
+    /// so a LAN advertisement of the same room code can still take over.
+    private var guestCodeJoinAwaitingRelay = false
+    private var guestLANFallbackStarted = false
     var pingTask: Task<Void, Never>?
     var pingSequence: UInt32 = 0
     var lastPacketReceivedAt: Date?
@@ -185,8 +189,25 @@ final class PKMatchManager {
         searchStarted = .now
         record("join Relay \(normalized)")
 
+        // Bonjour results usually arrive after an invite-link join starts, so keep browsing and
+        // switch to LAN if the same room code shows up before the relay pairs.
+        guestCodeJoinAwaitingRelay = true
+        guestLANFallbackStarted = false
+        lan.startBrowsing()
         relay.connect(role: "guest", roomCode: normalized)
         startSearchTimeout(seconds: Self.joinSearchTimeoutSeconds, message: String(localized: "pk_join_search_timeout"))
+    }
+
+    /// Connects over LAN when a guest's pending room-code join sees the same room advertised nearby.
+    private func connectDiscoveredLANForPendingCodeJoin() {
+        guard guestCodeJoinAwaitingRelay, !guestLANFallbackStarted,
+              localSlot == .guest, activeTransportKind == nil,
+              case .searching = phase,
+              let room = nearbyRooms.first(where: { $0.roomCode == activeRoomCode })
+        else { return }
+        guestLANFallbackStarted = true
+        record("join LAN fallback \(room.roomCode) (\(room.hostName))")
+        lan.connect(to: room.endpoint)
     }
 
     // MARK: - Packet Transport
@@ -223,6 +244,8 @@ final class PKMatchManager {
         }
     }
 
+    /// Marks the local player ready for a rematch. Calling it again while waiting for the
+    /// opponent resends the request, so a lost rematchRequest on LAN can be retried by tapping again.
     func requestRematch() {
         guard activeTransportKind != nil, !isOpponentDisconnected else { return }
         localRematchReady = true
@@ -240,6 +263,8 @@ final class PKMatchManager {
         startRaceRetryTask = nil
         searchTimeoutTask?.cancel()
         searchTimeoutTask = nil
+        guestCodeJoinAwaitingRelay = false
+        guestLANFallbackStarted = false
         pingTask?.cancel()
         pingTask = nil
 
@@ -272,6 +297,7 @@ final class PKMatchManager {
     private func wireTransportCallbacks() {
         lan.onNearbyRoomsChanged = { [weak self] rooms in
             self?.nearbyRooms = rooms
+            self?.connectDiscoveredLANForPendingCodeJoin()
         }
         lan.onConnected = { [weak self] in
             self?.activateTransport(.lan)
@@ -313,6 +339,13 @@ final class PKMatchManager {
                 self.record("relay offline (LAN stays active): \(code)")
                 return
             }
+            // Guest code join before pairing: the relay may be unreachable while the host is on LAN.
+            // Keep waiting for LAN discovery (or the relay) until the join timeout instead of failing.
+            if self.guestCodeJoinAwaitingRelay && self.activeTransportKind == nil {
+                self.record("relay unavailable, waiting for LAN discovery: \(code)")
+                self.connectDiscoveredLANForPendingCodeJoin()
+                return
+            }
             if self.activeTransportKind == .relay || self.activeTransportKind == nil {
                 let message = Self.localizedRelayError(code)
                 if case .readyToRace = self.phase {
@@ -328,6 +361,7 @@ final class PKMatchManager {
     private func activateTransport(_ kind: PKTransportKind) {
         guard activeTransportKind == nil else { return }
         activeTransportKind = kind
+        guestCodeJoinAwaitingRelay = false
         record("connected via \(kind.rawValue)")
 
         // Shut down the unused transport so we have one clean active channel.

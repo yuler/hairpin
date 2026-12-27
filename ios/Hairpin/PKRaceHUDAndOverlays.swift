@@ -365,9 +365,8 @@ struct PKResultOverlay: View {
                             style: .primary(tint: palette.accentGold, iconColor: palette.accentGold),
                             accessibilityKey: "pk_rematch_action",
                             action: {
-                                if !localRematchReady {
-                                    onRematch()
-                                }
+                                // Tapping again while waiting resends the rematch request in case it was lost.
+                                onRematch()
                             }
                         )
                         .opacity(localRematchReady ? 0.5 : 1.0)

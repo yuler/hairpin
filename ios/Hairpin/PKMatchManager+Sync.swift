@@ -61,6 +61,10 @@ extension PKMatchManager {
                 send(.startAck(sentAtMs: Self.monotonicMillis()))
                 launchCountdownMs = Self.baseCountdownMs
                 phase = .readyToRace(config)
+            } else if case .readyToRace(let config) = phase, config.localSlot == .guest {
+                // The previous startAck was probably lost (LAN is unreliable UDP) and the host is
+                // retrying startRace. Re-ack without restarting the countdown already in progress.
+                send(.startAck(sentAtMs: Self.monotonicMillis()))
             }
         case .startAck:
             if case .lobbyReady(let config) = phase, config.localSlot == .host {
