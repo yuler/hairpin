@@ -57,6 +57,19 @@ public struct QuantizedSteeringInput: Equatable, Hashable, Sendable {
 /// Lobby handshake payload exchanged before starting a 1v1 PK match.
 public struct PKHandshakePacket: Equatable, Hashable, Sendable {
     public static let maxStageSlotIDBytes: Int = 256
+    public static let maxDisplayNameBytes: Int = 64
+
+    /// UTF-8 bytes of the display name capped at maxDisplayNameBytes, cut only on Unicode
+    /// scalar boundaries so the trailing field always decodes as valid UTF-8 on the peer.
+    static func truncatedDisplayNameBytes(_ name: String) -> [UInt8] {
+        var bytes: [UInt8] = []
+        for scalar in name.unicodeScalars {
+            let encoded = Array(String(scalar).utf8)
+            if bytes.count + encoded.count > maxDisplayNameBytes { break }
+            bytes.append(contentsOf: encoded)
+        }
+        return bytes
+    }
 
     public let physicsVersion: UInt16
     public let slot: PKPlayerSlot
@@ -65,6 +78,7 @@ public struct PKHandshakePacket: Equatable, Hashable, Sendable {
     public let stageSlotID: String
     public let ready: Bool
     public let controlMode: PhoneControlMode
+    public let displayName: String
 
     public init(
         physicsVersion: UInt16 = FixedTimestep.physicsVersion,
@@ -73,7 +87,8 @@ public struct PKHandshakePacket: Equatable, Hashable, Sendable {
         stageSeed: UInt64,
         stageSlotID: String,
         ready: Bool,
-        controlMode: PhoneControlMode = .touch
+        controlMode: PhoneControlMode = .touch,
+        displayName: String = ""
     ) {
         self.physicsVersion = physicsVersion
         self.slot = slot
@@ -82,6 +97,7 @@ public struct PKHandshakePacket: Equatable, Hashable, Sendable {
         self.stageSlotID = stageSlotID
         self.ready = ready
         self.controlMode = controlMode
+        self.displayName = displayName
     }
 }
 
@@ -142,6 +158,10 @@ public enum PKPacket: Equatable, Sendable {
         case rematchRequest = 6
         case forfeit = 7
         case startRace = 8
+        case stateSnapshot = 9
+        case guestInput = 10
+        case startAck = 11
+        case matchFinalResult = 12
     }
 
     case handshake(PKHandshakePacket)
@@ -152,6 +172,10 @@ public enum PKPacket: Equatable, Sendable {
     case rematchRequest(ready: Bool)
     case forfeit
     case startRace
+    case stateSnapshot(PKStateSnapshotPacket)
+    case guestInput(PKGuestInputPacket)
+    case startAck(sentAtMs: UInt64)
+    case matchFinalResult(PKMatchResult)
 
     public func encode() -> Data {
         var writer = BinaryWriter()
@@ -169,6 +193,11 @@ public enum PKPacket: Equatable, Sendable {
             writer.writeUInt16(UInt16(utf8.count))
             writer.writeBytes(utf8)
             writer.writeUInt8(packet.controlMode == .touch ? 0 : 1)
+            if !packet.displayName.isEmpty {
+                let nameBytes = PKHandshakePacket.truncatedDisplayNameBytes(packet.displayName)
+                writer.writeUInt8(UInt8(nameBytes.count))
+                writer.writeBytes(nameBytes)
+            }
 
         case let .inputBundle(bundle):
             writer.writeUInt8(PacketType.inputBundle.rawValue)
@@ -205,6 +234,22 @@ public enum PKPacket: Equatable, Sendable {
 
         case .startRace:
             writer.writeUInt8(PacketType.startRace.rawValue)
+
+        case let .stateSnapshot(snapshot):
+            writer.writeUInt8(PacketType.stateSnapshot.rawValue)
+            PKAuthoritativeCodec.encodeSnapshot(snapshot, into: &writer)
+
+        case let .guestInput(guestInput):
+            writer.writeUInt8(PacketType.guestInput.rawValue)
+            PKAuthoritativeCodec.encodeGuestInput(guestInput, into: &writer)
+
+        case let .startAck(sentAtMs):
+            writer.writeUInt8(PacketType.startAck.rawValue)
+            writer.writeUInt64(sentAtMs)
+
+        case let .matchFinalResult(result):
+            writer.writeUInt8(PacketType.matchFinalResult.rawValue)
+            PKAuthoritativeCodec.encodeMatchResult(result, into: &writer)
         }
 
         return Data(writer.bytes)
@@ -240,13 +285,27 @@ public enum PKPacket: Equatable, Sendable {
                 return nil
             }
             let controlMode: PhoneControlMode
+            let displayName: String
             if reader.isAtEnd {
                 controlMode = .touch
+                displayName = ""
             } else {
                 guard let rawControlMode = reader.readUInt8(), rawControlMode <= 1 else {
                     return nil
                 }
                 controlMode = rawControlMode == 0 ? .touch : .tilt
+                if reader.isAtEnd {
+                    displayName = ""
+                } else {
+                    guard let nameLen = reader.readUInt8(),
+                          Int(nameLen) <= PKHandshakePacket.maxDisplayNameBytes,
+                          let nameBytes = reader.readBytes(Int(nameLen)),
+                          let decodedName = String(bytes: nameBytes, encoding: .utf8)
+                    else {
+                        return nil
+                    }
+                    displayName = decodedName
+                }
             }
             let winMode: PKWinMode = rawWinMode == 0 ? .driftScore30s : .timeTrial
             packet = .handshake(
@@ -257,7 +316,8 @@ public enum PKPacket: Equatable, Sendable {
                     stageSeed: stageSeed,
                     stageSlotID: stageSlotID,
                     ready: rawReady == 1,
-                    controlMode: controlMode
+                    controlMode: controlMode,
+                    displayName: displayName
                 )
             )
 
@@ -322,6 +382,22 @@ public enum PKPacket: Equatable, Sendable {
 
         case .startRace:
             packet = .startRace
+
+        case .stateSnapshot:
+            guard let snapshot = PKAuthoritativeCodec.decodeSnapshot(from: &reader) else { return nil }
+            packet = .stateSnapshot(snapshot)
+
+        case .guestInput:
+            guard let guestInput = PKAuthoritativeCodec.decodeGuestInput(from: &reader) else { return nil }
+            packet = .guestInput(guestInput)
+
+        case .startAck:
+            guard let sentAtMs = reader.readUInt64() else { return nil }
+            packet = .startAck(sentAtMs: sentAtMs)
+
+        case .matchFinalResult:
+            guard let result = PKAuthoritativeCodec.decodeMatchResult(from: &reader) else { return nil }
+            packet = .matchFinalResult(result)
         }
 
         // Reject packets with unexpected trailing bytes.
@@ -386,7 +462,7 @@ public enum PKRoomCode {
 
 // MARK: - Compact Little-Endian Binary Helpers
 
-private struct BinaryWriter {
+struct BinaryWriter {
     var bytes: [UInt8] = []
 
     mutating func writeUInt8(_ value: UInt8) {
@@ -405,6 +481,10 @@ private struct BinaryWriter {
         bytes.append(UInt8((value >> 24) & 0xFF))
     }
 
+    mutating func writeFloat32(_ value: Float) {
+        writeUInt32(value.bitPattern)
+    }
+
     mutating func writeUInt64(_ value: UInt64) {
         for shift in stride(from: 0, to: 64, by: 8) {
             bytes.append(UInt8((value >> shift) & 0xFF))
@@ -416,7 +496,7 @@ private struct BinaryWriter {
     }
 }
 
-private struct BinaryReader {
+struct BinaryReader {
     let bytes: [UInt8]
     var offset: Int = 0
 
@@ -447,6 +527,12 @@ private struct BinaryReader {
             | (UInt32(bytes[offset + 3]) << 24)
         offset += 4
         return value
+    }
+
+    mutating func readFloat32() -> Float? {
+        guard let bits = readUInt32() else { return nil }
+        let value = Float(bitPattern: bits)
+        return value.isFinite ? value : nil
     }
 
     mutating func readUInt64() -> UInt64? {

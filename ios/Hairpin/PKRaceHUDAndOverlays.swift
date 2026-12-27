@@ -1,5 +1,6 @@
 import HairpinKit
 import SwiftUI
+import UIKit
 
 /// Landscape top HUD for 1v1 real-time PK:
 /// - Top-left: exit room button + camera mode toggle
@@ -11,6 +12,8 @@ struct PKTopHUD: View {
     let localEngine: RunEngine
     let opponentEngine: RunEngine
     let opponentName: String
+    let opponentPhoto: UIImage?
+    let transportKind: PKTransportKind?
     let rttMs: Double?
     let connectionQuality: PKConnectionQuality
     let cameraMode: RemoteCameraMode
@@ -106,9 +109,12 @@ struct PKTopHUD: View {
                 Divider().frame(height: 14).overlay(Color.white.opacity(0.24))
 
                 HStack(spacing: 4) {
-                    Text(opponentName.first.map { String($0).uppercased() } ?? "P")
-                        .font(.system(size: 11.5, weight: .black, design: .rounded))
-                        .foregroundStyle(palette.accentCyan.opacity(0.85))
+                    PKPlayerAvatar(
+                        photo: opponentPhoto,
+                        initial: PKPlayerAvatar.initial(of: opponentName, fallback: "P"),
+                        tint: palette.accentCyan,
+                        size: 18
+                    )
                     Text(metricString(for: opponentEngine))
                         .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
                         .monospacedDigit()
@@ -121,9 +127,14 @@ struct PKTopHUD: View {
     private var rttBadgeCapsule: some View {
         let color = rttColor
         return PhoneGlassCapsule(forceDarkSurface: true, strokeColor: color.opacity(0.65)) {
-            Image(systemName: "wifi")
+            Image(systemName: transportKind == .lan ? "dot.radiowaves.left.and.right" : "wifi")
                 .font(.system(size: 10.5, weight: .bold))
                 .foregroundStyle(color)
+            if transportKind == .lan {
+                Text("LAN")
+                    .font(.system(size: 10, weight: .black, design: .rounded))
+                    .foregroundStyle(color)
+            }
             if let rttMs {
                 Text("\(Int(rttMs.rounded()))ms")
                     .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
@@ -212,9 +223,9 @@ struct PKResultOverlay: View {
     let opponentForfeited: Bool
     let localSlot: PKPlayerSlot
     let opponentName: String
-    let rollbackCount: Int
-    let maxRollbackDepth: Int
-    let desyncCount: Int
+    let localDisplayName: String
+    let localPhoto: UIImage?
+    let opponentPhoto: UIImage?
     let localRematchReady: Bool
     let remoteRematchReady: Bool
     let isOpponentDisconnected: Bool
@@ -285,9 +296,17 @@ struct PKResultOverlay: View {
                         // Side-by-side bare scores matching Prototype 04 `pk-result`
                         HStack(alignment: .firstTextBaseline, spacing: 24) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("pk_you_label")
-                                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.72))
+                                HStack(spacing: 5) {
+                                    PKPlayerAvatar(
+                                        photo: localPhoto,
+                                        initial: PKPlayerAvatar.initial(of: localDisplayName, fallback: "Y"),
+                                        tint: palette.accentGold,
+                                        size: 18
+                                    )
+                                    Text("pk_you_label")
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white.opacity(0.72))
+                                }
                                 Text(
                                     result.winMode == .driftScore30s
                                         ? localScore.formatted(.number.grouping(.automatic))
@@ -299,10 +318,18 @@ struct PKResultOverlay: View {
                             }
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(opponentName)
-                                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                                    .foregroundStyle(palette.accentCyan.opacity(0.85))
-                                    .lineLimit(1)
+                                HStack(spacing: 5) {
+                                    PKPlayerAvatar(
+                                        photo: opponentPhoto,
+                                        initial: PKPlayerAvatar.initial(of: opponentName, fallback: "P"),
+                                        tint: palette.accentCyan,
+                                        size: 18
+                                    )
+                                    Text(opponentName)
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .foregroundStyle(palette.accentCyan.opacity(0.85))
+                                        .lineLimit(1)
+                                }
                                 Text(
                                     result.winMode == .driftScore30s
                                         ? oppScore.formatted(.number.grouping(.automatic))
@@ -338,9 +365,8 @@ struct PKResultOverlay: View {
                             style: .primary(tint: palette.accentGold, iconColor: palette.accentGold),
                             accessibilityKey: "pk_rematch_action",
                             action: {
-                                if !localRematchReady {
-                                    onRematch()
-                                }
+                                // Tapping again while waiting resends the rematch request in case it was lost.
+                                onRematch()
                             }
                         )
                         .opacity(localRematchReady ? 0.5 : 1.0)

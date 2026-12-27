@@ -291,7 +291,7 @@ struct MatchEngineTests {
         var match = MatchEngine(track: shortTrack, winMode: .timeTrial)
 
         // Host drives clean & fast; guest holds handbrake to slow down.
-        for _ in 0..<1200 {
+        for _ in 0..<2200 {
             let events = match.stepFixed(
                 hostInput: SteeringFrame(steering: 0, handbrake: false),
                 guestInput: SteeringFrame(steering: 0, handbrake: true)
@@ -314,8 +314,8 @@ struct MatchEngineTests {
 
     @Test("PKWinMode.timeTrial awards win to higher progress when both cars time out")
     func timeTrialTimeoutHigherProgress() {
-        // Track too long to finish within 180s at maxSpeed (~126 * 180 = 22,680).
-        let longTrack = makeStraightTrack(length: 30_000, finishDistance: 29_000, halfWidth: 36.0)
+        // Track too long to finish within maxTimeTrialDuration at maxSpeed (~126 * 600 = 75,600).
+        let longTrack = makeStraightTrack(length: 82_000, finishDistance: 80_000, halfWidth: 36.0)
         var match = MatchEngine(track: longTrack, winMode: .timeTrial)
 
         // Guest drives full speed; host drags handbrake.

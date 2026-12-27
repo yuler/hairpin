@@ -273,6 +273,36 @@ struct RollbackSessionTests {
         #expect(sawDeferredDesync)
         #expect(host.desyncCount == 2)
     }
+
+    @Test("Room creator intent always gets host seat; collision tie-breaks deterministically")
+    func hostIntentAndSlotCollisionResolution() {
+        #expect(PKPlayerSlot.initialSlot(isHostIntent: true) == .host)
+        #expect(PKPlayerSlot.initialSlot(isHostIntent: false) == .guest)
+
+        // When both peers collide on the same seat, lexicographically smaller player ID wins host.
+        let seatA = PKPlayerSlot.resolveSlotCollision(
+            localPlayerID: "G:100",
+            remotePlayerID: "G:900",
+            fallbackHostIntent: false
+        )
+        let seatB = PKPlayerSlot.resolveSlotCollision(
+            localPlayerID: "G:900",
+            remotePlayerID: "G:100",
+            fallbackHostIntent: true
+        )
+        #expect(seatA == .host)
+        #expect(seatB == .guest)
+        #expect(seatA != seatB)
+
+        // Identical IDs fall back to local host intent.
+        #expect(
+            PKPlayerSlot.resolveSlotCollision(
+                localPlayerID: "G:same",
+                remotePlayerID: "G:same",
+                fallbackHostIntent: true
+            ) == .host
+        )
+    }
 }
 
 private struct RollbackTestRNG: RandomNumberGenerator {

@@ -98,7 +98,8 @@ struct CompanionCampaignSection: View {
             }
             .buttonStyle(.plain)
 
-            // 5-Chapter Pills
+            // 10-Chapter Pills (horizontally scrollable)
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(CampaignChapter.allCases) { chapter in
                     let isSelected = chapter == selectedChapter
@@ -111,7 +112,7 @@ struct CompanionCampaignSection: View {
                             .foregroundStyle(
                                 isSelected ? Color.black : (isUnlocked ? palette.primaryText : palette.secondaryText)
                             )
-                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 12)
                             .padding(.vertical, 7)
                             .background(
                                 isSelected ? palette.accentCyan : palette.cardBg,
@@ -126,6 +127,7 @@ struct CompanionCampaignSection: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
             }
 
             // Chapter header + featured chapter mechanic tags

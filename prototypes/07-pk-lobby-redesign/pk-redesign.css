@@ -1,0 +1,847 @@
+/* Hairpin · 07 Friend PK Lobby Redesign (Liquid Glass, Dark + Light adaptive) */
+
+.pk-card {
+  position: relative;
+  border-radius: 22px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ph-card) 86%, transparent);
+  border: 1px solid var(--ph-stroke);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body.light .pk-card {
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+/* Room code card header with external "换一个" button */
+.pk-room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pk-room-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ph-dim);
+  letter-spacing: 0.01em;
+}
+
+.pk-room-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pk-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ph-fg) 16%, transparent);
+  color: var(--ph-fg);
+  flex-shrink: 0;
+}
+
+.pk-icon-btn.cyan {
+  background: color-mix(in srgb, var(--ph-cyan) 18%, transparent);
+  border-color: color-mix(in srgb, var(--ph-cyan) 52%, transparent);
+  color: var(--ph-cyan);
+}
+
+.pk-icon-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pk-code-lg {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.pk-code-lg span {
+  width: 58px;
+  height: 66px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: 900;
+  background: color-mix(in srgb, var(--ph-fg) 7%, transparent);
+  border: 1.2px solid color-mix(in srgb, var(--ph-fg) 15%, transparent);
+  color: var(--ph-fg);
+}
+
+.pk-code-lg span.fresh {
+  border-color: color-mix(in srgb, var(--ph-cyan) 75%, transparent);
+  background: color-mix(in srgb, var(--ph-cyan) 14%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ph-cyan) 22%, transparent);
+}
+
+.pk-code-lg span.empty {
+  color: color-mix(in srgb, var(--ph-dim) 55%, transparent);
+}
+
+.pk-code-lg span.cur {
+  border-color: var(--ph-cyan);
+  border-width: 1.8px;
+}
+
+.pk-toast-pill {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ph-cyan);
+  background: color-mix(in srgb, var(--ph-cyan) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ph-cyan) 36%, transparent);
+}
+
+/* Dedicated LARGE Track & Mode Entry Card */
+.pk-stage-entry {
+  position: relative;
+  border-radius: 22px;
+  padding: 15px 16px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--ph-cyan) 14%, var(--ph-card)) 0%,
+    color-mix(in srgb, var(--ph-card) 92%, transparent) 100%
+  );
+  border: 1.5px solid color-mix(in srgb, var(--ph-cyan) 44%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-stage-entry.gold {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--ph-gold) 16%, var(--ph-card)) 0%,
+    color-mix(in srgb, var(--ph-card) 92%, transparent) 100%
+  );
+  border-color: color-mix(in srgb, var(--ph-gold) 48%, transparent);
+}
+
+.pk-stage-entry.locked {
+  background: color-mix(in srgb, var(--ph-card) 88%, transparent);
+  border: 1.2px solid var(--ph-stroke);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.light .pk-stage-entry {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(2, 132, 199, 0.08);
+}
+
+body.light .pk-stage-entry.gold {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(217, 119, 6, 0.09);
+}
+
+.pk-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pk-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--ph-cyan) 20%, transparent);
+  color: var(--ph-cyan);
+  border: 1px solid color-mix(in srgb, var(--ph-cyan) 48%, transparent);
+}
+
+.pk-mode-badge.gold {
+  background: color-mix(in srgb, var(--ph-gold) 20%, transparent);
+  color: var(--ph-gold);
+  border-color: color-mix(in srgb, var(--ph-gold) 52%, transparent);
+}
+
+.pk-mode-badge svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pk-rule-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ph-dim);
+}
+
+.pk-stage-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Miniature track preview box (matches MiniTrackView.swift) */
+.pk-minimap-box {
+  position: relative;
+  height: 78px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--ph-fg) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ph-fg) 10%, transparent);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.light .pk-minimap-box {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+.pk-minimap-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pk-minimap-legend {
+  position: absolute;
+  right: 9px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ph-dim);
+}
+
+.pk-minimap-legend i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+
+.pk-stage-title {
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ph-fg);
+  line-height: 1.2;
+}
+
+.pk-stage-sub {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ph-dim);
+}
+
+.pk-change-cta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--ph-cyan);
+  color: #08121a;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--ph-cyan) 32%, transparent);
+}
+
+body.light .pk-change-cta {
+  color: #ffffff;
+}
+
+.pk-change-cta.gold {
+  background: var(--ph-gold);
+  color: #161106;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--ph-gold) 32%, transparent);
+}
+
+.pk-change-cta svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pk-lock-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  border: 1px solid var(--ph-stroke);
+  color: var(--ph-dim);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pk-lock-pill svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+
+/* Action buttons row */
+.pk-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 10px;
+}
+
+.pk-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pk-pill-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pk-pill-btn.ghost {
+  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  border: 1px solid var(--ph-stroke);
+  color: var(--ph-fg);
+}
+
+.pk-pill-btn.cyan {
+  background: color-mix(in srgb, var(--ph-cyan) 18%, transparent);
+  border: 1.2px solid color-mix(in srgb, var(--ph-cyan) 62%, transparent);
+  color: var(--ph-cyan);
+}
+
+.pk-pill-btn.gold-solid {
+  background: var(--ph-gold);
+  color: #141008;
+  height: 48px;
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ph-gold) 28%, transparent);
+}
+
+.pk-pill-btn.disabled {
+  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  border: 1px solid var(--ph-stroke);
+  color: var(--ph-dim);
+  height: 48px;
+  font-size: 14.5px;
+}
+
+/* Player slot rows */
+.pk-player-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ph-card) 86%, transparent);
+  border: 1px solid var(--ph-stroke);
+}
+
+.pk-player-row.dim {
+  opacity: 0.72;
+}
+
+.pk-av {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.pk-av.gold {
+  background: color-mix(in srgb, var(--ph-gold) 20%, transparent);
+  border: 1.2px solid color-mix(in srgb, var(--ph-gold) 58%, transparent);
+  color: var(--ph-gold);
+}
+
+.pk-av.cyan {
+  background: color-mix(in srgb, var(--ph-cyan) 20%, transparent);
+  border: 1.2px solid color-mix(in srgb, var(--ph-cyan) 58%, transparent);
+  color: var(--ph-cyan);
+}
+
+.pk-av.muted {
+  background: color-mix(in srgb, var(--ph-fg) 9%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--ph-fg) 24%, transparent);
+  color: var(--ph-dim);
+}
+
+.pk-host-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--ph-gold) 18%, transparent);
+  color: var(--ph-gold);
+  border: 1px solid color-mix(in srgb, var(--ph-gold) 44%, transparent);
+  vertical-align: middle;
+}
+
+.pk-ready-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ph-green);
+  background: color-mix(in srgb, var(--ph-green) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ph-green) 44%, transparent);
+}
+
+.pk-dot-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ph-green);
+  box-shadow: 0 0 8px var(--ph-green);
+}
+
+/* ===== Large ~88% Track & Mode Picker Sheet ===== */
+.pk-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(4px);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+body.light .pk-sheet-backdrop {
+  background: rgba(15, 23, 42, 0.34);
+}
+
+.pk-sheet {
+  height: 89%;
+  border-radius: 28px 28px 0 0;
+  background: #111318;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+body.light .pk-sheet {
+  background: #f7f7f5;
+  border-top-color: rgba(0, 0, 0, 0.10);
+  box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.16);
+}
+
+.pk-sheet-grabber {
+  width: 40px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ph-fg) 26%, transparent);
+  margin: 9px auto 4px;
+  flex-shrink: 0;
+}
+
+.pk-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 18px 10px;
+  flex-shrink: 0;
+}
+
+.pk-sheet-title {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ph-fg);
+}
+
+.pk-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pk-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.pk-sec-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ph-dim);
+}
+
+.pk-sec-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--ph-dim) 80%, transparent);
+}
+
+/* Two LARGE visual mode cards */
+.pk-mode-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pk-mode-opt {
+  position: relative;
+  border-radius: 18px;
+  padding: 13px 12px;
+  background: color-mix(in srgb, var(--ph-card) 86%, transparent);
+  border: 1.5px solid var(--ph-stroke);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pk-mode-opt.active-cyan {
+  background: color-mix(in srgb, var(--ph-cyan) 15%, var(--ph-card));
+  border-color: var(--ph-cyan);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ph-cyan) 30%, transparent), 0 6px 16px color-mix(in srgb, var(--ph-cyan) 16%, transparent);
+}
+
+.pk-mode-opt.active-gold {
+  background: color-mix(in srgb, var(--ph-gold) 15%, var(--ph-card));
+  border-color: var(--ph-gold);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ph-gold) 30%, transparent), 0 6px 16px color-mix(in srgb, var(--ph-gold) 16%, transparent);
+}
+
+.pk-mode-opt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pk-mode-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  color: var(--ph-dim);
+}
+
+.pk-mode-opt.active-cyan .pk-mode-ico {
+  background: color-mix(in srgb, var(--ph-cyan) 22%, transparent);
+  color: var(--ph-cyan);
+}
+
+.pk-mode-opt.active-gold .pk-mode-ico {
+  background: color-mix(in srgb, var(--ph-gold) 22%, transparent);
+  color: var(--ph-gold);
+}
+
+.pk-mode-ico svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pk-check-ring {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--ph-fg) 22%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pk-check-ring.on-cyan {
+  background: var(--ph-cyan);
+  border-color: var(--ph-cyan);
+  color: #06121a;
+}
+
+body.light .pk-check-ring.on-cyan {
+  color: #ffffff;
+}
+
+.pk-check-ring.on-gold {
+  background: var(--ph-gold);
+  border-color: var(--ph-gold);
+  color: #161006;
+}
+
+.pk-check-ring svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pk-mode-name {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ph-fg);
+}
+
+.pk-mode-desc {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ph-dim);
+  line-height: 1.3;
+}
+
+/* Vertical large track cards (Score Attack 30s) */
+.pk-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-track-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ph-card) 86%, transparent);
+  border: 1.4px solid var(--ph-stroke);
+}
+
+.pk-track-row.selected {
+  background: color-mix(in srgb, var(--ph-cyan) 14%, var(--ph-card));
+  border-color: var(--ph-cyan);
+}
+
+.pk-track-badge {
+  min-width: 46px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  color: var(--ph-fg);
+  flex-shrink: 0;
+}
+
+.pk-track-badge.daily {
+  background: color-mix(in srgb, var(--ph-cyan) 22%, transparent);
+  color: var(--ph-cyan);
+  border: 1px solid color-mix(in srgb, var(--ph-cyan) 48%, transparent);
+}
+
+.pk-track-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pk-track-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ph-fg);
+  line-height: 1.25;
+}
+
+.pk-track-meta {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ph-dim);
+}
+
+/* 2-column large campaign cards (Time Trial L1-L10) */
+.pk-level-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.pk-level-card {
+  border-radius: 16px;
+  padding: 11px 12px;
+  background: color-mix(in srgb, var(--ph-card) 86%, transparent);
+  border: 1.4px solid var(--ph-stroke);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pk-level-card.selected {
+  background: color-mix(in srgb, var(--ph-gold) 15%, var(--ph-card));
+  border-color: var(--ph-gold);
+}
+
+.pk-level-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pk-level-tag {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ph-gold);
+}
+
+.pk-level-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ph-fg);
+}
+
+.pk-level-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ph-dim);
+}
+
+/* Sticky bottom confirm footer */
+.pk-sheet-footer {
+  padding: 12px 16px 26px;
+  border-top: 1px solid var(--ph-stroke);
+  background: color-mix(in srgb, var(--ph-bg) 92%, transparent);
+  flex-shrink: 0;
+}
+
+.pk-confirm-btn {
+  width: 100%;
+  height: 48px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 900;
+  background: var(--ph-cyan);
+  color: #06121a;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ph-cyan) 28%, transparent);
+}
+
+body.light .pk-confirm-btn {
+  color: #ffffff;
+}
+
+.pk-confirm-btn.gold {
+  background: var(--ph-gold);
+  color: #161006;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ph-gold) 28%, transparent);
+}
+
+.pk-confirm-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 3x4 Liquid Glass Numeric Keypad (pk-join / 03c) */
+.pk-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding-bottom: 6px;
+}
+
+.pk-keypad span {
+  height: 52px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ph-fg);
+  background: color-mix(in srgb, var(--ph-fg) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ph-fg) 16%, transparent);
+}
+
+.pk-keypad span.del {
+  font-size: 18px;
+  background: color-mix(in srgb, var(--ph-fg) 6%, transparent);
+}
+
+.pk-keypad span.blank {
+  background: transparent;
+  border-color: transparent;
+}

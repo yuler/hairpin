@@ -8,6 +8,7 @@ struct ReadyView: View {
     let rollMaxDegrees: Double
     let rollMonitor: WristRollMonitor
     let slot: TrackSlot
+    let scoreAttackDurationMinutes: Int
     let onBack: () -> Void
     let onLaunch: (Double) -> Void
 
@@ -22,6 +23,7 @@ struct ReadyView: View {
         rollMaxDegrees: Double,
         rollMonitor: WristRollMonitor,
         slot: TrackSlot,
+        scoreAttackDurationMinutes: Int = HairpinPreferences.defaultScoreAttackDurationMinutes,
         onBack: @escaping () -> Void,
         onLaunch: @escaping (Double) -> Void
     ) {
@@ -29,6 +31,7 @@ struct ReadyView: View {
         self.rollMaxDegrees = rollMaxDegrees
         self.rollMonitor = rollMonitor
         self.slot = slot
+        self.scoreAttackDurationMinutes = scoreAttackDurationMinutes
         self.onBack = onBack
         self.onLaunch = onLaunch
         self._rollFilter = State(initialValue: RollSteeringFilter(maxRollDegrees: rollMaxDegrees))
@@ -47,7 +50,7 @@ struct ReadyView: View {
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(mode == .crown ? palette.cyan : palette.gold)
                     Spacer()
-                    Text(slot.isCampaign ? "TIME TRIAL" : (mode == .crown ? "30.0s" : "±\(rollDegreesInt)°"))
+                    Text(slot.isCampaign ? "TIME TRIAL" : (mode == .crown ? "\(scoreAttackDurationMinutes):00" : "±\(rollDegreesInt)°"))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.dim)

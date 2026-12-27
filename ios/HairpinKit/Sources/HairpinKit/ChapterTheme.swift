@@ -15,7 +15,7 @@ public struct RGBAColor: Sendable, Equatable, Codable {
     }
 }
 
-/// Visual mountain-pass palette for each of the 5 Campaign chapters.
+/// Visual mountain-pass palette for each of the 10 Campaign chapters.
 public struct ChapterTheme: Sendable, Equatable, Codable {
     public let chapter: CampaignChapter
     /// Off-road mountain-pass environment backdrop behind the road.
@@ -84,6 +84,51 @@ public struct ChapterTheme: Sendable, Equatable, Codable {
                 asphalt: RGBAColor(r: 0.065, g: 0.105, b: 0.16),
                 rail: RGBAColor(r: 0.86, g: 0.96, b: 1.00, a: 0.94),
                 accent: RGBAColor(r: 0.49, g: 0.89, b: 1.00)
+            )
+        case .volcano:
+            // Ch 6: Ember Caldera (volcanic charcoal off-road, obsidian asphalt, molten orange rails, ember gold accent)
+            return ChapterTheme(
+                chapter: .volcano,
+                background: RGBAColor(r: 0.095, g: 0.035, b: 0.015),
+                asphalt: RGBAColor(r: 0.13, g: 0.06, b: 0.04),
+                rail: RGBAColor(r: 1.00, g: 0.54, b: 0.18, a: 0.92),
+                accent: RGBAColor(r: 1.00, g: 0.45, b: 0.12)
+            )
+        case .glacier:
+            // Ch 7: Glacier Ridge (deep teal-arctic off-road, glacier-slate asphalt, frost-mint rails, cyan-teal accent)
+            return ChapterTheme(
+                chapter: .glacier,
+                background: RGBAColor(r: 0.015, g: 0.075, b: 0.095),
+                asphalt: RGBAColor(r: 0.045, g: 0.11, b: 0.135),
+                rail: RGBAColor(r: 0.68, g: 0.97, b: 0.95, a: 0.92),
+                accent: RGBAColor(r: 0.20, g: 0.90, b: 0.85)
+            )
+        case .eclipse:
+            // Ch 8: Eclipse Cliff (deep violet-obsidian off-road, plum-charcoal asphalt, orchid-violet rails)
+            return ChapterTheme(
+                chapter: .eclipse,
+                background: RGBAColor(r: 0.055, g: 0.025, b: 0.09),
+                asphalt: RGBAColor(r: 0.085, g: 0.05, b: 0.125),
+                rail: RGBAColor(r: 0.82, g: 0.62, b: 1.00, a: 0.92),
+                accent: RGBAColor(r: 0.72, g: 0.46, b: 1.00)
+            )
+        case .tempest:
+            // Ch 9: Tempest Spire (storm-emerald pine off-road, wet dark-jade asphalt, neon-jade rails)
+            return ChapterTheme(
+                chapter: .tempest,
+                background: RGBAColor(r: 0.018, g: 0.068, b: 0.048),
+                asphalt: RGBAColor(r: 0.045, g: 0.10, b: 0.075),
+                rail: RGBAColor(r: 0.44, g: 0.96, b: 0.68, a: 0.92),
+                accent: RGBAColor(r: 0.22, g: 0.92, b: 0.56)
+            )
+        case .zenith:
+            // Ch 10: Apex Zenith (obsidian-gold summit off-road, jet asphalt, championship gold rails)
+            return ChapterTheme(
+                chapter: .zenith,
+                background: RGBAColor(r: 0.06, g: 0.05, b: 0.02),
+                asphalt: RGBAColor(r: 0.085, g: 0.075, b: 0.045),
+                rail: RGBAColor(r: 1.00, g: 0.85, b: 0.32, a: 0.96),
+                accent: RGBAColor(r: 1.00, g: 0.80, b: 0.20)
             )
         }
     }

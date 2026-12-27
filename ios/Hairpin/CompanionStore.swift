@@ -17,10 +17,10 @@ enum RemoteCameraMode: String, Codable, CaseIterable, Sendable {
 @Observable
 final class CompanionStore {
     private static let preferencesKey = "hairpin.ios.preferences.v1"
-    private static let recordsKey = "hairpin.ios.records.v1"
-    private static let remoteRecordsKey = "hairpin.ios.remoteRecords.v1"
-    private static let personalBestsKey = "hairpin.ios.personalBests.v1"
-    private static let campaignProgressKey = "hairpin.ios.campaignProgress.v1"
+    private static let recordsKey = "hairpin.ios.records.v2"
+    private static let remoteRecordsKey = "hairpin.ios.remoteRecords.v2"
+    private static let personalBestsKey = "hairpin.ios.personalBests.v2"
+    private static let campaignProgressKey = "hairpin.ios.campaignProgress.v2"
     private static let remoteCameraModeKey = "hairpin.ios.remoteCameraMode.v1"
 
     private(set) var preferences: HairpinPreferences
@@ -37,6 +37,8 @@ final class CompanionStore {
     var controlMode: ControlMode { preferences.controlMode }
     var phoneControlMode: PhoneControlMode { preferences.phoneControlMode }
     var autoTriggerNitro: Bool { preferences.autoTriggerNitro }
+    var showMiniMap: Bool { preferences.showMiniMap }
+    var scoreAttackDurationMinutes: Int { preferences.scoreAttackDurationMinutes }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.preferencesKey),
@@ -238,6 +240,21 @@ final class CompanionStore {
     func setAutoTriggerNitro(_ enabled: Bool) {
         guard preferences.autoTriggerNitro != enabled else { return }
         preferences.autoTriggerNitro = enabled
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setShowMiniMap(_ enabled: Bool) {
+        guard preferences.showMiniMap != enabled else { return }
+        preferences.showMiniMap = enabled
+        preferences.updatedAt = Date().timeIntervalSince1970
+        persistPreferences()
+    }
+
+    func setScoreAttackDurationMinutes(_ minutes: Int) {
+        let clamped = HairpinPreferences.clampedScoreAttackDurationMinutes(minutes)
+        guard preferences.scoreAttackDurationMinutes != clamped else { return }
+        preferences.scoreAttackDurationMinutes = clamped
         preferences.updatedAt = Date().timeIntervalSince1970
         persistPreferences()
     }

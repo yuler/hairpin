@@ -1,9 +1,8 @@
-import GameKit
 import HairpinKit
 import SwiftUI
 import UIKit
 
-/// Game Center lobby. TestFlight reports live in PKDiagnostics.swift.
+/// Unified LAN + Relay 1v1 PK lobby (zero Game Center login requirement).
 struct PKLobbyView: View {
     private enum Screen {
         case menu
@@ -17,7 +16,7 @@ struct PKLobbyView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var matchManager = GameCenterMatchManager()
+    @State private var matchManager = PKMatchManager()
     @State private var screen: Screen
     @State private var hostRoomCode: String = PKRoomCode.generate()
     @State private var joinRoomCode: String
@@ -27,6 +26,8 @@ struct PKLobbyView: View {
     @State private var didCopyInvite: Bool = false
     @State private var showStageConfigSheet: Bool = false
     @State private var showVersionMismatchAlert: Bool = false
+    @State private var showEditNameAlert: Bool = false
+    @State private var draftNickname: String = ""
     @State private var activePKMatch: PKMatchLaunchConfig?
     @State private var showDiagnostics = false
 
@@ -63,6 +64,10 @@ struct PKLobbyView: View {
         return nil
     }
 
+    private var displayedHostCode: String {
+        !matchManager.activeRoomCode.isEmpty ? matchManager.activeRoomCode : hostRoomCode
+    }
+
     private var navigationTitleText: String {
         if let config = readyConfig {
             return String(localized: "pk_ready_nav_title \(config.roomCode)")
@@ -76,10 +81,11 @@ struct PKLobbyView: View {
     }
 
     private var localAvatarInitial: String {
-        if case .authenticated(let name) = matchManager.authState, let first = name.first {
-            return String(first).uppercased()
-        }
-        return "Y"
+        PKPlayerAvatar.initial(of: matchManager.localDisplayName, fallback: "D")
+    }
+
+    private var showsBackChevron: Bool {
+        screen != .menu && readyConfig == nil
     }
 
     var body: some View {
@@ -87,16 +93,19 @@ struct PKLobbyView: View {
             PhoneLiquidGlassBackdrop(isDark: isDark)
 
             VStack(spacing: 14) {
-                if !matchManager.authState.isAuthenticated {
-                    gcNoticeBanner
-                } else if case .failed(let message) = matchManager.phase {
-                    errorBanner(message: message)
+                if case .failed(let message) = matchManager.phase {
+                    PKLobbyErrorBanner(message: message, isDark: isDark, palette: palette) {
+                        retryAfterError()
+                    }
                 }
 
                 if let config = readyConfig {
                     PKReadyRoomContent(
                         config: config,
                         localAvatarInitial: localAvatarInitial,
+                        localDisplayName: matchManager.localDisplayName,
+                        localPhoto: nil,
+                        opponentPhoto: nil,
                         localControlMode: store.phoneControlMode,
                         currentRttMs: matchManager.currentRttMs,
                         isDark: isDark,
@@ -106,6 +115,14 @@ struct PKLobbyView: View {
                         }
                     )
                 } else if screen == .menu {
+                    PKLocalIdentityCard(
+                        displayName: matchManager.localDisplayName,
+                        isDark: isDark,
+                        palette: palette
+                    ) {
+                        draftNickname = matchManager.localDisplayName
+                        showEditNameAlert = true
+                    }
                     Spacer()
                     PhoneGlassPillButton(variant: .cyan, isDark: isDark) {
                         screen = .create
@@ -114,9 +131,9 @@ struct PKLobbyView: View {
                     } label: {
                         Label("pk_mode_create_room", systemImage: "plus.circle")
                     }
-                    .disabled(!matchManager.authState.isAuthenticated)
                     PhoneGlassPillButton(variant: .ghost, isDark: isDark) {
                         screen = .join
+                        matchManager.startBrowsingNearby()
                     } label: {
                         Label("pk_mode_join_room", systemImage: "link")
                     }
@@ -133,9 +150,16 @@ struct PKLobbyView: View {
         }
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(screen != .menu && initialJoinCode == nil && readyConfig == nil)
+        .navigationBarBackButtonHidden(showsBackChevron)
         .sheet(isPresented: $showDiagnostics) {
             PKDiagnostics(manager: matchManager)
+        }
+        .alert(Text("pk_edit_nickname"), isPresented: $showEditNameAlert) {
+            TextField(String(localized: "pk_nickname_placeholder"), text: $draftNickname)
+            Button("pk_save_nickname") {
+                matchManager.updateLocalDisplayName(draftNickname)
+            }
+            Button("pk_cancel_waiting", role: .cancel) {}
         }
         .toolbar {
             if PKDiagnostics.isEnabled {
@@ -147,10 +171,10 @@ struct PKLobbyView: View {
                     }
                 }
             }
-            if screen != .menu && initialJoinCode == nil && readyConfig == nil {
+            if showsBackChevron {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        returnToMenu()
+                        returnToMenu(reason: "back")
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 15, weight: .semibold))
@@ -162,20 +186,20 @@ struct PKLobbyView: View {
         }
         .onAppear {
             OrientationLock.lock(.portrait)
-            matchManager.authenticateIfNeeded()
-            resumePendingRequest()
+            if screen == .join {
+                matchManager.startBrowsingNearby()
+                if PKRoomCode.isValid(joinRoomCode) {
+                    startJoinRoom(code: joinRoomCode)
+                }
+            }
         }
         .onChange(of: initialJoinCode) { _, code in
             guard let code, PKRoomCode.isValid(code), activePKMatch == nil, readyConfig == nil else { return }
             matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "invite")
             screen = .join
             joinRoomCode = code
-            resumePendingRequest()
-        }
-        .onChange(of: matchManager.authState) { _, newState in
-            if newState.isAuthenticated {
-                resumePendingRequest()
-            }
+            matchManager.startBrowsingNearby()
+            startJoinRoom(code: code)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -189,12 +213,14 @@ struct PKLobbyView: View {
         }
         .onDisappear {
             if activePKMatch == nil {
+                matchManager.stopBrowsingNearby()
                 matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "leave lobby")
             }
         }
         .onChange(of: matchManager.phase) { _, newPhase in
             switch newPhase {
             case .readyToRace(let config):
+                matchManager.stopBrowsingNearby()
                 activePKMatch = config
             case .versionMismatch:
                 showVersionMismatchAlert = true
@@ -202,24 +228,19 @@ struct PKLobbyView: View {
                 break
             }
         }
-        .sheet(isPresented: $showStageConfigSheet, onDismiss: {
-            if screen == .create, readyConfig == nil, activePKMatch == nil {
-                startHostRoom()
-            }
-        }) {
+        .sheet(isPresented: $showStageConfigSheet) {
             PKStageConfigSheet(
                 selectedWinMode: $selectedWinMode,
                 selectedScoreSlot: $selectedScoreSlot,
                 selectedTimeTrialSlot: $selectedTimeTrialSlot,
                 scoreAttackSlots: scoreAttackSlots,
                 timeTrialSlots: timeTrialSlots,
+                isDark: isDark,
                 palette: palette,
-                onRegenerateCode: {
-                    hostRoomCode = PKRoomCode.generate()
-                    didCopyInvite = false
-                },
                 onApply: {
-                    showStageConfigSheet = false
+                    if screen == .create, readyConfig == nil, activePKMatch == nil {
+                        startHostRoom()
+                    }
                 }
             )
             .preferredColorScheme(isDark ? .dark : .light)
@@ -247,83 +268,93 @@ struct PKLobbyView: View {
         }
     }
 
-
     private var createRoomContent: some View {
         VStack(spacing: 14) {
-            PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 18) {
+            PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 16) {
                 VStack(spacing: 14) {
-                    Text("pk_room_code_label")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.secondaryText)
+                    HStack(spacing: 8) {
+                        Text("pk_room_code_label")
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(palette.secondaryText)
+
+                        Spacer()
+
+                        HStack(spacing: 8) {
+                            PKRoomCardIconButton(
+                                isDark: isDark,
+                                palette: palette,
+                                systemName: "arrow.clockwise",
+                                labelKey: "pk_regenerate_code",
+                                isAccent: false
+                            ) {
+                                hostRoomCode = PKRoomCode.generate()
+                                didCopyInvite = false
+                                startHostRoom()
+                            }
+
+                            PKRoomCardIconButton(
+                                isDark: isDark,
+                                palette: palette,
+                                systemName: didCopyInvite ? "checkmark" : "doc.on.doc",
+                                labelKey: didCopyInvite ? "pk_copied_short" : "pk_copy_short",
+                                isAccent: false
+                            ) {
+                                copyInviteToClipboard()
+                            }
+                            .disabled(!matchManager.isSearching)
+                            .opacity(matchManager.isSearching ? 1 : 0.45)
+
+                            if let shareURL = PKRoomCode.deepLinkURL(for: displayedHostCode) {
+                                ShareLink(
+                                    item: shareURL,
+                                    subject: Text("pk_share_subject"),
+                                    message: Text(shareMessageText)
+                                ) {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(palette.accentCyan)
+                                        .frame(width: 34, height: 34)
+                                        .background(palette.accentCyan.opacity(isDark ? 0.20 : 0.14), in: Circle())
+                                        .overlay(Circle().stroke(palette.accentCyan.opacity(0.55), lineWidth: 1))
+                                }
+                                .accessibilityLabel(Text("pk_share_link"))
+                                .disabled(!matchManager.isSearching)
+                                .opacity(matchManager.isSearching ? 1 : 0.45)
+                            }
+                        }
+                    }
 
                     PKRoomCodeDigitsRow(
-                        code: hostRoomCode,
+                        code: displayedHostCode,
                         activeIndex: nil,
                         isDark: isDark,
                         palette: palette
                     )
-
-                    Button {
-                        showStageConfigSheet = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("\(pkSlotDisplayName(activeStageSlot)) · 1v1 · \(String(localized: "pk_collision_tag"))")
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundStyle(palette.secondaryText)
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(palette.secondaryText.opacity(0.75))
-                        }
-                    }
-                    .buttonStyle(.plain)
                 }
                 .frame(maxWidth: .infinity)
             }
 
-            HStack(spacing: 10) {
-                PhoneGlassPillButton(variant: .ghost, isDark: isDark) {
-                    copyInviteToClipboard()
-                } label: {
-                    Image(systemName: didCopyInvite ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(didCopyInvite ? "pk_copied_short" : "pk_copy_short")
+            PKStageSummaryCard(
+                winMode: selectedWinMode,
+                stageSlot: activeStageSlot,
+                isLocked: false,
+                isDark: isDark,
+                palette: palette,
+                onTapChange: {
+                    showStageConfigSheet = true
                 }
-
-                if let shareURL = PKRoomCode.deepLinkURL(for: hostRoomCode) {
-                    ShareLink(
-                        item: shareURL,
-                        subject: Text("pk_share_subject"),
-                        message: Text(shareMessageText)
-                    ) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 13, weight: .semibold))
-                            Text("pk_share_link")
-                        }
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(isDark ? Color(red: 0.45, green: 0.85, blue: 1.0) : Color(red: 0.02, green: 0.48, blue: 0.76))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(
-                            Color(red: 0.22, green: 0.74, blue: 0.97).opacity(isDark ? 0.20 : 0.16),
-                            in: Capsule()
-                        )
-                        .overlay(
-                            Capsule().stroke(Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.65), lineWidth: 1.2)
-                        )
-                    }
-                }
-            }
-            .disabled(!matchManager.isSearching)
-            .opacity(matchManager.isSearching ? 1 : 0.45)
+            )
 
             if matchManager.isMatching {
                 PKPlayerSlotRow(
                     avatarText: localAvatarInitial,
+                    avatarPhoto: nil,
                     avatarTint: palette.accentGold,
                     isDimmed: false,
-                    title: String(localized: "pk_slot_you_host"),
-                    subtitle: nil,
+                    title: matchManager.localDisplayName,
+                    hostBadge: String(localized: "pk_host_badge"),
+                    selfBadge: String(localized: "pk_slot_you"),
+                    subtitle: String(localized: "pk_host_controls_stage"),
                     trailing: .pulseDot(palette.accentGreen),
                     isDark: isDark,
                     palette: palette
@@ -341,21 +372,43 @@ struct PKLobbyView: View {
                 )
             }
             Spacer(minLength: 8)
+            if matchManager.isMatching {
+                PKCancelWaitingButton(isDark: isDark) {
+                    returnToMenu(reason: "cancel waiting")
+                }
+            }
         }
     }
 
     private var waitingSlotTitle: String {
         if matchManager.phase == .connecting { return String(localized: "pk_connecting") }
         if case .handshaking(let opponent) = matchManager.phase {
-            return String(localized: "pk_handshaking_with \(opponent)")
+            return opponent.isEmpty
+                ? String(localized: "pk_connecting")
+                : String(localized: "pk_handshaking_with \(opponent)")
         }
         return String(localized: "pk_slot_waiting_opponent")
     }
 
-
     private var joinRoomContent: some View {
         let isSearchingJoin = matchManager.isMatching
-        return VStack(spacing: 16) {
+        return VStack(spacing: 14) {
+            if !matchManager.nearbyRooms.isEmpty && !isSearchingJoin {
+                PKNearbyRoomsCard(
+                    rooms: matchManager.nearbyRooms,
+                    isDark: isDark,
+                    palette: palette
+                ) { room in
+                    joinRoomCode = room.roomCode
+                    matchManager.joinNearbyRoom(
+                        room,
+                        winMode: selectedWinMode,
+                        stageSlot: activeStageSlot,
+                        localControlMode: store.phoneControlMode
+                    )
+                }
+            }
+
             PhoneGlassCard(isDark: isDark, cornerRadius: 22, padding: 18) {
                 VStack(spacing: 12) {
                     Text("pk_enter_code_label")
@@ -385,11 +438,17 @@ struct PKLobbyView: View {
                 .frame(maxWidth: .infinity)
             }
 
+            if isSearchingJoin {
+                PKCancelWaitingButton(isDark: isDark) {
+                    cancelJoinWaiting()
+                }
+            }
+
             Spacer(minLength: 4)
 
             PKGlassNumericKeypad(
                 isDark: isDark,
-                isDisabled: isSearchingJoin || !matchManager.authState.isAuthenticated,
+                isDisabled: isSearchingJoin,
                 palette: palette,
                 onDigit: handleJoinDigit,
                 onBackspace: handleJoinBackspace
@@ -397,75 +456,20 @@ struct PKLobbyView: View {
         }
     }
 
-
-    // MARK: - Inline Banners (only shown on GC unauthenticated or error)
-
-    private var gcNoticeBanner: some View {
-        PhoneGlassCard(isDark: isDark, cornerRadius: 16, accentStroke: palette.accentGold.opacity(0.5), padding: 12) {
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(palette.accentGold)
-                    .frame(width: 8, height: 8)
-                Text("pk_gc_signin_required")
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-                    .lineLimit(2)
-                Spacer(minLength: 6)
-                Button {
-                    matchManager.authenticateIfNeeded()
-                } label: {
-                    Text("pk_gc_retry")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.accentCyan)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    private func errorBanner(message: String) -> some View {
-        PhoneGlassCard(isDark: isDark, cornerRadius: 16, accentStroke: palette.accentRed.opacity(0.55), padding: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(palette.accentRed)
-                Text(message)
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.primaryText)
-                    .lineLimit(2)
-                Spacer()
-                Button {
-                    matchManager.resetErrorState()
-                    if screen == .create {
-                        startHostRoom()
-                    } else {
-                        startJoinRoom(code: joinRoomCode)
-                    }
-                } label: {
-                    Text("pk_retry_match")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.accentCyan)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
     // MARK: - Actions & Matchmaking Lifecycle
 
-    private func resumePendingRequest() {
-        guard matchManager.authState.isAuthenticated, matchManager.phase == .idle else { return }
+    private func retryAfterError() {
+        matchManager.resetErrorState()
         if screen == .create {
             startHostRoom()
-        } else if screen == .join, PKRoomCode.isValid(joinRoomCode) {
+        } else {
             startJoinRoom(code: joinRoomCode)
         }
     }
 
     private func startHostRoom() {
-        guard matchManager.authState.isAuthenticated else { return }
-        matchManager.startMatchmaking(
+        matchManager.startHostRoom(
             roomCode: hostRoomCode,
-            isHostIntent: true,
             winMode: selectedWinMode,
             stageSlot: activeStageSlot,
             localControlMode: store.phoneControlMode
@@ -473,20 +477,25 @@ struct PKLobbyView: View {
     }
 
     private func startJoinRoom(code: String) {
-        guard PKRoomCode.isValid(code), matchManager.authState.isAuthenticated else { return }
-        matchManager.startMatchmaking(
-            roomCode: code,
-            isHostIntent: false,
+        guard PKRoomCode.isValid(code) else { return }
+        matchManager.joinByRoomCode(
+            code,
             winMode: selectedWinMode,
             stageSlot: activeStageSlot,
             localControlMode: store.phoneControlMode
         )
     }
 
-    private func returnToMenu() {
-        matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "back")
+    private func returnToMenu(reason: String) {
+        matchManager.stopBrowsingNearby()
+        matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: reason)
         joinRoomCode = ""
         screen = .menu
+    }
+
+    private func cancelJoinWaiting() {
+        matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "cancel waiting")
+        joinRoomCode = ""
     }
 
     private func handleJoinDigit(_ digit: String) {
@@ -504,8 +513,9 @@ struct PKLobbyView: View {
     }
 
     private var shareMessageText: String {
-        let link = PKRoomCode.deepLinkURL(for: hostRoomCode)?.absoluteString ?? "hairpin://pk/\(hostRoomCode)"
-        return String(localized: "pk_invite_clipboard_text \(hostRoomCode) \(link)")
+        let code = displayedHostCode
+        let link = PKRoomCode.deepLinkURL(for: code)?.absoluteString ?? "hairpin://pk/\(code)"
+        return String(localized: "pk_invite_clipboard_text \(code) \(link)")
     }
 
     private func copyInviteToClipboard() {

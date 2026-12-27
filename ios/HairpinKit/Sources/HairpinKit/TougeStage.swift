@@ -108,14 +108,85 @@ public struct TrackProfile: Sendable, Equatable, Codable {
         hairpinAdvanceRange: 128...162,
         sCurveAdvanceRange: 154...186
     )
+
+    /// Sweeping 4→3 lane misty ridge with long flowing bends and fast transitions.
+    public static let mistRidge = TrackProfile(
+        halfWidth: 46.0,
+        laneStages: [4, 3],
+        cornerCount: 16,
+        hairpinProbability: 0.42,
+        forcedHairpinStride: 4,
+        hairpinSwingRange: 98...136,
+        sCurveSwingRange: 68...102,
+        hairpinAdvanceRange: 152...188,
+        sCurveAdvanceRange: 180...226
+    )
+
+    /// Technical 4→3 lane loose-gravel pass mixing medium hairpins and brisk S-bends.
+    public static let gravelPass = TrackProfile(
+        halfWidth: 42.0,
+        laneStages: [4, 3],
+        cornerCount: 17,
+        hairpinProbability: 0.65,
+        forcedHairpinStride: 3,
+        hairpinSwingRange: 106...144,
+        sCurveSwingRange: 68...98,
+        hairpinAdvanceRange: 136...170,
+        sCurveAdvanceRange: 164...204
+    )
+
+    /// Rhythmic 4→3→2 lane double-switchback pass built for continuous pendulum combos.
+    public static let twinSwitchback = TrackProfile(
+        halfWidth: 38.0,
+        laneStages: [4, 3, 2],
+        cornerCount: 18,
+        hairpinProbability: 0.78,
+        forcedHairpinStride: 2,
+        hairpinSwingRange: 116...154,
+        sCurveSwingRange: 72...100,
+        hairpinAdvanceRange: 126...158,
+        sCurveAdvanceRange: 156...192
+    )
+
+    /// High-altitude 3→2 lane frozen ridge with wide slip arcs and tight icy exits.
+    public static let frostCrest = TrackProfile(
+        halfWidth: 34.0,
+        laneStages: [3, 2],
+        cornerCount: 18,
+        hairpinProbability: 0.72,
+        forcedHairpinStride: 3,
+        hairpinSwingRange: 104...142,
+        sCurveSwingRange: 70...104,
+        hairpinAdvanceRange: 132...166,
+        sCurveAdvanceRange: 160...196
+    )
+
+    /// Ultimate 3→2 lane technical night pass with relentless hairpins and narrow guardrails.
+    public static let midnightAbyss = TrackProfile(
+        halfWidth: 32.0,
+        laneStages: [3, 2],
+        cornerCount: 19,
+        hairpinProbability: 0.90,
+        forcedHairpinStride: 2,
+        hairpinSwingRange: 114...156,
+        sCurveSwingRange: 78...108,
+        hairpinAdvanceRange: 122...154,
+        sCurveAdvanceRange: 148...180
+    )
 }
 
-/// Four fixed-seed curated stages offering distinct road widths and corner rhythms.
+/// Nine fixed-seed curated stages (`S1`–`S9`) offering distinct road widths, surfaces, and corner rhythms.
+/// Combined with today's Daily Touge, Drift Score Attack provides 10 playable routes.
 public enum CuratedStage: String, CaseIterable, Sendable, Equatable, Hashable, Codable, Identifiable {
     case warmupFlow = "warmup_flow"
     case classicTouge = "classic_touge"
     case hairpinRush = "hairpin_rush"
     case razorGorge = "razor_gorge"
+    case mistRidge = "mist_ridge"
+    case gravelPass = "gravel_pass"
+    case twinSwitchback = "twin_switchback"
+    case frostCrest = "frost_crest"
+    case midnightAbyss = "midnight_abyss"
 
     public var id: String { rawValue }
 
@@ -126,6 +197,11 @@ public enum CuratedStage: String, CaseIterable, Sendable, Equatable, Hashable, C
         case .classicTouge: return DailySeed(rawValue: 900_202)
         case .hairpinRush: return DailySeed(rawValue: 900_303)
         case .razorGorge: return DailySeed(rawValue: 900_404)
+        case .mistRidge: return DailySeed(rawValue: 900_505)
+        case .gravelPass: return DailySeed(rawValue: 900_606)
+        case .twinSwitchback: return DailySeed(rawValue: 900_707)
+        case .frostCrest: return DailySeed(rawValue: 900_808)
+        case .midnightAbyss: return DailySeed(rawValue: 900_909)
         }
     }
 
@@ -135,16 +211,26 @@ public enum CuratedStage: String, CaseIterable, Sendable, Equatable, Hashable, C
         case .classicTouge: return .classicTouge
         case .hairpinRush: return .hairpinRush
         case .razorGorge: return .razorGorge
+        case .mistRidge: return .mistRidge
+        case .gravelPass: return .gravelPass
+        case .twinSwitchback: return .twinSwitchback
+        case .frostCrest: return .frostCrest
+        case .midnightAbyss: return .midnightAbyss
         }
     }
 
-    /// Compact stage badge shown in the top bar and result header (`S1`–`S4`).
+    /// Compact stage badge shown in the top bar and result header (`S1`–`S9`).
     public var badgeTag: String {
         switch self {
         case .warmupFlow: return "S1"
         case .classicTouge: return "S2"
         case .hairpinRush: return "S3"
         case .razorGorge: return "S4"
+        case .mistRidge: return "S5"
+        case .gravelPass: return "S6"
+        case .twinSwitchback: return "S7"
+        case .frostCrest: return "S8"
+        case .midnightAbyss: return "S9"
         }
     }
 
@@ -155,6 +241,11 @@ public enum CuratedStage: String, CaseIterable, Sendable, Equatable, Hashable, C
         case .classicTouge: return "stage_classic_touge"
         case .hairpinRush: return "stage_hairpin_rush"
         case .razorGorge: return "stage_razor_gorge"
+        case .mistRidge: return "stage_mist_ridge"
+        case .gravelPass: return "stage_gravel_pass"
+        case .twinSwitchback: return "stage_twin_switchback"
+        case .frostCrest: return "stage_frost_crest"
+        case .midnightAbyss: return "stage_midnight_abyss"
         }
     }
 }
@@ -240,28 +331,34 @@ public enum TrackSlot: Sendable, Equatable, Hashable, Codable, Identifiable {
         return allSlots(for: date, calendar: calendar).first { $0.id == slotID }
     }
 
-    /// All 50 campaign slots in ascending order.
+    /// Storage key isolating Drift Score Attack personal bests by `(route × durationMinutes)`.
+    public func scoreAttackStorageKey(durationMinutes: Int) -> String {
+        let clamped = HairpinPreferences.clampedScoreAttackDurationMinutes(durationMinutes)
+        return "\(id)-d\(clamped)m"
+    }
+
+    /// All campaign slots in ascending order.
     public static var campaignSlots: [TrackSlot] {
         (1...CampaignCatalog.totalLevels).map(TrackSlot.campaign)
     }
 
-    /// Score-attack 30s slots: today's Daily Touge followed by all curated stages (S1–S4).
+    /// Score-attack slots: today's Daily Touge followed by all 9 curated stages (S1–S9), 10 routes total.
     public static func scoreAttackSlots(for date: Date, calendar: Calendar = .current) -> [TrackSlot] {
         let daily = TrackSlot.daily(DailySeed.forDate(date, calendar: calendar))
         return [daily] + CuratedStage.allCases.map(TrackSlot.curated)
     }
 
-    /// Default 30s slots order: Daily Touge first, followed by all curated stages (preserved for compatibility).
+    /// Default Score Attack slots order: Daily Touge first, followed by all curated stages (preserved for compatibility).
     public static func allSlots(for date: Date, calendar: Calendar = .current) -> [TrackSlot] {
         scoreAttackSlots(for: date, calendar: calendar)
     }
 
-    public func generateTrack() -> DailyTouge {
+    public func generateTrack(durationSeconds: Double = RunEngine.defaultScoreAttackDuration) -> DailyTouge {
         switch self {
         case .campaign(let levelNumber):
             return CampaignCatalog.generateTrack(for: levelNumber)
         case .daily, .curated:
-            return DailyTouge.generate(seed: seed, profile: profile)
+            return DailyTouge.generate(seed: seed, profile: profile, durationSeconds: durationSeconds)
         }
     }
 }

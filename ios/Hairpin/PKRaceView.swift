@@ -2,7 +2,7 @@ import HairpinKit
 import SwiftUI
 import UIKit
 
-/// Full-screen landscape 1v1 real-time PK race view driven by `PKRaceController` & `GameCenterMatchManager`.
+/// Full-screen landscape 1v1 real-time PK race view driven by `PKRaceController` & `PKMatchManager`.
 /// Locks orientation to `.landscape` on appear and restores `.portrait` on exit.
 struct PKRaceView: View {
     private enum RacePhase: Equatable {
@@ -11,7 +11,7 @@ struct PKRaceView: View {
         case finished
     }
 
-    let matchManager: GameCenterMatchManager
+    let matchManager: PKMatchManager
     let store: CompanionStore
     let onExit: () -> Void
 
@@ -24,30 +24,37 @@ struct PKRaceView: View {
     @State private var showOnboardingHints: Bool = false
     @State private var finalResult: PKMatchResult?
     @State private var opponentForfeited: Bool = false
+    @State private var miniMapData: LiveMiniMapData
 
     init(
         initialConfig: PKMatchLaunchConfig,
-        matchManager: GameCenterMatchManager,
+        matchManager: PKMatchManager,
         store: CompanionStore,
         onExit: @escaping () -> Void
     ) {
         self.matchManager = matchManager
         self.store = store
         self.onExit = onExit
-        self._config = State(initialValue: initialConfig)
-        self._controller = State(
-            initialValue: PKRaceController(
-                config: initialConfig,
-                preferences: store.preferences,
-                cameraMode: store.remoteCameraMode
-            )
+        let ctrl = PKRaceController(
+            config: initialConfig,
+            preferences: store.preferences,
+            cameraMode: store.remoteCameraMode
         )
+        self._config = State(initialValue: initialConfig)
+        self._miniMapData = State(initialValue: ctrl.localEngine.track.makeLiveMiniMapData())
+        self._controller = State(initialValue: ctrl)
     }
 
     private var darkPalette: CompanionPalette { CompanionPalette(isDark: true) }
 
+    private var isSimulationPaused: Bool {
+        phase != .running || matchManager.isDisconnectProtectionActive
+    }
+
     private var touchCaptureMode: RaceTouchCaptureMode {
-        guard phase == .running || phase == .countdown else { return .disabled }
+        guard (phase == .running || phase == .countdown), !matchManager.isDisconnectProtectionActive else {
+            return .disabled
+        }
         return controller.inputSource == .phoneTilt ? .tiltHandbrake : .touchZones
     }
 
@@ -55,7 +62,7 @@ struct PKRaceView: View {
         ZStack {
             darkPalette.bgColor.ignoresSafeArea()
 
-            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: phase != .running)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: isSimulationPaused)) { timeline in
                 let _ = advanceIfRunning(now: timeline.date)
 
                 ZStack {
@@ -63,8 +70,10 @@ struct PKRaceView: View {
                         PKStageRenderer.drawPKStage(
                             context: context,
                             size: size,
-                            matchEngine: controller.session.engine,
-                            localSlot: config.localSlot,
+                            track: controller.track,
+                            winMode: controller.winMode,
+                            localEngine: controller.localEngine,
+                            opponentEngine: controller.opponentEngine,
                             palette: darkPalette,
                             chapterTheme: config.stageSlot.campaignLevel.map { ChapterTheme.theme(for: $0.chapter) },
                             isLocalHandbrakeActive: controller.isHandbrakeActive,
@@ -122,6 +131,8 @@ struct PKRaceView: View {
                             localEngine: controller.localEngine,
                             opponentEngine: controller.opponentEngine,
                             opponentName: config.opponentName,
+                            opponentPhoto: nil,
+                            transportKind: matchManager.activeTransportKind,
                             rttMs: matchManager.currentRttMs,
                             connectionQuality: matchManager.connectionQuality,
                             cameraMode: store.remoteCameraMode,
@@ -155,6 +166,25 @@ struct PKRaceView: View {
                             .padding(.bottom, 12)
                         }
                     }
+
+                    if store.showMiniMap && (phase == .running || phase == .countdown) {
+                        VStack {
+                            HStack {
+                                Spacer()
+                                RaceMiniMapView(
+                                    data: miniMapData,
+                                    playerWorldPosition: controller.localEngine.car.position,
+                                    progress: controller.localEngine.lastQuery.progress,
+                                    isCountdown: phase == .countdown,
+                                    opponentWorldPosition: controller.opponentEngine.car.position
+                                )
+                            }
+                            Spacer()
+                        }
+                        .padding(.top, 56)
+                        .padding(.trailing, 18)
+                        .allowsHitTesting(false)
+                    }
                 }
             }
 
@@ -177,9 +207,9 @@ struct PKRaceView: View {
                     opponentForfeited: opponentForfeited,
                     localSlot: config.localSlot,
                     opponentName: config.opponentName,
-                    rollbackCount: controller.session.rollbackCount,
-                    maxRollbackDepth: controller.session.maxRollbackDepth,
-                    desyncCount: controller.session.desyncCount,
+                    localDisplayName: matchManager.localDisplayName,
+                    localPhoto: nil,
+                    opponentPhoto: nil,
                     localRematchReady: matchManager.localRematchReady,
                     remoteRematchReady: matchManager.remoteRematchReady,
                     isOpponentDisconnected: matchManager.isOpponentDisconnected,
@@ -193,6 +223,11 @@ struct PKRaceView: View {
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(phase == .running ? .hidden : .automatic)
+        .onChange(of: matchManager.isDisconnectProtectionActive) { _, paused in
+            if !paused {
+                controller.lastFrameDate = .now
+            }
+        }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             OrientationLock.lock(.landscape, preferred: .landscapeRight)
@@ -220,7 +255,12 @@ struct PKRaceView: View {
 
             HStack(spacing: 14) {
                 HStack(spacing: 5) {
-                    Circle().fill(Color.white).frame(width: 8, height: 8)
+                    PKPlayerAvatar(
+                        photo: nil,
+                        initial: PKPlayerAvatar.initial(of: matchManager.localDisplayName, fallback: "Y"),
+                        tint: darkPalette.accentGold,
+                        size: 20
+                    )
                     Text("pk_you_label")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
@@ -229,7 +269,12 @@ struct PKRaceView: View {
                     .font(.system(size: 11, weight: .black, design: .monospaced))
                     .foregroundStyle(darkPalette.accentGold)
                 HStack(spacing: 5) {
-                    Circle().fill(darkPalette.accentCyan).frame(width: 8, height: 8)
+                    PKPlayerAvatar(
+                        photo: nil,
+                        initial: PKPlayerAvatar.initial(of: config.opponentName, fallback: "P"),
+                        tint: darkPalette.accentCyan,
+                        size: 20
+                    )
                     Text(config.opponentName)
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(darkPalette.accentCyan)
@@ -246,17 +291,20 @@ struct PKRaceView: View {
     // MARK: - Match Lifecycle & Callbacks
 
     private func advanceIfRunning(now: Date) {
-        guard phase == .running else { return }
+        guard phase == .running, !matchManager.isDisconnectProtectionActive else { return }
         controller.advance(
             to: now,
             cameraMode: store.remoteCameraMode,
             hapticsEnabled: store.preferences.phoneHapticsEnabled,
             autoTriggerNitro: store.autoTriggerNitro,
-            onSendInput: { bundle in
-                matchManager.send(.inputBundle(bundle))
+            onSendSnapshot: { snapshot in
+                matchManager.send(.stateSnapshot(snapshot))
             },
-            onSendChecksum: { tick, value in
-                matchManager.send(.checksum(tick: tick, value: value))
+            onSendGuestInput: { inputPacket in
+                matchManager.send(.guestInput(inputPacket))
+            },
+            onSendFinalResult: { result in
+                matchManager.send(.matchFinalResult(result))
             },
             onFinish: { result in
                 finalResult = result
@@ -278,6 +326,7 @@ struct PKRaceView: View {
         controller.recalibrateInput()
 
         showOnboardingHints = store.preferences.showTouchZoneHints
+        let stepMs = max(300, matchManager.launchCountdownMs / 3)
 
         countdownTask = Task {
             for step in [3, 2, 1] {
@@ -285,7 +334,7 @@ struct PKRaceView: View {
                 await MainActor.run {
                     countdownValue = step
                 }
-                try? await Task.sleep(for: .milliseconds(750))
+                try? await Task.sleep(for: .milliseconds(stepMs))
             }
             guard !Task.isCancelled else { return }
             await MainActor.run {
@@ -311,23 +360,33 @@ struct PKRaceView: View {
     }
 
     private func attachMatchCallbacks() {
-        matchManager.onInputBundle = { bundle in
-            controller.ingestRemoteBundle(bundle) { tick, value in
-                matchManager.send(.checksum(tick: tick, value: value))
-            }
+        matchManager.onStateSnapshot = { snapshot in
+            controller.ingestHostSnapshot(
+                snapshot,
+                hapticsEnabled: store.preferences.phoneHapticsEnabled,
+                onFinish: { result in
+                    finalResult = result
+                    phase = .finished
+                    controller.stopInput()
+                }
+            )
         }
-        matchManager.onChecksum = { tick, value in
-            controller.ingestRemoteChecksum(tick: tick, value: value)
+        matchManager.onGuestInput = { packet in
+            controller.ingestGuestInput(packet)
+        }
+        matchManager.onFinalResult = { result in
+            controller.ingestFinalResult(result) { resolved in
+                finalResult = resolved
+                phase = .finished
+                controller.stopInput()
+            }
         }
         matchManager.onOpponentForfeit = {
             guard phase != .finished else { return }
             opponentForfeited = true
-            finalResult = controller.session.engine.matchResult
+            finalResult = controller.currentMatchResult
             phase = .finished
             controller.stopInput()
-        }
-        matchManager.onOpponentDisconnected = {
-            // Disconnect protection overlay automatically activates via matchManager.isDisconnectProtectionActive.
         }
         matchManager.onRematchStart = { nextConfig in
             config = nextConfig
@@ -336,15 +395,16 @@ struct PKRaceView: View {
                 preferences: store.preferences,
                 cameraMode: store.remoteCameraMode
             )
+            miniMapData = controller.localEngine.track.makeLiveMiniMapData()
             startCountdown()
         }
     }
 
     private func detachMatchCallbacks() {
-        matchManager.onInputBundle = nil
-        matchManager.onChecksum = nil
+        matchManager.onStateSnapshot = nil
+        matchManager.onGuestInput = nil
+        matchManager.onFinalResult = nil
         matchManager.onOpponentForfeit = nil
-        matchManager.onOpponentDisconnected = nil
         matchManager.onRematchStart = nil
     }
 

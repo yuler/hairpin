@@ -1,5 +1,6 @@
 import HairpinKit
 import SwiftUI
+import UIKit
 
 // MARK: - Prototype 04 Room Code 4-Digit Glass Tiles
 
@@ -58,9 +59,12 @@ struct PKPlayerSlotRow: View {
     }
 
     let avatarText: String
+    var avatarPhoto: UIImage? = nil
     let avatarTint: Color
     let isDimmed: Bool
     let title: String
+    var hostBadge: String? = nil
+    var selfBadge: String? = nil
     let subtitle: String?
     let trailing: TrailingAccessory
     let isDark: Bool
@@ -69,18 +73,40 @@ struct PKPlayerSlotRow: View {
     var body: some View {
         PhoneGlassCard(isDark: isDark, cornerRadius: 20, padding: 13) {
             HStack(spacing: 12) {
-                Text(avatarText)
-                    .font(.system(size: 16, weight: .black, design: .rounded))
-                    .foregroundStyle(isDimmed ? palette.secondaryText : avatarTint)
-                    .frame(width: 40, height: 40)
-                    .background(avatarTint.opacity(isDimmed ? 0.10 : 0.18), in: Circle())
-                    .overlay(Circle().stroke(avatarTint.opacity(isDimmed ? 0.25 : 0.55), lineWidth: 1.2))
+                PKPlayerAvatar(
+                    photo: avatarPhoto,
+                    initial: avatarText,
+                    tint: avatarTint,
+                    isDimmed: isDimmed,
+                    secondaryText: palette.secondaryText
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(isDimmed ? palette.secondaryText : palette.primaryText)
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundStyle(isDimmed ? palette.secondaryText : palette.primaryText)
+                            .lineLimit(1)
+
+                        if let selfBadge {
+                            Text(selfBadge)
+                                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                .foregroundStyle(palette.secondaryText)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(palette.secondaryText.opacity(0.14), in: Capsule())
+                        }
+
+                        if let hostBadge {
+                            Text(hostBadge)
+                                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                .foregroundStyle(palette.accentGold)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(palette.accentGold.opacity(0.18), in: Capsule())
+                                .overlay(Capsule().stroke(palette.accentGold.opacity(0.45), lineWidth: 1))
+                        }
+                    }
 
                     if let subtitle {
                         Text(subtitle)
@@ -200,121 +226,16 @@ struct PKGlassNumericKeypad: View {
     }
 }
 
-// MARK: - Lightweight Mode & Stage Sheet (tapped from pk-create subtitle)
-
-struct PKStageConfigSheet: View {
-    @Binding var selectedWinMode: PKWinMode
-    @Binding var selectedScoreSlot: TrackSlot
-    @Binding var selectedTimeTrialSlot: TrackSlot
-    let scoreAttackSlots: [TrackSlot]
-    let timeTrialSlots: [TrackSlot]
-    let palette: CompanionPalette
-    let onRegenerateCode: () -> Void
-    let onApply: () -> Void
-
-    private var activeSlot: TrackSlot {
-        selectedWinMode == .driftScore30s ? selectedScoreSlot : selectedTimeTrialSlot
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("pk_win_mode_label")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.secondaryText)
-
-                    Picker("pk_win_mode_label", selection: $selectedWinMode) {
-                        Text("pk_win_mode_drift_30s").tag(PKWinMode.driftScore30s)
-                        Text("pk_win_mode_time_trial").tag(PKWinMode.timeTrial)
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("pk_stage_label")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.secondaryText)
-
-                    let availableSlots = selectedWinMode == .driftScore30s ? scoreAttackSlots : timeTrialSlots
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(availableSlots, id: \.id) { slot in
-                                let isSelected = activeSlot.id == slot.id
-                                Button {
-                                    if selectedWinMode == .driftScore30s {
-                                        selectedScoreSlot = slot
-                                    } else {
-                                        selectedTimeTrialSlot = slot
-                                    }
-                                } label: {
-                                    Text(pkSlotDisplayName(slot))
-                                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                                        .foregroundStyle(isSelected ? .black : palette.primaryText)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            isSelected ? palette.accentCyan : palette.cardBg,
-                                            in: Capsule()
-                                        )
-                                        .overlay(
-                                            Capsule().stroke(
-                                                isSelected ? palette.accentCyan : palette.cardStroke,
-                                                lineWidth: 1
-                                            )
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
-
-                Button(action: onRegenerateCode) {
-                    Label("pk_regenerate_code", systemImage: "arrow.clockwise")
-                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.accentCyan)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(palette.accentCyan.opacity(0.12), in: Capsule())
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-            }
-            .padding(20)
-            .navigationTitle(Text("pk_stage_label"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: onApply) {
-                        Text("pk_version_mismatch_ok")
-                            .fontWeight(.bold)
-                    }
-                }
-            }
-        }
-        .presentationDetents([.medium])
-    }
-}
-
-/// Shared concise display name for PK track slots (`每日山道 #1217`, `S1`, `L1`).
-func pkSlotDisplayName(_ slot: TrackSlot) -> String {
-    switch slot {
-    case .daily(let seed):
-        return "\(String(localized: "pk_stage_daily")) \(seed.shortTag)"
-    case .curated(let stage):
-        return stage.badgeTag
-    case .campaign(let num):
-        return "L\(num)"
-    }
-}
+// Track mini-map & entry card live in PKStageSummaryCard.swift; large mode/track picker lives in PKStageConfigSheet.swift.
 
 // MARK: - Screen 3: pk-ready (房间 XXXX · 双方就绪)
 
 struct PKReadyRoomContent: View {
     let config: PKMatchLaunchConfig
     let localAvatarInitial: String
+    let localDisplayName: String
+    let localPhoto: UIImage?
+    let opponentPhoto: UIImage?
     let localControlMode: PhoneControlMode
     let currentRttMs: Double?
     let isDark: Bool
@@ -335,9 +256,12 @@ struct PKReadyRoomContent: View {
         VStack(spacing: 14) {
             PKPlayerSlotRow(
                 avatarText: localAvatarInitial,
+                avatarPhoto: localPhoto,
                 avatarTint: palette.accentGold,
                 isDimmed: false,
-                title: String(localized: "pk_slot_you"),
+                title: localDisplayName,
+                hostBadge: isHost ? String(localized: "pk_host_badge") : nil,
+                selfBadge: String(localized: "pk_slot_you"),
                 subtitle: localControlLabel,
                 trailing: .readyPill,
                 isDark: isDark,
@@ -346,26 +270,24 @@ struct PKReadyRoomContent: View {
 
             PKPlayerSlotRow(
                 avatarText: opponentInitial,
+                avatarPhoto: opponentPhoto,
                 avatarTint: palette.accentCyan,
                 isDimmed: false,
                 title: config.opponentName,
+                hostBadge: !isHost ? String(localized: "pk_host_badge") : nil,
                 subtitle: "\(oppControlLabel)\(rttSuffix)",
                 trailing: .readyPill,
                 isDark: isDark,
                 palette: palette
             )
 
-            PhoneGlassCard(isDark: isDark, cornerRadius: 20, padding: 14) {
-                HStack {
-                    Text("pk_stage_label")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(palette.secondaryText)
-                    Spacer()
-                    Text("\(pkSlotDisplayName(config.stageSlot)) (\(String(localized: "pk_same_seed_tag")))")
-                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.primaryText)
-                }
-            }
+            PKStageSummaryCard(
+                winMode: config.winMode,
+                stageSlot: config.stageSlot,
+                isLocked: true,
+                isDark: isDark,
+                palette: palette
+            )
 
             Spacer(minLength: 12)
 
@@ -376,6 +298,71 @@ struct PKReadyRoomContent: View {
                 action: onLaunchRace
             ) {
                 Text(isHost ? "pk_ready_launch_cta" : "pk_ready_waiting_host_cta")
+            }
+        }
+    }
+}
+
+// MARK: - Room Card Icon Button & Error Banner
+
+/// Small circular icon button in the `pk-create` room-code card header.
+struct PKRoomCardIconButton: View {
+    let isDark: Bool
+    let palette: CompanionPalette
+    let systemName: String
+    let labelKey: LocalizedStringKey
+    let isAccent: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(isAccent ? palette.accentCyan : palette.primaryText)
+                .frame(width: 34, height: 34)
+                .background(
+                    isAccent
+                        ? palette.accentCyan.opacity(isDark ? 0.20 : 0.14)
+                        : (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle().stroke(
+                        isAccent
+                            ? palette.accentCyan.opacity(0.55)
+                            : (isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.10)),
+                        lineWidth: 1
+                    )
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(labelKey))
+    }
+}
+
+/// Inline red banner for matchmaking failures with a retry action.
+struct PKLobbyErrorBanner: View {
+    let message: String
+    let isDark: Bool
+    let palette: CompanionPalette
+    let onRetry: () -> Void
+
+    var body: some View {
+        PhoneGlassCard(isDark: isDark, cornerRadius: 16, accentStroke: palette.accentRed.opacity(0.55), padding: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(palette.accentRed)
+                Text(message)
+                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(2)
+                Spacer()
+                Button(action: onRetry) {
+                    Text("pk_retry_match")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.accentCyan)
+                }
+                .buttonStyle(.plain)
             }
         }
     }

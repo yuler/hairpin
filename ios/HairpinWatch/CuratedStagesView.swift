@@ -20,6 +20,8 @@ struct CuratedStagesView: View {
     let stages: [TrackSlot]
     let tracks: [String: DailyTouge]
     let bestRecords: [String: TrackBestRecord]
+    let durationMinutes: Int
+    let onCycleDuration: () -> Void
     let onSelectStage: (TrackSlot) -> Void
     let onBack: () -> Void
 
@@ -45,6 +47,20 @@ struct CuratedStagesView: View {
                             .minimumScaleFactor(0.85)
 
                         Spacer(minLength: 4)
+
+                        Button {
+                            WatchHaptics.play(.slideTexture)
+                            onCycleDuration()
+                        } label: {
+                            Text("\(durationMinutes)m")
+                                .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.cyan)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(palette.cyan.opacity(0.16), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
 
                         layoutToggleButton
                     }
@@ -100,8 +116,8 @@ struct CuratedStagesView: View {
     }
 
     private func gridCard(for slot: TrackSlot) -> some View {
-        let track = tracks[slot.id] ?? slot.generateTrack()
-        let record = bestRecords[slot.id]
+        let track = tracks[slot.id] ?? slot.generateTrack(durationSeconds: Double(durationMinutes) * 60.0)
+        let record = bestRecords[slot.scoreAttackStorageKey(durationMinutes: durationMinutes)]
         let hasRecord = record != nil
 
         return Button {
@@ -155,7 +171,7 @@ struct CuratedStagesView: View {
     }
 
     private func listRow(for slot: TrackSlot) -> some View {
-        let record = bestRecords[slot.id]
+        let record = bestRecords[slot.scoreAttackStorageKey(durationMinutes: durationMinutes)]
         let hasRecord = record != nil
 
         return Button {

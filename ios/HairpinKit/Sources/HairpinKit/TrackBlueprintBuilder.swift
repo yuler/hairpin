@@ -15,11 +15,20 @@ public extension DailyTouge {
         // Heading = -pi/2 means straight upward (-Y in screen coords).
         let baseHeading = -Double.pi / 2.0
         var heading = baseHeading
-        var pos = Vec2(x: 0, y: 0)
+        let rearLeadSteps = 22 // 220u rear road behind start line so car sees road behind on launch.
+        let startHalfWidth = blueprint.segments.first?.halfWidth ?? blueprint.defaultHalfWidth
+        var pos = Vec2(x: 0, y: Double(rearLeadSteps) * stepSpacing)
+
+        for _ in 0..<rearLeadSteps {
+            positions.append(pos)
+            rawHalfWidths.append(startHalfWidth)
+            surfaces.append(.asphalt)
+            pos = pos + Vec2.fromAngle(heading, length: stepSpacing)
+        }
+        let startIndex = positions.count
 
         // Lead-in start straight (120 units) so the car launches cleanly onto the stage.
         let leadSteps = 12
-        let startHalfWidth = blueprint.segments.first?.halfWidth ?? blueprint.defaultHalfWidth
         for i in 0..<leadSteps {
             positions.append(pos)
             rawHalfWidths.append(startHalfWidth)
@@ -92,8 +101,8 @@ public extension DailyTouge {
 
         let finishIndex = max(1, positions.count - 1)
 
-        // Post-finish straight runoff (240 units) so the car decelerates smoothly past the checkered line.
-        let runoffSteps = 24
+        // Post-finish straight runoff (320 units) so the car coasts smoothly past the checkered line.
+        let runoffSteps = 32
         let endHalfWidth = rawHalfWidths.last ?? blueprint.defaultHalfWidth
         for _ in 0..<runoffSteps {
             // Gently straighten heading toward -pi/2 over runoff.
@@ -114,6 +123,9 @@ public extension DailyTouge {
             surfaces: surfaces
         )
 
+        let startDistance = startIndex < trackPoints.count
+            ? trackPoints[startIndex].distance
+            : 0
         let finishDistance = finishIndex < trackPoints.count
             ? trackPoints[finishIndex].distance
             : (trackPoints.last?.distance ?? 0)
@@ -121,6 +133,7 @@ public extension DailyTouge {
         let (apexZones, warnings) = extractApexZonesAndWarnings(
             points: trackPoints,
             defaultHalfWidth: blueprint.defaultHalfWidth,
+            minDistance: startDistance + 120.0,
             maxDistance: finishDistance
         )
 
@@ -177,6 +190,7 @@ public extension DailyTouge {
             seed: blueprint.seed,
             halfWidth: blueprint.defaultHalfWidth,
             points: trackPoints,
+            startDistance: startDistance,
             finishDistance: finishDistance,
             apexZones: apexZones,
             cornerWarnings: warnings,
