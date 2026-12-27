@@ -697,18 +697,17 @@
       }
     },
     "remote_lobby_subtitle": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Portrait big-screen 30s drift run"
+            "value": "Big-screen mountain touge drift"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "竖屏大屏 · 30 秒山道漂移"
+            "value": "大屏山道漂移"
           }
         }
       }
@@ -1363,13 +1362,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "30s Drift"
+            "value": "Drift Attack"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "30秒竞分"
+            "value": "漂移竞分"
           }
         }
       }
@@ -1379,13 +1378,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "50 Levels"
+            "value": "100 Levels"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "50 关列表"
+            "value": "100 关列表"
           }
         }
       }

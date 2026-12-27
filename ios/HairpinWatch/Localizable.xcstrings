@@ -1390,13 +1390,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "30s Drift"
+            "value": "Drift Attack"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "30秒竞分"
+            "value": "漂移竞分"
           }
         }
       }
@@ -1406,13 +1406,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "50 Levels"
+            "value": "100 Levels"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "50 关列表"
+            "value": "100 关列表"
           }
         }
       }
