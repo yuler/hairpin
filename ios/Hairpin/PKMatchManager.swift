@@ -120,7 +120,7 @@ final class PKMatchManager {
             phase = .failed(message: String(localized: "pk_error_invalid_code"))
             return
         }
-        cancelOrLeaveMatch(sendForfeit: false)
+        cancelOrLeaveMatch(sendForfeit: false, reason: "restart")
 
         activeRoomCode = normalized
         localSlot = .host
@@ -144,7 +144,7 @@ final class PKMatchManager {
         stageSlot: TrackSlot,
         localControlMode: PhoneControlMode
     ) {
-        cancelOrLeaveMatch(sendForfeit: false)
+        cancelOrLeaveMatch(sendForfeit: false, reason: "restart")
         activeRoomCode = room.roomCode
         localSlot = .guest
         preferredWinMode = winMode
@@ -179,7 +179,7 @@ final class PKMatchManager {
             return
         }
 
-        cancelOrLeaveMatch(sendForfeit: false)
+        cancelOrLeaveMatch(sendForfeit: false, reason: "restart")
         activeRoomCode = normalized
         localSlot = .guest
         preferredWinMode = winMode
@@ -253,9 +253,19 @@ final class PKMatchManager {
         triggerRematchIfBothReady()
     }
 
-    func cancelOrLeaveMatch(sendForfeit: Bool) {
+    func recordLifecycle(_ event: String) {
+        guard isMatching else { return }
+        record(event)
+    }
+
+    func cancelOrLeaveMatch(sendForfeit: Bool, reason: String = "leave") {
         if sendForfeit, activeTransportKind != nil {
             send(.forfeit)
+        }
+        // Mirror the old Game Center diagnostics: only a pending search/connection is logged,
+        // so idle teardown (e.g. leaving the lobby after a failure) stays quiet.
+        if isMatching {
+            record("cancel search \(reason)")
         }
         handshakeRetryTask?.cancel()
         handshakeRetryTask = nil
@@ -351,7 +361,7 @@ final class PKMatchManager {
                 if case .readyToRace = self.phase {
                     self.handleTransportDisconnect(reason: message)
                 } else {
-                    self.cancelOrLeaveMatch(sendForfeit: false)
+                    self.cancelOrLeaveMatch(sendForfeit: false, reason: "relay error")
                     self.phase = .failed(message: message)
                 }
             }
@@ -392,7 +402,7 @@ final class PKMatchManager {
             isDisconnectProtectionActive = true
             onOpponentForfeit?()
         } else {
-            cancelOrLeaveMatch(sendForfeit: false)
+            cancelOrLeaveMatch(sendForfeit: false, reason: "disconnect")
             phase = .failed(message: reason ?? String(localized: "pk_error_connection_lost"))
         }
     }
@@ -403,7 +413,7 @@ final class PKMatchManager {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self, self.activeTransportKind == nil else { return }
             self.record("search timeout")
-            self.cancelOrLeaveMatch(sendForfeit: false)
+            self.cancelOrLeaveMatch(sendForfeit: false, reason: "timeout")
             self.phase = .failed(message: message)
         }
     }

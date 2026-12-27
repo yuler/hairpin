@@ -14,6 +14,7 @@ struct PKLobbyView: View {
     let initialJoinCode: String?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var matchManager = PKMatchManager()
     @State private var screen: Screen
@@ -173,7 +174,7 @@ struct PKLobbyView: View {
             if showsBackChevron {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        returnToMenu()
+                        returnToMenu(reason: "back")
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 15, weight: .semibold))
@@ -194,16 +195,26 @@ struct PKLobbyView: View {
         }
         .onChange(of: initialJoinCode) { _, code in
             guard let code, PKRoomCode.isValid(code), activePKMatch == nil, readyConfig == nil else { return }
-            matchManager.cancelOrLeaveMatch(sendForfeit: false)
+            matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "invite")
             screen = .join
             joinRoomCode = code
             matchManager.startBrowsingNearby()
             startJoinRoom(code: code)
         }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background:
+                matchManager.recordLifecycle("background")
+            case .active:
+                matchManager.recordLifecycle("foreground")
+            default:
+                break
+            }
+        }
         .onDisappear {
             if activePKMatch == nil {
                 matchManager.stopBrowsingNearby()
-                matchManager.cancelOrLeaveMatch(sendForfeit: false)
+                matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "leave lobby")
             }
         }
         .onChange(of: matchManager.phase) { _, newPhase in
@@ -248,7 +259,7 @@ struct PKLobbyView: View {
                 store: store,
                 onExit: {
                     activePKMatch = nil
-                    matchManager.cancelOrLeaveMatch(sendForfeit: true)
+                    matchManager.cancelOrLeaveMatch(sendForfeit: true, reason: "exit race")
                     dismiss()
                 }
             )
@@ -363,7 +374,7 @@ struct PKLobbyView: View {
             Spacer(minLength: 8)
             if matchManager.isMatching {
                 PKCancelWaitingButton(isDark: isDark) {
-                    returnToMenu()
+                    returnToMenu(reason: "cancel waiting")
                 }
             }
         }
@@ -475,15 +486,15 @@ struct PKLobbyView: View {
         )
     }
 
-    private func returnToMenu() {
+    private func returnToMenu(reason: String) {
         matchManager.stopBrowsingNearby()
-        matchManager.cancelOrLeaveMatch(sendForfeit: false)
+        matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: reason)
         joinRoomCode = ""
         screen = .menu
     }
 
     private func cancelJoinWaiting() {
-        matchManager.cancelOrLeaveMatch(sendForfeit: false)
+        matchManager.cancelOrLeaveMatch(sendForfeit: false, reason: "cancel waiting")
         joinRoomCode = ""
     }
 

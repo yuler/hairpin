@@ -26,7 +26,7 @@ extension PKMatchManager {
                 self.send(.handshake(hs))
             }
             guard !Task.isCancelled, let self, case .handshaking = self.phase else { return }
-            self.cancelOrLeaveMatch(sendForfeit: false)
+            self.cancelOrLeaveMatch(sendForfeit: false, reason: "connection timeout")
             self.phase = .failed(message: String(localized: "pk_error_connection_lost"))
         }
     }
@@ -82,7 +82,7 @@ extension PKMatchManager {
     func handleRemoteHandshake(_ remote: PKHandshakePacket) {
         if remote.physicsVersion != FixedTimestep.physicsVersion {
             let localVersion = FixedTimestep.physicsVersion
-            cancelOrLeaveMatch(sendForfeit: false)
+            cancelOrLeaveMatch(sendForfeit: false, reason: "version mismatch")
             phase = .versionMismatch(local: localVersion, remote: remote.physicsVersion)
             return
         }
