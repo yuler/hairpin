@@ -1,112 +1,68 @@
-import { ArrowDownToLine, Play } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
-import { QuickReactionDemo } from '@/components/QuickReactionDemo'
+import { ArrowUpRight, QrCode, Watch } from 'lucide-react'
+import { InteractiveWatchDemo } from '@/components/demo/InteractiveWatchDemo'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { useI18n } from '@/i18n/context'
 import { SITE_CONFIG } from '@/lib/site-config'
 
-const VideoDemoDialog = lazy(() =>
-  import('@/components/VideoDemoDialog').then(m => ({ default: m.VideoDemoDialog })),
-)
-
 interface HeroSectionProps {
-  onOpenTestFlight?: () => void
-  testFlightOpen: boolean
-  setTestFlightOpen: (open: boolean) => void
+  onOpenInstall: (mode: 'install' | 'unlock') => void
 }
 
-export function HeroSection({ testFlightOpen, setTestFlightOpen }: HeroSectionProps) {
+export function HeroSection({ onOpenInstall }: HeroSectionProps) {
   const { t } = useI18n()
-  const [videoOpen, setVideoOpen] = useState(false)
-
-  const handleTestFlightClick = () => {
-    if (SITE_CONFIG.links.testFlightUrl) {
-      window.open(SITE_CONFIG.links.testFlightUrl, '_blank', 'noopener,noreferrer')
-      return
-    }
-    setTestFlightOpen(true)
-  }
 
   return (
-    <section className="border-b border-[var(--line-strong)]">
-      <div className="mx-auto max-w-[1040px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1fr_1.05fr] lg:gap-10">
-          <div className="flex flex-col items-start gap-4">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--pri)]">
-              {t.hero.eyebrow}
-            </span>
-
-            <h1 className="text-3xl font-extrabold leading-[1.12] tracking-[-0.025em] text-[var(--fg)] sm:text-4xl lg:text-[42px]">
-              {t.hero.titleLine1}
-              <br />
-              {t.hero.titleLine2}
-            </h1>
-
-            <p className="max-w-lg text-sm leading-relaxed text-[var(--dim)] sm:text-[15px]">
-              {t.hero.description}
-            </p>
-
-            <div className="flex w-full flex-col gap-2.5 pt-1 sm:w-auto sm:flex-row sm:flex-wrap">
-              <Button variant="primary" onClick={handleTestFlightClick} className="w-full sm:w-auto">
-                <ArrowDownToLine className="h-4 w-4" />
-                <span>{t.hero.ctaTestFlight}</span>
-              </Button>
-              <Button variant="ghost" onClick={() => setVideoOpen(true)} className="w-full sm:w-auto">
-                <Play className="h-3.5 w-3.5" />
-                <span>{t.hero.ctaWatchVideo}</span>
-              </Button>
-            </div>
-
-            <div className="flex items-center gap-2 font-mono text-xs text-[var(--dim)]">
-              <span>{t.hero.metaPlatform}</span>
-              <span aria-hidden="true">·</span>
-              <span>{t.hero.metaChannel}</span>
-            </div>
-          </div>
-
-          <QuickReactionDemo />
+    <section className="mx-auto max-w-5xl px-4 pt-12 pb-16 sm:px-8 sm:pt-18">
+      <div className="mx-auto max-w-3xl text-center">
+        <div className="mb-5 flex flex-wrap items-center justify-center gap-2">
+          <span className="inline-flex items-center rounded-full border border-[var(--cyan)]/35 bg-[var(--cyan-soft)] px-3 py-1 text-xs font-semibold text-[var(--acc-fg)]">
+            {t.hero.badgeBeta}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--dim)]">
+            <Watch className="h-3.5 w-3.5 text-[var(--fg)]" />
+            <span>{t.hero.badgePlatforms}</span>
+          </span>
         </div>
+
+        <h1 className="text-4xl font-extrabold tracking-tight text-[var(--fg)] sm:text-6xl sm:leading-[1.08]">
+          {t.hero.titleLine1}
+          <span className="block text-[var(--dim)] sm:inline">{t.hero.titleLine2}</span>
+        </h1>
+
+        <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-[var(--dim)] sm:text-xl sm:leading-8">
+          {t.hero.subtitleBefore}
+          <strong className="font-semibold text-[var(--fg)]">{t.hero.subtitleHighlight}</strong>
+          {t.hero.subtitleAfter}
+        </p>
+
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href={SITE_CONFIG.links.testFlightUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--pri)] px-7 text-[15px] font-semibold text-[var(--pri-fg)] shadow-sm transition-all hover:opacity-90 active:scale-[0.98] sm:w-auto"
+          >
+            <span>{t.hero.ctaPrimary}</span>
+            <ArrowUpRight className="h-4 w-4" />
+          </a>
+
+          <Button
+            variant="surface"
+            onClick={() => onOpenInstall('install')}
+            className="hidden h-12 rounded-full px-6 text-[15px] sm:inline-flex"
+          >
+            <QrCode className="h-4 w-4" />
+            <span>{t.hero.ctaQr}</span>
+          </Button>
+        </div>
+
+        <p className="mt-4 font-mono text-xs text-[var(--dim)]">{t.hero.metaLine}</p>
       </div>
 
-      {videoOpen && (
-        <Suspense fallback={null}>
-          <VideoDemoDialog open={videoOpen} onOpenChange={setVideoOpen} />
-        </Suspense>
-      )}
-
-      <Dialog open={testFlightOpen} onOpenChange={setTestFlightOpen}>
-        <DialogContent>
-          <span className="inline-block rounded-[4px] border border-[var(--pri)]/40 bg-[var(--acc)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--acc-fg)]">
-            {t.hero.testFlightDialogBadge}
-          </span>
-          <DialogTitle className="mt-3">{t.hero.testFlightDialogTitle}</DialogTitle>
-          <DialogDescription>{t.hero.testFlightDialogDesc}</DialogDescription>
-          <div className="mt-5 flex justify-end gap-2">
-            <a
-              href={SITE_CONFIG.links.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 items-center justify-center rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--fg)] no-underline transition-colors hover:bg-[var(--fill)]"
-            >
-              GitHub ↗
-            </a>
-            <DialogClose
-              render={
-                <Button variant="primary" size="sm" className="h-9 px-4">
-                  {t.hero.testFlightDialogClose}
-                </Button>
-              }
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Full-width Interactive 3D Apple Watch Drift Stage */}
+      <div className="mt-10 sm:mt-12">
+        <InteractiveWatchDemo onOpenInstall={onOpenInstall} />
+      </div>
     </section>
   )
 }

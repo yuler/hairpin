@@ -1,20 +1,21 @@
 import { FaqSection } from '@/components/FaqSection'
 import { FeaturesBento } from '@/components/FeaturesBento'
 import { HeroSection } from '@/components/HeroSection'
-import { TestimonialsSection } from '@/components/TestimonialsSection'
+import { InstallBanner } from '@/components/InstallBanner'
+import { MechanicSection } from '@/components/MechanicSection'
 
 interface LandingPageProps {
-  testFlightOpen: boolean
-  setTestFlightOpen: (open: boolean) => void
+  onOpenInstall: (mode: 'install' | 'unlock') => void
 }
 
-export function LandingPage({ testFlightOpen, setTestFlightOpen }: LandingPageProps) {
+export function LandingPage({ onOpenInstall }: LandingPageProps) {
   return (
     <main>
-      <HeroSection testFlightOpen={testFlightOpen} setTestFlightOpen={setTestFlightOpen} />
+      <HeroSection onOpenInstall={onOpenInstall} />
+      <MechanicSection />
       <FeaturesBento />
-      <TestimonialsSection />
       <FaqSection />
+      <InstallBanner />
     </main>
   )
 }
