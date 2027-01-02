@@ -1,133 +1,146 @@
+import { Layers, Smartphone, Swords, Vibrate, Watch } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n/context'
+import type { MechanismSwatchCopy } from '@/i18n/types'
+
+const MECHANISM_SWATCHES: Record<MechanismSwatchCopy['id'], ReactNode> = {
+  apex: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 rounded-xl" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#09090b" />
+      <path d="M7 24 C10 11, 20 8, 25 10" fill="none" stroke="#fbbf24" strokeWidth="2.4" strokeDasharray="3.5 3" strokeLinecap="round" />
+      <circle cx="16" cy="13" r="3.4" fill="#fbbf24" />
+    </svg>
+  ),
+  boostPad: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 rounded-xl" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#09090b" />
+      <rect x="8" y="5" width="16" height="22" rx="4" fill="#0ea5e9" fillOpacity="0.22" stroke="#38bdf8" strokeWidth="1.5" />
+      <path d="M12 19 L16 14.5 L20 19 M12 13.5 L16 9 L20 13.5" fill="none" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  wet: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 rounded-xl" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#071324" />
+      <path d="M16 7 C16 7, 23 15.5, 23 19.5 A7 7 0 0 1 9 19.5 C9 15.5, 16 7, 16 7 Z" fill="#38bdf8" />
+    </svg>
+  ),
+  gravel: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 rounded-xl" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#1c140d" />
+      <circle cx="11" cy="12" r="2.6" fill="#d9a05b" />
+      <circle cx="20" cy="11" r="2" fill="#f59e0b" />
+      <circle cx="16" cy="18" r="2.8" fill="#b47b3a" />
+      <circle cx="11" cy="22" r="1.9" fill="#d9a05b" />
+      <circle cx="22" cy="20" r="2.3" fill="#e2b478" />
+    </svg>
+  ),
+  ice: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 rounded-xl" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#081829" />
+      <path d="M16 6 V26 M6 16 H26 M9 9 L23 23 M23 9 L9 23" stroke="#bae6fd" strokeWidth="2.1" strokeLinecap="round" />
+    </svg>
+  ),
+  obstacle: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 rounded-xl" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#1a0909" />
+      <circle cx="16" cy="16" r="8" fill="#ff453a" stroke="#fbbf24" strokeWidth="2.4" />
+      <rect x="14.6" y="11" width="2.8" height="6.2" rx="1" fill="#ffffff" />
+      <circle cx="16" cy="20.4" r="1.5" fill="#ffffff" />
+    </svg>
+  ),
+}
 
 export function FeaturesBento() {
   const { t } = useI18n()
-  const { touge, controls, haptics, hud } = t.features.items
+  const f = t.features
 
   return (
-    <section id="features" className="scroll-mt-14 border-b border-[var(--line-strong)]">
-      <div className="mx-auto max-w-[1040px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
-        <div className="mb-6 flex flex-col gap-1.5">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--pri)]">
-            {t.features.eyebrow}
-          </span>
-          <h2 className="text-xl font-bold tracking-tight text-[var(--fg)] sm:text-2xl">
-            {t.features.title}
+    <section id="features" className="scroll-mt-16 py-16 sm:py-22">
+      <div className="mx-auto max-w-5xl px-4 sm:px-8">
+        <div className="max-w-2xl">
+          <p className="font-mono text-xs font-bold tracking-widest text-[var(--cyan)] uppercase">
+            {f.eyebrow}
+          </p>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--fg)] sm:text-4xl">
+            {f.heading}
           </h2>
+          <p className="mt-4 text-base leading-7 text-[var(--dim)]">{f.lead}</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[var(--line-strong)] bg-[var(--line-strong)] lg:grid-cols-[1.15fr_1fr_1fr]">
-          {/* 01 · Tall primary cell (spans 2 rows on desktop, 2 cols on tablet/mobile) */}
-          <article className="col-span-2 flex flex-col gap-3 bg-[var(--bg)] p-4 sm:p-5 lg:col-span-1 lg:row-span-2">
-            <span className="font-mono text-[11px] font-bold text-[var(--pri)]">{touge.index}</span>
-            <div className="flex min-h-[140px] flex-1 flex-col items-center justify-center gap-2 rounded-[6px] border border-dashed border-[var(--pri)]/50 bg-[var(--acc)]/45 p-4 text-center lg:min-h-[210px]">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 220 110"
-                className="h-24 w-full max-w-[220px] text-[var(--pri)]"
-              >
-                <path
-                  d="M22 92 C60 92, 56 24, 110 24 C164 24, 152 88, 198 88"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="12"
-                  strokeOpacity="0.2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M22 92 C60 92, 56 24, 110 24 C164 24, 152 88, 198 88"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeDasharray="6 6"
-                  strokeLinecap="round"
-                />
-                <circle cx="110" cy="24" r="5" fill="currentColor" />
-              </svg>
-              <span className="font-mono text-xs font-semibold text-[var(--fg)]">
-                {touge.slotTitle}
-              </span>
-              <span className="text-[11px] text-[var(--dim)]">{touge.slotSub}</span>
+        <div className="mt-10 grid gap-5 md:grid-cols-6">
+          {/* Large Card 1: 6 Track Elements */}
+          <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs sm:p-8 md:col-span-4">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[var(--cyan)]">
+              <Layers className="h-4 w-4" />
+              <span>{f.mechanicsBadge}</span>
             </div>
-            <h3 className="text-base font-bold text-[var(--fg)]">{touge.name}</h3>
-            <p className="text-xs leading-relaxed text-[var(--dim)] sm:text-sm">{touge.desc}</p>
+            <h3 className="mt-2 text-2xl font-bold tracking-tight text-[var(--fg)]">
+              {f.mechanicsTitle}
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-[var(--dim)]">{f.mechanicsDesc}</p>
+
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {f.mechanics.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5"
+                >
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-2xs">
+                    {MECHANISM_SWATCHES[item.id]}
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-[var(--fg)]">{item.name}</p>
+                    <p className="mt-0.5 text-xs leading-5 text-[var(--dim)]">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </article>
 
-          {/* 02 · Wide cell */}
-          <article className="col-span-2 flex flex-col gap-3 bg-[var(--bg)] p-4 sm:p-5">
-            <span className="font-mono text-[11px] font-bold text-[var(--pri)]">
-              {controls.index}
-            </span>
-            <div className="flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--fill)] p-4 text-center">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 280 56"
-                className="h-11 w-full max-w-[280px] text-[var(--dim)]"
-              >
-                <line x1="20" y1="28" x2="260" y2="28" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />
-                <rect x="92" y="21" width="96" height="14" rx="7" fill="var(--acc)" stroke="var(--pri)" strokeWidth="1.5" />
-                <circle cx="154" cy="28" r="5" fill="var(--pri)" />
-                <text x="20" y="49" fill="currentColor" fontSize="9" fontFamily="monospace">-25°</text>
-                <text x="132" y="49" fill="currentColor" fontSize="9" fontFamily="monospace">0°</text>
-                <text x="236" y="49" fill="currentColor" fontSize="9" fontFamily="monospace">+25°</text>
-              </svg>
-              <span className="font-mono text-xs font-semibold text-[var(--fg)]">
-                {controls.slotTitle}
-              </span>
-              <span className="text-[11px] text-[var(--dim)]">{controls.slotSub}</span>
+          {/* Tall Card 2: Watch + iPhone + Remote Control */}
+          <article className="flex h-full flex-col justify-between rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs sm:p-8 md:col-span-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cyan-soft)] text-[var(--cyan)]">
+                  <Watch className="h-5 w-5" />
+                </span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--gold-soft)] text-[var(--gold)]">
+                  <Smartphone className="h-5 w-5" />
+                </span>
+              </div>
+              <h3 className="mt-5 text-2xl font-bold tracking-tight text-[var(--fg)]">
+                {f.ecosystemTitle}
+              </h3>
+              <p className="mt-3 text-sm leading-7 text-[var(--dim)]">{f.ecosystemDesc}</p>
             </div>
-            <h3 className="text-base font-bold text-[var(--fg)]">{controls.name}</h3>
-            <p className="text-xs leading-relaxed text-[var(--dim)] sm:text-sm">{controls.desc}</p>
+            <div className="mt-6 border-t border-[var(--line)] pt-4 font-mono text-xs font-medium text-[var(--dim)]">
+              {f.ecosystemMeta}
+            </div>
           </article>
 
-          {/* 03 · Haptics */}
-          <article className="col-span-1 flex flex-col gap-2.5 bg-[var(--bg)] p-3.5 sm:p-5">
-            <span className="font-mono text-[11px] font-bold text-[var(--pri)]">
-              {haptics.index}
-            </span>
-            <div className="flex h-20 flex-col items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--fill)] p-3 text-center">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 120 34"
-                className="h-7 w-full max-w-[120px] text-[var(--pri)]"
-              >
-                <path
-                  d="M4 17 H24 L30 7 L36 27 L42 12 L48 22 L54 17 H74 L80 5 L86 29 L92 17 H116"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="font-mono text-[10px] text-[var(--dim)]">{haptics.slotSub}</span>
-            </div>
-            <h3 className="text-sm font-bold text-[var(--fg)] sm:text-base">{haptics.name}</h3>
-            <p className="text-xs leading-relaxed text-[var(--dim)]">{haptics.desc}</p>
+          {/* Bottom 3 Compact Bento Cards */}
+          <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs md:col-span-2">
+            <p className="font-mono text-3xl font-extrabold tracking-tight text-[var(--fg)]">
+              {f.campaignCount}
+            </p>
+            <h3 className="mt-2 text-base font-bold text-[var(--fg)]">{f.campaignTitle}</h3>
+            <p className="mt-2 text-sm leading-6 text-[var(--dim)]">{f.campaignDesc}</p>
           </article>
 
-          {/* 04 · OLED HUD */}
-          <article className="col-span-1 flex flex-col gap-2.5 bg-[var(--bg)] p-3.5 sm:p-5">
-            <span className="font-mono text-[11px] font-bold text-[var(--pri)]">{hud.index}</span>
-            <div className="flex h-20 flex-col items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--fill)] p-3 text-center">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 120 34"
-                className="h-7 w-full max-w-[120px] text-[var(--pri)]"
-              >
-                <path
-                  d="M36 9 L48 17 L36 25 M54 9 L66 17 L54 25 M72 9 L84 17 L72 25"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="font-mono text-[10px] text-[var(--dim)]">{hud.slotSub}</span>
+          <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs md:col-span-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--gold-soft)] text-[var(--gold)]">
+              <Vibrate className="h-5 w-5" />
             </div>
-            <h3 className="text-sm font-bold text-[var(--fg)] sm:text-base">{hud.name}</h3>
-            <p className="text-xs leading-relaxed text-[var(--dim)]">{hud.desc}</p>
+            <h3 className="mt-4 text-base font-bold text-[var(--fg)]">{f.hapticsTitle}</h3>
+            <p className="mt-2 text-sm leading-6 text-[var(--dim)]">{f.hapticsDesc}</p>
+          </article>
+
+          <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs md:col-span-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--cyan-soft)] text-[var(--cyan)]">
+              <Swords className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-base font-bold text-[var(--fg)]">{f.pkTitle}</h3>
+            <p className="mt-2 text-sm leading-6 text-[var(--dim)]">{f.pkDesc}</p>
           </article>
         </div>
       </div>

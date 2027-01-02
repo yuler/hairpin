@@ -3,18 +3,62 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root,
+.light {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --fg: #111114;
+  --dim: #6e6e73;
+  --line: rgba(17, 17, 20, 0.08);
+  --line-strong: rgba(17, 17, 20, 0.14);
+  --fill: #ececf0;
+  --pri: #0071e3;
+  --pri-fg: #ffffff;
+  --acc: rgba(14, 165, 233, 0.12);
+  --acc-fg: #0369a1;
+  --cyan: #0ea5e9;
+  --cyan-soft: rgba(14, 165, 233, 0.12);
+  --gold: #d97706;
+  --gold-soft: rgba(251, 191, 36, 0.16);
+  --gold-ink: #854d0e;
+  --shadow: rgba(17, 17, 20, 0.07);
+
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --card: var(--surface);
+  --card-foreground: var(--fg);
+  --popover: var(--surface);
+  --popover-foreground: var(--fg);
+  --primary: var(--pri);
+  --primary-foreground: var(--pri-fg);
+  --secondary: var(--fill);
+  --secondary-foreground: var(--fg);
+  --muted: var(--fill);
+  --muted-foreground: var(--dim);
+  --accent: var(--acc);
+  --accent-foreground: var(--acc-fg);
+  --border: var(--line-strong);
+  --input: var(--line-strong);
+  --ring: var(--cyan);
+  --radius: 0.75rem;
+}
+
 .dark {
-  --bg: #1e1e1e;
-  --surface: #2c2c2e;
+  --bg: #09090b;
+  --surface: #141417;
   --fg: #f5f5f7;
   --dim: #98989d;
-  --line: #38383a;
-  --line-strong: #48484a;
-  --fill: #2c2c2e;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --fill: #1f1f24;
   --pri: #0a84ff;
   --pri-fg: #ffffff;
-  --acc: rgba(10, 132, 255, 0.2);
-  --acc-fg: #64b5ff;
+  --acc: rgba(56, 189, 248, 0.18);
+  --acc-fg: #7dd3fc;
+  --cyan: #38bdf8;
+  --cyan-soft: rgba(56, 189, 248, 0.16);
+  --gold: #fbbf24;
+  --gold-soft: rgba(251, 191, 36, 0.15);
+  --gold-ink: #fde68a;
   --shadow: rgba(0, 0, 0, 0.55);
 
   --background: var(--bg);
@@ -33,41 +77,7 @@
   --accent-foreground: var(--acc-fg);
   --border: var(--line-strong);
   --input: var(--line-strong);
-  --ring: var(--pri);
-  --radius: 0.5rem;
-}
-
-.light {
-  --bg: #ffffff;
-  --surface: #f5f5f7;
-  --fg: #1d1d1f;
-  --dim: #86868b;
-  --line: #e5e5ea;
-  --line-strong: #d1d1d6;
-  --fill: #f2f2f4;
-  --pri: #007aff;
-  --pri-fg: #ffffff;
-  --acc: rgba(0, 122, 255, 0.1);
-  --acc-fg: #0062cc;
-  --shadow: rgba(0, 0, 0, 0.14);
-
-  --background: var(--bg);
-  --foreground: var(--fg);
-  --card: var(--surface);
-  --card-foreground: var(--fg);
-  --popover: var(--surface);
-  --popover-foreground: var(--fg);
-  --primary: var(--pri);
-  --primary-foreground: var(--pri-fg);
-  --secondary: var(--fill);
-  --secondary-foreground: var(--fg);
-  --muted: var(--fill);
-  --muted-foreground: var(--dim);
-  --accent: var(--acc);
-  --accent-foreground: var(--acc-fg);
-  --border: var(--line-strong);
-  --input: var(--line-strong);
-  --ring: var(--pri);
+  --ring: var(--cyan);
 }
 
 @theme inline {
@@ -88,7 +98,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", ui-sans-serif, system-ui, "PingFang SC", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -105,4 +115,16 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+@keyframes watch-buzz {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-watch-buzz {
+  animation: watch-buzz 0.36s linear;
 }

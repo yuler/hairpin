@@ -30,7 +30,7 @@ afterEach(() => {
   cleanup()
   window.localStorage.clear()
   window.history.pushState({}, '', '/')
-  document.documentElement.className = 'dark'
+  document.documentElement.className = 'light'
 })
 
 // Polyfill scrollIntoView & matchMedia for jsdom
@@ -61,3 +61,5 @@ if (!window.ResizeObserver) {
     disconnect() {}
   }
 }
+
+HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(null)
